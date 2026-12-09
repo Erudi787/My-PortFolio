@@ -14,7 +14,8 @@ import SceneScript from '@/scene-core/scene/SceneScript';
 //
 // SceneScript runs here too so the scene attributes exist on every page, but
 // the palette (data-theme) stays with next-themes in this shell.
-export default function DefaultShell({ children }: { children: React.ReactNode }) {
+// `modal` is accepted for the layout's parallel-route slot but not rendered: this shell opens projects as full pages.
+export default function DefaultShell({ children }: { children: React.ReactNode; modal?: React.ReactNode }) {
   return (
     <>
       <SceneScript />

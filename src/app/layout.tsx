@@ -60,15 +60,18 @@ export const metadata: Metadata = {
 
 export default function RootLayout({
   children,
+  modal,
 }: Readonly<{
   children: React.ReactNode;
+  /** Parallel route slot: projects opened in place (see src/app/@modal). */
+  modal: React.ReactNode;
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
       <body
         className={`${inter.variable} ${jetbrainsMono.variable} font-sans bg-background text-foreground antialiased overflow-x-hidden`}
       >
-        <Shell>{children}</Shell>
+        <Shell modal={modal}>{children}</Shell>
       </body>
     </html>
   );

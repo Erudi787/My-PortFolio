@@ -10,7 +10,7 @@ import CafeWindow from './CafeWindow';
 // Cafe shell: the scene state owns the palette (no next-themes), the window
 // sits at the top of every page, and a sticky bar carries navigation and the
 // window dial.
-export default function CafeShell({ children }: { children: React.ReactNode }) {
+export default function CafeShell({ children, modal }: { children: React.ReactNode; modal?: React.ReactNode }) {
   return (
     <>
       <SceneScript ownsTheme />
@@ -29,6 +29,7 @@ export default function CafeShell({ children }: { children: React.ReactNode }) {
         {children}
         <Analytics />
       </main>
+      {modal}
       <Footer />
       <FloatingBackToTop />
     </>

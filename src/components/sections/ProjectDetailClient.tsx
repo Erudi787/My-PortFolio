@@ -11,6 +11,8 @@ import { Project } from '../../../lib/data';
 
 interface ProjectDetailClientProps {
   project: Project;
+  /** Rendered inside a dialog rather than as a full page: drops the page-level spacing. */
+  embedded?: boolean;
 }
 
 function shortTitle(title: string): string {
@@ -21,7 +23,7 @@ function shortTitle(title: string): string {
   return title;
 }
 
-export default function ProjectDetailClient({ project }: ProjectDetailClientProps) {
+export default function ProjectDetailClient({ project, embedded = false }: ProjectDetailClientProps) {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
   const [activeIdx, setActiveIdx] = useState(0);
@@ -32,7 +34,7 @@ export default function ProjectDetailClient({ project }: ProjectDetailClientProp
   const activeImage = hasCarousel ? project.carouselImages![activeIdx] : null;
 
   return (
-    <article className="text-foreground min-h-screen pt-28 md:pt-32 pb-24 relative">
+    <article className={`text-foreground relative ${embedded ? 'pt-6 pb-10' : 'min-h-screen pt-28 md:pt-32 pb-24'}`}>
       <div className="container mx-auto max-w-4xl px-4">
         {/* Breadcrumb */}
         <nav className="mb-10" aria-label="Breadcrumb">
