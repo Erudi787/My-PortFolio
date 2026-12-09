@@ -11,10 +11,10 @@ import ViewCaption from './ViewCaption';
 export default function CafeHome() {
   const specials = catalog.projects.slice(0, 3);
   const doors = [
-    { href: '/about', title: vocab.sections.about, text: 'Who is behind the counter.' },
-    { href: '/experience', title: vocab.sections.experience, text: 'Where the kitchen has been cooking.' },
-    { href: '/skills', title: vocab.sections.skills, text: 'What is stocked on the shelves.' },
-    { href: '/contact', title: vocab.sections.contact, text: 'Book a table, or just say hi.' },
+    { href: '/about', title: vocab.sections.about, text: 'Who I am and how I work.' },
+    { href: '/experience', title: vocab.sections.experience, text: 'Where I have worked.' },
+    { href: '/skills', title: vocab.sections.skills, text: 'What I build with.' },
+    { href: '/contact', title: vocab.sections.contact, text: 'Get in touch.' },
   ];
   return (
     <div className="container mx-auto max-w-5xl space-y-16 px-4 py-12">
@@ -42,7 +42,7 @@ export default function CafeHome() {
             >
               {vocab.sections.contact}
             </Link>
-            <ArcadeCabinet>Corner arcade</ArcadeCabinet>
+            <ArcadeCabinet>Arcade</ArcadeCabinet>
           </div>
           <div className="mt-4">
             <ViewCaption />

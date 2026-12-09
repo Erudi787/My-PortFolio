@@ -6,7 +6,7 @@ import CafePageHeader from './CafePageHeader';
 export default function CafeExperience() {
   return (
     <section className="container mx-auto max-w-4xl px-4 py-12">
-      <CafePageHeader title={vocab.sections.experience} blurb="Where the kitchen has been cooking, and what came out." />
+      <CafePageHeader title={vocab.sections.experience} blurb="Where I have worked, and what came out of it." />
       <div className="space-y-8">
         {experiences.map((e) => (
           <article key={e.id} className="rounded-3xl border border-border bg-card/60 p-6 md:p-8">

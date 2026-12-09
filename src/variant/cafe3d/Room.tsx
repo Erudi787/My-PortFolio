@@ -1,6 +1,5 @@
 'use client';
 
-import Prop, { MODELS } from './Prop';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { SpotLight } from '@react-three/drei';
@@ -8,10 +7,16 @@ import * as THREE from 'three';
 import { useScene } from '@/scene-core/scene/useScene';
 import type { Tier } from '@/scene-core/three/capability';
 import { skyFor } from '@/scene-core/three/sky';
+import Prop, { MODELS } from './Prop';
+import { usePbr } from './pbr';
 import { mulberry32, ROOM } from './room-data';
 import { chalkboard, cloth, plaster, spine, woodDark, woodPlanks, woodWarm } from './textures';
 
 const CREAM = '#efe4cc';
+const FLOOR_REPEAT: [number, number] = [2, 6];
+const WALL_REPEAT: [number, number] = [4, 1.5];
+const VELVET_REPEAT: [number, number] = [3, 1];
+const BEAM_REPEAT: [number, number] = [4, 0.3];
 
 interface BoxProps {
   p: [number, number, number];
@@ -177,9 +182,9 @@ export default function Room({ tier }: { tier: Tier }) {
       spine: spine(),
       cushion: cloth('#a24b3f'),
       boards: [
-        chalkboard(['Backend by day', 'Full-stack, Cebu', 'Ask about the weather'], 'House story'),
-        chalkboard(['Podcast pipeline on AWS', 'Stripe checkout funnel', 'Silent-failure monitor'], 'Specials'),
-        chalkboard(['Chef’s specials', 'Mains', 'Small plates'], 'Menu'),
+        chalkboard(['Backend by day', 'Full-stack, Cebu', 'Ask about the weather'], 'About'),
+        chalkboard(['Podcast pipeline on AWS', 'Stripe checkout funnel', 'Silent-failure monitor'], 'Experience'),
+        chalkboard(['Client work', 'Platforms', 'Experiments'], 'Projects'),
       ],
     }),
     [],
@@ -259,6 +264,10 @@ export default function Room({ tier }: { tier: Tier }) {
   const wz = ROOM.windowZ;
   const midZ = wz + D / 2;
   const wall = { map: T.plaster, r: 0.95 };
+  const pFloor = usePbr('floor', FLOOR_REPEAT);
+  const pWall = usePbr('wall', WALL_REPEAT);
+  const pVelvet = usePbr('velvet', VELVET_REPEAT);
+  const pBeam = usePbr('beam', BEAM_REPEAT);
 
   return (
     <group>
@@ -287,14 +296,17 @@ export default function Room({ tier }: { tier: Tier }) {
       {/* Floor and ceiling */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, midZ]} receiveShadow>
         <planeGeometry args={[ROOM.width, D]} />
-        <meshStandardMaterial map={T.planks} bumpMap={T.planks} bumpScale={1.2} roughness={0.5} />
+        <meshStandardMaterial {...pFloor} color="#e8c9a0" normalScale={new THREE.Vector2(0.8, 0.8)} />
       </mesh>
       <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, ROOM.height, midZ]}>
         <planeGeometry args={[ROOM.width, D]} />
         <meshStandardMaterial color="#7a5638" map={T.plaster} roughness={0.95} />
       </mesh>
       {[...Array(7)].map((_, i) => (
-        <Box key={i} p={[0, ROOM.height - 0.12, wz + 2 + i * 2.4]} s={[ROOM.width, 0.24, 0.22]} map={T.dark} r={0.7} cast />
+        <mesh key={i} position={[0, ROOM.height - 0.12, wz + 2 + i * 2.4]} castShadow>
+          <boxGeometry args={[ROOM.width, 0.24, 0.22]} />
+          <meshStandardMaterial {...pBeam} color="#9a7552" />
+        </mesh>
       ))}
 
       {/* Side walls with a wainscot */}
@@ -302,7 +314,7 @@ export default function Room({ tier }: { tier: Tier }) {
         <group key={s}>
           <mesh position={[W * s, ROOM.height / 2, midZ]} rotation={[0, (-s * Math.PI) / 2, 0]} receiveShadow>
             <planeGeometry args={[D, ROOM.height]} />
-            <meshStandardMaterial {...wall} roughness={wall.r} />
+            <meshStandardMaterial {...pWall} color="#f3dcb4" />
           </mesh>
           <Box p={[(W - 0.04) * s, 0.55, midZ]} s={[0.08, 1.1, D]} map={T.dark} r={0.6} />
           <Box p={[(W - 0.05) * s, 1.12, midZ]} s={[0.12, 0.05, D]} map={T.warm} r={0.5} />
@@ -377,7 +389,10 @@ export default function Room({ tier }: { tier: Tier }) {
 
       {/* Window seat: bench, cushions, small table and cup */}
       <Box p={[0, 0.4, wz + 0.9]} s={[4.4, 0.18, 0.9]} map={T.warm} r={0.5} cast recv />
-      <Box p={[0, 0.55, wz + 0.9]} s={[4.2, 0.14, 0.78]} map={T.cushion} r={0.95} cast />
+      <mesh position={[0, 0.55, wz + 0.9]} castShadow>
+        <boxGeometry args={[4.2, 0.14, 0.78]} />
+        <meshStandardMaterial {...pVelvet} color="#c46a5a" />
+      </mesh>
       {[-1.4, 0, 1.4].map((x, i) => (
         <mesh key={i} position={[x, 0.78, wz + 0.55]} rotation={[0.2, 0.2 * i, 0]} castShadow>
           <boxGeometry args={[0.55, 0.4, 0.14]} />

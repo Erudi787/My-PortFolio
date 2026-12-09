@@ -12,12 +12,12 @@ export interface Hotspot {
 export const ROOM = { width: 8, depth: 17, height: 3.4, windowZ: -8 } as const;
 
 export const HOTSPOTS: Hotspot[] = [
-  { id: 'story', label: 'House story', pos: [-3.7, 1.9, 3.4], href: '/about' },
-  { id: 'specials', label: 'Specials', pos: [-3.7, 1.9, 0.2], href: '/experience' },
-  { id: 'menu', label: 'Menu', pos: [-3.7, 1.9, -3.2], href: '/projects' },
-  { id: 'pantry', label: 'Pantry', pos: [3.6, 2.1, 1.6], href: '/skills' },
-  { id: 'bell', label: 'Reservations', pos: [3.0, 1.35, -1.6], href: '/contact' },
-  { id: 'arcade', label: 'Corner arcade', pos: [-3.2, 1.6, -6.3], href: 'arcade' },
+  { id: 'story', label: 'About', pos: [-3.7, 1.9, 3.4], href: '/about' },
+  { id: 'specials', label: 'Experience', pos: [-3.7, 1.9, 0.2], href: '/experience' },
+  { id: 'menu', label: 'Projects', pos: [-3.7, 1.9, -3.2], href: '/projects' },
+  { id: 'pantry', label: 'Skills', pos: [3.6, 2.1, 1.6], href: '/skills' },
+  { id: 'bell', label: 'Contact', pos: [3.0, 1.35, -1.6], href: '/contact' },
+  { id: 'arcade', label: 'Arcade', pos: [-3.2, 1.6, -6.3], href: 'arcade' },
 ];
 
 // Camera journey: through the door, down the aisle, to the window seat.
