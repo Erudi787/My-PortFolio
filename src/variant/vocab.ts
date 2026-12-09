@@ -1,3 +1,5 @@
+import type { CategoryId } from '@/scene-core/content/catalog';
+
 // Words this variant (cafe) uses for the shared content. Names are working
 // titles until the owner settles the cafe's name and tone.
 export interface Vocab {
@@ -7,6 +9,10 @@ export interface Vocab {
   project: { singular: string; plural: string };
   /** Verb for opening a project ("Open", "Order", "Rent"). */
   openProject: string;
+  /** Names for the project groupings. */
+  categories: Record<CategoryId, string>;
+  /** One line under the project list heading. */
+  projectsIntro: string;
 }
 
 export const vocab: Vocab = {
@@ -20,4 +26,10 @@ export const vocab: Vocab = {
   },
   project: { singular: 'Dish', plural: 'Dishes' },
   openProject: 'Order',
+  categories: {
+    client: "Chef's specials",
+    platforms: 'Mains',
+    experiments: 'Small plates',
+  },
+  projectsIntro: 'Everything that has come out of the kitchen, grouped the way a menu would. Tap a dish to order it.',
 };

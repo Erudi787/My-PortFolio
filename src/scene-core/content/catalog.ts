@@ -6,6 +6,30 @@ import { profile, skillGroups } from '../../../lib/profile';
 
 export type CatalogKind = 'project' | 'experience' | 'skill-group';
 
+// Neutral groupings for the project list. Variants name them (cafe: mains,
+// specials, small plates; video store: genres) in src/variant/vocab.ts.
+export type CategoryId = 'platforms' | 'client' | 'experiments';
+
+const CATEGORY_BY_SLUG: Record<string, CategoryId> = {
+  'rmmd-podcast': 'client',
+  'hardtruth-preorder': 'client',
+  'silent-failure-monitor': 'client',
+  'ai-pollo-mood-playlist': 'experiments',
+  schemaflow: 'experiments',
+  'kotoba-japanese-learning': 'experiments',
+};
+
+/** Title without its " — subtitle" tail, for cards and menu lines. */
+export function shortTitle(title: string): string {
+  for (const sep of [' — ', ' – ', ' - ']) {
+    const idx = title.indexOf(sep);
+    if (idx > 0) return title.slice(0, idx);
+  }
+  return title;
+}
+
+export const CATEGORY_ORDER: CategoryId[] = ['client', 'platforms', 'experiments'];
+
 export interface CatalogItem {
   id: string;
   kind: CatalogKind;
@@ -16,6 +40,8 @@ export interface CatalogItem {
   tags: string[];
   /** Display year or period, when there is one. */
   when?: string;
+  /** Project grouping; only set on projects. */
+  category?: CategoryId;
   /** Route for the full page. Experience and skill groups have none. */
   href?: string;
 }
@@ -39,6 +65,7 @@ function projectItem(p: Project): CatalogItem {
     blurb: p.shortDescription,
     tags: p.tags,
     when: p.year,
+    category: CATEGORY_BY_SLUG[p.slug] ?? 'platforms',
     href: `/projects/${p.slug}`,
   };
 }
