@@ -1,12 +1,16 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import { Sparkles } from '@react-three/drei';
+import { Bloom, EffectComposer, N8AO, Noise, ToneMapping, Vignette } from '@react-three/postprocessing';
+import { BlendFunction, ToneMappingMode } from 'postprocessing';
+import { detectTier, type Tier } from '@/scene-core/three/capability';
 import ArcadeCabinet from '@/scene-core/arcade/ArcadeCabinet';
-import { mulberry32, HOTSPOTS, JOURNEY_SECONDS, PATH } from './room-data';
+import { HOTSPOTS, JOURNEY_SECONDS, PATH } from './room-data';
 import Outside from './Outside';
 import Room from './Room';
 
@@ -84,36 +88,12 @@ function Rig({ journey, onArrive, hotspotEls }: { journey: React.MutableRefObjec
   return null;
 }
 
-// Floating motes in the lamp light.
-function Dust() {
-  const ref = useRef<THREE.Points>(null);
-  const geo = useMemo(() => {
-    const r = mulberry32(21);
-    const n = 160;
-    const pos = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) pos.set([(r() - 0.5) * 6, 0.4 + r() * 2.4, 8 - r() * 16], i * 3);
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    return g;
-  }, []);
-  useFrame((s) => {
-    if (ref.current) ref.current.rotation.y = Math.sin(s.clock.elapsedTime * 0.05) * 0.03;
-    const p = geo.attributes.position as THREE.BufferAttribute;
-    const t = s.clock.elapsedTime;
-    for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + Math.sin(t * 0.4 + i) * 0.0006);
-    p.needsUpdate = true;
-  });
-  return (
-    <points ref={ref} geometry={geo}>
-      <pointsMaterial color="#ffe9c0" size={0.025} sizeAttenuation transparent opacity={0.55} depthWrite={false} />
-    </points>
-  );
-}
-
 export default function CafeScene3D({ onExit }: { onExit?: () => void }) {
   const journey = useRef<Journey>({ t: 0, done: false, skip: false });
   const hotspotEls = useRef<Record<string, HTMLElement | null>>({});
   const [arrived, setArrived] = useState(false);
+  const [tier, setTier] = useState<Tier>('low');
+  useEffect(() => setTier(detectTier()), []);
 
   // Esc skips the walk-in.
   useEffect(() => {
@@ -132,17 +112,27 @@ export default function CafeScene3D({ onExit }: { onExit?: () => void }) {
     <div className="fixed inset-0 z-[60] bg-black" data-cafe3d={arrived ? 'arrived' : 'walking'}>
       <Canvas
         camera={{ fov: 58, near: 0.1, far: 220, position: PATH[0] }}
-        dpr={[1, 1.5]}
-        gl={{ antialias: true, powerPreference: 'high-performance' }}
+        dpr={tier === 'high' ? [1, 1.5] : [1, 1.25]}
+        shadows={tier === 'high' ? 'soft' : false}
+        gl={{ antialias: false, powerPreference: 'high-performance' }}
         onCreated={({ gl }) => {
-          gl.toneMapping = THREE.ACESFilmicToneMapping;
-          gl.toneMappingExposure = 1.45;
+          // Tone mapping happens in the post-processing chain.
+          gl.toneMapping = THREE.NoToneMapping;
         }}
       >
         <Rig journey={journey} onArrive={() => setArrived(true)} hotspotEls={hotspotEls} />
         <Outside />
-        <Room />
-        <Dust />
+        <Suspense fallback={null}>
+          <Room tier={tier} />
+        </Suspense>
+        <Sparkles count={tier === 'high' ? 90 : 40} scale={[5, 2.6, 15]} position={[0, 1.6, 1]} size={2.2} speed={0.15} opacity={0.5} color="#ffe3b0" />
+        <EffectComposer multisampling={0} enableNormalPass={false}>
+          {tier === 'high' ? <N8AO aoRadius={0.7} distanceFalloff={1} intensity={2.2} quality="performance" halfRes /> : <></>}
+          <Bloom intensity={0.55} luminanceThreshold={0.8} luminanceSmoothing={0.25} mipmapBlur />
+          <Vignette offset={0.25} darkness={0.55} />
+          <Noise opacity={0.04} blendFunction={BlendFunction.SOFT_LIGHT} />
+          <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+        </EffectComposer>
       </Canvas>
 
       {/* Vignette */}

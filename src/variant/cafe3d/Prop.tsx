@@ -1,0 +1,60 @@
+'use client';
+
+import { useMemo } from 'react';
+import * as THREE from 'three';
+import { useGLTF } from '@react-three/drei';
+
+// CC0 scanned props from Poly Haven (polyhaven.com), resized to 512px WebP
+// textures and meshopt-compressed. Files live in /public/models/cafe.
+export const MODELS = {
+  chair: '/models/cafe/WoodenChair_01.glb',
+  table: '/models/cafe/round_wooden_table_01.glb',
+  bookshelf: '/models/cafe/wooden_bookshelf_worn.glb',
+  lamp: '/models/cafe/hanging_industrial_lamp.glb',
+  lounge: '/models/cafe/mid_century_lounge_chair.glb',
+  barChair: '/models/cafe/bar_chair_round_01.glb',
+  kettle: '/models/cafe/vintage_electric_kettle.glb',
+  sideTable: '/models/cafe/side_table_01.glb',
+  clock: '/models/cafe/wall_clock.glb',
+} as const;
+
+type Props = {
+  url: string;
+  height: number; // target world height in metres; the model is uniformly scaled to this
+  position?: [number, number, number];
+  rotation?: [number, number, number];
+  anchor?: 'base' | 'top'; // which end of the model sits at the position
+  shadows?: boolean;
+};
+
+export default function Prop({ url, height, position = [0, 0, 0], rotation = [0, 0, 0], anchor = 'base', shadows = true }: Props) {
+  const { scene } = useGLTF(url);
+  const { object, offset, scale } = useMemo(() => {
+    const clone = scene.clone(true);
+    const box = new THREE.Box3().setFromObject(clone);
+    const size = box.getSize(new THREE.Vector3());
+    const s = height / (size.y || 1);
+    const center = box.getCenter(new THREE.Vector3());
+    clone.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) {
+        m.castShadow = shadows;
+        m.receiveShadow = shadows;
+      }
+    });
+    // Centre on x/z; put base (or top) at y = 0 after scaling.
+    const y = anchor === 'base' ? -box.min.y * s : -box.max.y * s;
+    return { object: clone, scale: s, offset: [-center.x * s, y, -center.z * s] as [number, number, number] };
+  }, [scene, height, anchor, shadows]);
+  return (
+    <group position={position} rotation={rotation}>
+      <group position={offset} scale={scale}>
+        <primitive object={object} />
+      </group>
+    </group>
+  );
+}
+
+export function preloadModels() {
+  Object.values(MODELS).forEach((u) => useGLTF.preload(u));
+}
