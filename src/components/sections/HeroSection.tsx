@@ -1,5 +1,6 @@
 // src/components/sections/HeroSection.tsx — design/rei
 import Image from 'next/image';
+import Link from 'next/link';
 import { ArrowDown } from 'lucide-react';
 import PacmanGame from '@/components/PacmanGame';
 
@@ -44,12 +45,12 @@ export default function HeroSection() {
             <a href="#projects" className="cosmic-button">
               View My Work
             </a>
-            <a
+            <Link
               href="/contact"
               className="inline-flex items-center px-5 py-2 rounded-full border border-border text-foreground hover:border-primary/60 hover:text-primary transition-colors"
             >
               Get in touch
-            </a>
+            </Link>
           </div>
         </div>
 

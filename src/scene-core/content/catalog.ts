@@ -40,6 +40,8 @@ export interface CatalogItem {
   tags: string[];
   /** Display year or period, when there is one. */
   when?: string;
+  /** Thumbnail path under /public, when the item has one. */
+  image?: string;
   /** Project grouping; only set on projects. */
   category?: CategoryId;
   /** Route for the full page. Experience and skill groups have none. */
@@ -65,6 +67,7 @@ function projectItem(p: Project): CatalogItem {
     blurb: p.shortDescription,
     tags: p.tags,
     when: p.year,
+    image: p.imageUrl,
     category: CATEGORY_BY_SLUG[p.slug] ?? 'platforms',
     href: `/projects/${p.slug}`,
   };

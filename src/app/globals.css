@@ -76,7 +76,7 @@
   --foreground:           30 25% 13%;
   --card:                 45 38% 99%;
   --card-foreground:      30 25% 13%;
-  --primary:              35 75% 45%;
+  --primary:              35 80% 36%;
   --primary-foreground:   45 38% 96%;
   --secondary:            45 30% 92%;
   --secondary-foreground: 30 25% 13%;
@@ -84,7 +84,7 @@
   --muted-foreground:     30 15% 38%;
   --border:               45 25% 86%;
   --input:                45 25% 86%;
-  --ring:                 35 75% 45%;
+  --ring:                 35 80% 36%;
 }
 
 /* ===== AUTUMN — rust amber ===== */
