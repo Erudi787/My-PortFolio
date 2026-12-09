@@ -1,6 +1,14 @@
 // src/components/sections/AboutSection.tsx — design/rei
 import Link from 'next/link';
 import { Code, Server, Database, Wrench } from 'lucide-react';
+import { profile } from '../../../lib/profile';
+
+const capabilityIcons = {
+  backend: Server,
+  database: Database,
+  frontend: Code,
+  devops: Wrench,
+} as const;
 
 export default function AboutSection() {
   return (
@@ -23,23 +31,14 @@ export default function AboutSection() {
           {/* Prose column */}
           <div className="space-y-6">
             <h3 className="text-2xl font-semibold">
-              Full-Stack Developer & Backend Specialist
+              {profile.headline}
             </h3>
 
-            <p className="text-muted-foreground">
-              I&apos;m a full-stack developer based in Cebu, Philippines. Most of my work
-              lives on the backend — database schemas, service architecture, the API
-              contracts that the frontend team eventually has to render. I learned by
-              shipping things that real people use, which has the useful side-effect of
-              making me allergic to half-finished work.
-            </p>
-
-            <p className="text-muted-foreground">
-              I lean toward boring, durable choices — exclusion constraints over
-              application-layer locks, audit trails before they&apos;re asked for,
-              idempotent imports so re-runs don&apos;t become incidents. I&apos;m
-              currently freelancing and open to full-time roles.
-            </p>
+            {profile.bio.map((paragraph) => (
+              <p key={paragraph} className="text-muted-foreground">
+                {paragraph}
+              </p>
+            ))}
 
             <div className="flex flex-col sm:flex-row gap-4 pt-4 justify-center">
               <Link href="/contact" className="cosmic-button">
@@ -58,70 +57,22 @@ export default function AboutSection() {
 
           {/* 4 capability cards */}
           <div className="grid grid-cols-1 gap-6">
-            <div className="gradient-border p-6 card-hover">
-              <div className="flex items-start gap-4">
-                <div className="p-3 rounded-full bg-primary/10">
-                  <Server className="h-6 w-6 text-primary" />
+            {profile.capabilities.map((cap) => {
+              const Icon = capabilityIcons[cap.id];
+              return (
+                <div key={cap.id} className="gradient-border p-6 card-hover">
+                  <div className="flex items-start gap-4">
+                    <div className="p-3 rounded-full bg-primary/10">
+                      <Icon className="h-6 w-6 text-primary" />
+                    </div>
+                    <div className="text-left">
+                      <h4 className="font-semibold text-lg">{cap.title}</h4>
+                      <p className="text-muted-foreground">{cap.body}</p>
+                    </div>
+                  </div>
                 </div>
-                <div className="text-left">
-                  <h4 className="font-semibold text-lg">Backend Architecture</h4>
-                  <p className="text-muted-foreground">
-                    NestJS, FastAPI, ASP.NET Core, AWS Lambda (Node 22).
-                    45+ modules in production monorepos with Stripe, DocuSign,
-                    AWS S3, YouTube &amp; Spotify APIs.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="gradient-border p-6 card-hover">
-              <div className="flex items-start gap-4">
-                <div className="p-3 rounded-full bg-primary/10">
-                  <Database className="h-6 w-6 text-primary" />
-                </div>
-                <div className="text-left">
-                  <h4 className="font-semibold text-lg">Database Design</h4>
-                  <p className="text-muted-foreground">
-                    PostgreSQL with Prisma + SQLAlchemy, DynamoDB with
-                    chronology GSIs. Exclusion constraints, Redis pooling,
-                    FERPA-grade audit logging.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="gradient-border p-6 card-hover">
-              <div className="flex items-start gap-4">
-                <div className="p-3 rounded-full bg-primary/10">
-                  <Code className="h-6 w-6 text-primary" />
-                </div>
-                <div className="text-left">
-                  <h4 className="font-semibold text-lg">Frontend Integration</h4>
-                  <p className="text-muted-foreground">
-                    Next.js App Router and Astro 6 SSG with TypeScript.
-                    shadcn/ui, React Query, Tailwind v4, Stripe Payment Element,
-                    and the cross-app handoff patterns to match.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="gradient-border p-6 card-hover">
-              <div className="flex items-start gap-4">
-                <div className="p-3 rounded-full bg-primary/10">
-                  <Wrench className="h-6 w-6 text-primary" />
-                </div>
-                <div className="text-left">
-                  <h4 className="font-semibold text-lg">DevOps & Deployment</h4>
-                  <p className="text-muted-foreground">
-                    AWS CDK, Amplify Hosting, API Gateway, EventBridge cron,
-                    SSM Parameter Store. Docker, Turborepo, pnpm workspaces,
-                    Render, Sentry. Zero-downtime migrations with rollback
-                    paths baked in.
-                  </p>
-                </div>
-              </div>
-            </div>
+              );
+            })}
           </div>
         </div>
       </div>
