@@ -1,5 +1,5 @@
-// Words a variant uses for the shared content. The default vocabulary is plain;
-// each variant branch replaces these strings (cafe: dish/menu, video store: tape/aisle).
+// Words this variant (cafe) uses for the shared content. Names are working
+// titles until the owner settles the cafe's name and tone.
 export interface Vocab {
   place: string;
   sections: { about: string; experience: string; skills: string; projects: string; contact: string };
@@ -10,14 +10,14 @@ export interface Vocab {
 }
 
 export const vocab: Vocab = {
-  place: 'Portfolio',
+  place: 'Window Seat Cafe',
   sections: {
-    about: 'About',
-    experience: 'Experience',
-    skills: 'Skills',
-    projects: 'Projects',
-    contact: 'Contact',
+    about: 'House story',
+    experience: 'Specials',
+    skills: 'Pantry',
+    projects: 'Menu',
+    contact: 'Reservations',
   },
-  project: { singular: 'Project', plural: 'Projects' },
-  openProject: 'View project',
+  project: { singular: 'Dish', plural: 'Dishes' },
+  openProject: 'Order',
 };
