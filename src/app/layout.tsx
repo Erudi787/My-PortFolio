@@ -1,15 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
-import { Analytics } from "@vercel/analytics/next";
-import Navbar from "../components/Navbar";
-import Footer from "../components/Footer";
-import StarBackground from "../components/StarBackground";
-import MountainSilhouette from "../components/MountainSilhouette";
-import SeasonalParticles from "../components/SeasonalParticles";
-import FloatingBackToTop from "../components/FloatingBackToTop";
-import Preloader from "../components/Preloader";
-import { ThemeProvider } from "../components/ThemeProvider";
+import { Shell } from "../variant";
 import "slick-carousel/slick/slick.css";
 import "slick-carousel/slick/slick-theme.css";
 import "yet-another-react-lightbox/styles.css";
@@ -76,39 +68,7 @@ export default function RootLayout({
       <body
         className={`${inter.variable} ${jetbrainsMono.variable} font-sans bg-background text-foreground antialiased overflow-x-hidden`}
       >
-        <ThemeProvider
-          attribute="data-theme"
-          defaultTheme="spring-night"
-          themes={[
-            'spring-night', 'spring-morning',
-            'summer-night', 'summer-morning',
-            'autumn-night', 'autumn-morning',
-            'winter-night', 'winter-morning',
-            'meteors-night', 'meteors-morning',
-          ]}
-          enableSystem={false}
-        >
-          <a
-            href="#main-content"
-            className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2 focus:bg-primary focus:text-primary-foreground focus:rounded-md focus:outline-none"
-          >
-            Skip to main content
-          </a>
-
-          <Preloader />
-          <StarBackground />
-          <MountainSilhouette />
-          <SeasonalParticles />
-          <Navbar />
-
-          <main id="main-content" className="relative z-10">
-            {children}
-            <Analytics />
-          </main>
-
-          <Footer />
-          <FloatingBackToTop />
-        </ThemeProvider>
+        <Shell>{children}</Shell>
       </body>
     </html>
   );

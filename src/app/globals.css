@@ -494,3 +494,17 @@ body {
   background-color: hsl(var(--primary)); width: 18px; border-radius: 3px;
 }
 .slick-container-custom .slick-list { padding-bottom: 30px !important; }
+
+/* Weather overlay tokens. <SceneScript /> sets data-weather on <html>; variant
+   scenes read these to dim, tint and blur the window. Inert in the default
+   shell. Weather does not get its own palette: it modifies the season's. */
+:root {
+  --weather-dim: 0;
+  --weather-tint: transparent;
+  --glass-blur: 0px;
+}
+[data-weather="cloudy"] { --weather-dim: 0.08; --weather-tint: hsl(215 12% 55% / 0.08); --glass-blur: 1px; }
+[data-weather="rain"]   { --weather-dim: 0.16; --weather-tint: hsl(210 25% 40% / 0.12); --glass-blur: 2px; }
+[data-weather="storm"]  { --weather-dim: 0.3;  --weather-tint: hsl(225 30% 25% / 0.2);  --glass-blur: 3px; }
+[data-weather="fog"]    { --weather-dim: 0.12; --weather-tint: hsl(210 10% 80% / 0.2);  --glass-blur: 4px; }
+[data-weather="snow"]   { --weather-dim: 0.06; --weather-tint: hsl(210 30% 92% / 0.1); --glass-blur: 1px; }
