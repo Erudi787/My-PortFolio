@@ -494,9 +494,11 @@ function render(
 interface PacmanGameProps {
   /** Upper bound for one maze cell in px; the board scales down to fit its container. */
   cellSize?: number;
+  /** Start muted regardless of the saved preference (used when the site-wide sound toggle is off). */
+  initialMuted?: boolean;
 }
 
-export default function PacmanGame({ cellSize = 16 }: PacmanGameProps) {
+export default function PacmanGame({ cellSize = 16, initialMuted = false }: PacmanGameProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -851,6 +853,8 @@ export default function PacmanGame({ cellSize = 16 }: PacmanGameProps) {
     hiRef.current = hi;
     setHighScore(hi);
     try { setMuted(window.localStorage.getItem(MUTED_KEY) === '1'); } catch { /* ignore */ }
+    if (initialMuted) setMuted(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- bootstrap once on mount
   }, []);
 
   // ---- auto-pause: scroll off-screen + tab hidden ----------------
