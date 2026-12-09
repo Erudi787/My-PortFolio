@@ -2,15 +2,14 @@
 
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import Link from 'next/link';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { Sparkles } from '@react-three/drei';
 import { Bloom, EffectComposer, N8AO, Noise, ToneMapping, Vignette } from '@react-three/postprocessing';
 import { BlendFunction, ToneMappingMode } from 'postprocessing';
 import { detectTier, type Tier } from '@/scene-core/three/capability';
-import ArcadeCabinet from '@/scene-core/arcade/ArcadeCabinet';
-import { HOTSPOTS, JOURNEY_SECONDS, PATH } from './room-data';
+import { JOURNEY_SECONDS, PATH, SEAT_LOOK } from './room-data';
+import MenuBook from './MenuBook';
 import Outside from './Outside';
 import Room from './Room';
 
@@ -24,8 +23,8 @@ interface Journey {
 const UP = new THREE.Vector3(0, 1, 0);
 const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 
-function Rig({ journey, onArrive, hotspotEls }: { journey: React.MutableRefObject<Journey>; onArrive: () => void; hotspotEls: React.MutableRefObject<Record<string, HTMLElement | null>> }) {
-  const { camera, size } = useThree();
+function Rig({ journey, onArrive }: { journey: React.MutableRefObject<Journey>; onArrive: () => void }) {
+  const { camera } = useThree();
   // Window-level pointer: the overlays above the canvas would otherwise swallow it.
   const pointer = useRef({ x: 0, y: 0 }).current;
   useEffect(() => {
@@ -40,7 +39,7 @@ function Rig({ journey, onArrive, hotspotEls }: { journey: React.MutableRefObjec
   const look = useMemo(() => new THREE.Vector3(), []);
   const v = useMemo(() => new THREE.Vector3(), []);
   const lookStart = useMemo(() => new THREE.Vector3(0, 1.4, -1), []);
-  const lookEnd = useMemo(() => new THREE.Vector3(0, 1.75, -8), []);
+  const lookEnd = useMemo(() => new THREE.Vector3(...SEAT_LOOK), []);
   const arrived = useRef(false);
   const yaw = useRef(0);
 
@@ -74,17 +73,6 @@ function Rig({ journey, onArrive, hotspotEls }: { journey: React.MutableRefObjec
       arrived.current = true;
       onArrive();
     }
-
-    // Keep the DOM hotspot buttons glued to their 3D anchors.
-    camera.updateMatrixWorld();
-    for (const h of HOTSPOTS) {
-      const el = hotspotEls.current[h.id];
-      if (!el) continue;
-      v.set(...h.pos).project(camera);
-      const visible = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05;
-      el.style.transform = `translate(${((v.x + 1) / 2) * size.width}px, ${((1 - v.y) / 2) * size.height}px) translate(-50%, -50%)`;
-      el.style.visibility = visible ? 'visible' : 'hidden';
-    }
   });
   return null;
 }
@@ -92,7 +80,6 @@ function Rig({ journey, onArrive, hotspotEls }: { journey: React.MutableRefObjec
 export default function CafeScene3D({ onExit }: { onExit?: () => void }) {
   // ?t0=<seconds> starts the walk-in part-way (handy for reviewing a view mid-aisle).
   const journey = useRef<Journey>({ t: Number(new URLSearchParams(window.location.search).get('t0')) || 0, done: false, skip: false });
-  const hotspotEls = useRef<Record<string, HTMLElement | null>>({});
   const [arrived, setArrived] = useState(false);
   const [tier, setTier] = useState<Tier>('low');
   useEffect(() => setTier(detectTier()), []);
@@ -122,7 +109,7 @@ export default function CafeScene3D({ onExit }: { onExit?: () => void }) {
           gl.toneMapping = THREE.NoToneMapping;
         }}
       >
-        <Rig journey={journey} onArrive={() => setArrived(true)} hotspotEls={hotspotEls} />
+        <Rig journey={journey} onArrive={() => setArrived(true)} />
         <Outside />
         <Suspense fallback={null}>
           <Room tier={tier} />
@@ -144,29 +131,7 @@ export default function CafeScene3D({ onExit }: { onExit?: () => void }) {
         style={{ background: 'radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.55) 100%)' }}
       />
 
-      {/* Hotspots: real links and buttons, positioned over their 3D anchors */}
-      <ul className="absolute inset-0 m-0 list-none p-0" style={{ opacity: arrived ? 1 : 0, transition: 'opacity 0.8s ease', pointerEvents: arrived ? 'auto' : 'none' }}>
-        {HOTSPOTS.map((h) => (
-          <li
-            key={h.id}
-            ref={(el) => {
-              hotspotEls.current[h.id] = el;
-            }}
-            className="absolute left-0 top-0 will-change-transform"
-          >
-            {h.href === 'arcade' ? (
-              <ArcadeCabinet className="bg-background/80 text-sm backdrop-blur">{h.label}</ArcadeCabinet>
-            ) : (
-              <Link
-                href={h.href}
-                className="inline-flex items-center rounded-full border border-primary bg-background/80 px-3 py-1.5 text-sm font-medium text-foreground backdrop-blur transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-              >
-                {h.label}
-              </Link>
-            )}
-          </li>
-        ))}
-      </ul>
+      <MenuBook visible={arrived} />
 
       {!arrived && (
         <button
@@ -187,26 +152,6 @@ export default function CafeScene3D({ onExit }: { onExit?: () => void }) {
         </button>
       )}
 
-      {/* Always-visible way around the cafe: the same destinations as the in-scene labels */}
-      <nav
-        aria-label="Around the cafe"
-        className="absolute inset-x-0 bottom-4 flex flex-wrap justify-center gap-2 px-4"
-        style={{ opacity: arrived ? 1 : 0, transition: 'opacity 0.8s ease', pointerEvents: arrived ? 'auto' : 'none' }}
-      >
-        {HOTSPOTS.map((h) =>
-          h.href === 'arcade' ? (
-            <ArcadeCabinet key={h.id} className="bg-background/80 text-sm backdrop-blur">{h.label}</ArcadeCabinet>
-          ) : (
-            <Link
-              key={h.id}
-              href={h.href}
-              className="rounded-full border border-border bg-background/80 px-4 py-2 text-sm backdrop-blur hover:border-primary hover:text-primary"
-            >
-              {h.label}
-            </Link>
-          ),
-        )}
-      </nav>
     </div>,
     host,
   );

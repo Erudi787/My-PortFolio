@@ -97,9 +97,9 @@ function Lamp({ z, lightRef }: { z: number; lightRef: (l: THREE.SpotLight | null
   );
 }
 
-function Table({ x, z }: { x: number; z: number; wood?: THREE.Texture; dark?: THREE.Texture }) {
+function Table({ x, z, rot = 0 }: { x: number; z: number; rot?: number }) {
   return (
-    <group position={[x, 0, z]}>
+    <group position={[x, 0, z]} rotation={[0, rot, 0]}>
       <Prop url={MODELS.table} height={0.76} />
       <mesh position={[0.07, 0.81, 0.03]} castShadow>
         <cylinderGeometry args={[0.052, 0.04, 0.09, 20]} />
@@ -365,7 +365,7 @@ export default function Room({ tier }: { tier: Tier }) {
       {/* Left side: tables, plants, chalk boards */}
       <Table x={-2.3} z={3.4} />
       <Table x={-2.3} z={0.2} />
-      <Table x={-2.3} z={-3.0} />
+      <Table x={-2.4} z={-5.4} rot={Math.PI / 2} />
       <Plant x={-3.5} z={5.6} s={1.3} />
       <Plant x={3.4} z={-6.6} s={1.1} />
       <Plant x={-3.5} z={-1.6} />
@@ -404,7 +404,7 @@ export default function Room({ tier }: { tier: Tier }) {
         <cylinderGeometry args={[0.05, 0.04, 0.1, 20]} />
         <meshStandardMaterial color="#f7f2ea" roughness={0.25} />
       </mesh>
-      <Prop url={MODELS.lounge} height={0.85} position={[-1.6, 0, wz + 2.6]} rotation={[0, 0.5, 0]} />
+      <Prop url={MODELS.lounge} height={0.85} position={[2.2, 0, wz + 2.6]} rotation={[0, -0.6, 0]} />
 
       {/* Counter: bar stools and a kettle */}
       {[-2.8, -0.6, 1.6].map((z) => (
