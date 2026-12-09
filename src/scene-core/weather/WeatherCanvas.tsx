@@ -72,7 +72,10 @@ export default function WeatherCanvas({ className = '' }: { className?: string }
     const parts = Array.from({ length: count }, () => spawn(mode, w, h, true));
     const css = getComputedStyle(document.documentElement);
     const hsl = (name: string, a: number) => `hsl(${css.getPropertyValue(name).trim() || '0 0% 100%'} / ${a})`;
-    const fg = hsl('--foreground', 0.55);
+    // Rain and snow are light in every palette: against a dark-foreground day
+    // palette they would otherwise draw as dark specks.
+    const rainColor = 'rgba(225, 238, 255, 0.6)';
+    const snowColor = 'rgba(255, 255, 255, 0.9)';
     const accent = hsl('--primary', 0.85);
 
     const step = (now: number) => {
@@ -94,7 +97,7 @@ export default function WeatherCanvas({ className = '' }: { className?: string }
           Object.assign(p, spawn(mode, w, h, false));
         }
         if (mode === 'rain') {
-          ctx.strokeStyle = fg;
+          ctx.strokeStyle = rainColor;
           ctx.lineWidth = 1;
           ctx.beginPath();
           ctx.moveTo(p.x, p.y);
@@ -106,7 +109,7 @@ export default function WeatherCanvas({ className = '' }: { className?: string }
           ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
           ctx.fill();
         } else if (mode === 'snow') {
-          ctx.fillStyle = fg;
+          ctx.fillStyle = snowColor;
           ctx.beginPath();
           ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
           ctx.fill();

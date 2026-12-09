@@ -41,11 +41,11 @@ export default function CafeBar() {
           })}
         </nav>
         <div className="ml-auto flex items-center gap-2">
-          <details className="relative">
+          <details>
             <summary className="cursor-pointer list-none rounded-full border border-border px-3 py-1.5 text-sm hover:border-primary">
               Window dial
             </summary>
-            <div className="absolute right-0 mt-2 w-[min(92vw,26rem)] space-y-4 rounded-2xl border border-border bg-card p-4 shadow-xl">
+            <div className="absolute left-3 right-3 top-full mt-1 space-y-4 rounded-2xl border border-border bg-card p-4 shadow-xl sm:left-auto sm:right-4 sm:w-[26rem]">
               <SceneControls />
               <div>
                 <button
