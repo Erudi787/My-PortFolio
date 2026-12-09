@@ -14,7 +14,8 @@ export default function ProjectsPage() {
   const sorted = [...projectsData].sort((a, b) => {
     const ay = a.year ? parseInt(a.year, 10) : 0;
     const by = b.year ? parseInt(b.year, 10) : 0;
-    return by - ay;
+    // Same-year ties: higher id = added later = more recent.
+    return by - ay || parseInt(b.id, 10) - parseInt(a.id, 10);
   });
 
   return (
