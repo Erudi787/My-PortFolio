@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import AboutSection from '@/components/sections/AboutSection';
+import { About } from '@/variant';
 
 export const metadata: Metadata = {
   title: 'About',
@@ -7,10 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function AboutPage() {
-  return (
-    <div className="pt-16">
-      <h1 className="sr-only">About Elwison Denampo</h1>
-      <AboutSection />
-    </div>
-  );
+  return <About />;
 }

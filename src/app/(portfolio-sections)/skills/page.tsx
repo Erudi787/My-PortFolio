@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import SkillsSection from '@/components/sections/SkillsSection';
+import { Skills } from '@/variant';
 
 export const metadata: Metadata = {
   title: 'Skills',
@@ -7,10 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function SkillsPage() {
-  return (
-    <div className="pt-16">
-      <h1 className="sr-only">Skills</h1>
-      <SkillsSection />
-    </div>
-  );
+  return <Skills />;
 }
