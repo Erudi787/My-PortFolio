@@ -19,6 +19,15 @@ const CATEGORY_BY_SLUG: Record<string, CategoryId> = {
   'kotoba-japanese-learning': 'experiments',
 };
 
+/** Title without its " — subtitle" tail, for cards and menu lines. */
+export function shortTitle(title: string): string {
+  for (const sep of [' — ', ' – ', ' - ']) {
+    const idx = title.indexOf(sep);
+    if (idx > 0) return title.slice(0, idx);
+  }
+  return title;
+}
+
 export const CATEGORY_ORDER: CategoryId[] = ['client', 'platforms', 'experiments'];
 
 export interface CatalogItem {

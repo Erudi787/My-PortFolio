@@ -2,8 +2,8 @@
 import { ArrowRight } from 'lucide-react';
 import { FaGithub } from 'react-icons/fa';
 import ProjectCard from '@/components/sections/ProjectCard';
-import { projectsData } from '../../lib/data';
 import { sortProjects } from '@/scene-core/content/catalog';
+import { projectsData } from '../../lib/data';
 
 export default function DefaultProjects() {
   const sorted = sortProjects(projectsData);
