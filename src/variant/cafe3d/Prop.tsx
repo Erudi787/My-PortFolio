@@ -9,13 +9,12 @@ import { useGLTF } from '@react-three/drei';
 export const MODELS = {
   chair: '/models/cafe/WoodenChair_01.glb',
   table: '/models/cafe/round_wooden_table_01.glb',
-  bookshelf: '/models/cafe/wooden_bookshelf_worn.glb',
   lamp: '/models/cafe/hanging_industrial_lamp.glb',
   lounge: '/models/cafe/mid_century_lounge_chair.glb',
   barChair: '/models/cafe/bar_chair_round_01.glb',
   kettle: '/models/cafe/vintage_electric_kettle.glb',
   sideTable: '/models/cafe/side_table_01.glb',
-  clock: '/models/cafe/wall_clock.glb',
+  plant: '/models/cafe/potted_plant_04.glb',
 } as const;
 
 type Props = {

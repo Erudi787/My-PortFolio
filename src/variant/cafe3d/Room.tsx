@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { SpotLight } from '@react-three/drei';
+import { MeshReflectorMaterial, RoundedBox, SpotLight } from '@react-three/drei';
 import * as THREE from 'three';
 import { useScene } from '@/scene-core/scene/useScene';
 import type { Tier } from '@/scene-core/three/capability';
@@ -71,9 +71,153 @@ function Instances({
   );
 }
 
+// Light shafts from the window: crossed, additive, soft-edged planes. Strength
+// follows the sky (bright and hazy on clear days and fog, faint at night).
+function shaftStrength(night: boolean, weather: string) {
+  if (night) return 0.05;
+  switch (weather) {
+    case 'clear': return 0.3;
+    case 'fog': return 0.34;
+    case 'cloudy': return 0.12;
+    case 'snow': return 0.16;
+    case 'rain': return 0.07;
+    default: return 0.03;
+  }
+}
+
+function Shafts({ z }: { z: number }) {
+  const { state } = useScene();
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const tex = useMemo(() => {
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 256;
+    const g = c.getContext('2d')!;
+    const img = g.createImageData(64, 256);
+    for (let y = 0; y < 256; y++) {
+      const along = Math.sin((y / 255) * Math.PI) * (1 - y / 360); // fade at both ends, stronger near the window
+      for (let x = 0; x < 64; x++) {
+        const across = Math.pow(Math.sin((x / 63) * Math.PI), 1.6);
+        const a = Math.max(0, along * across);
+        const i = (y * 64 + x) * 4;
+        img.data[i] = 255;
+        img.data[i + 1] = 236;
+        img.data[i + 2] = 200;
+        img.data[i + 3] = Math.round(a * 255);
+      }
+    }
+    g.putImageData(img, 0, 0);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }, []);
+  const mat = useMemo(
+    () =>
+      new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        opacity: 0.3,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        toneMapped: false,
+      }),
+    [tex],
+  );
+  useFrame((_, dt) => {
+    const st = stateRef.current;
+    const target = shaftStrength(skyFor(st).night, st.weather);
+    mat.opacity += (target - mat.opacity) * (1 - Math.pow(0.01, dt));
+  });
+  const run = 7.2;
+  const drop = 2.7;
+  const len = Math.hypot(run, drop);
+  const phi = Math.atan2(run / len, -drop / len);
+  const xs = [-1.7, -0.85, 0, 0.85, 1.7];
+  return (
+    <group>
+      {xs.map((x, i) => (
+        <group key={x} position={[x * 0.9, 2.5 - drop / 2, z + run / 2]} rotation={[phi, (i - 2) * 0.05, 0]}>
+          {[0, Math.PI / 2].map((r) => (
+            <mesh key={r} rotation={[0, r, 0]} renderOrder={5}>
+              <planeGeometry args={[1.0, len]} />
+              <primitive object={mat} attach="material" />
+            </mesh>
+          ))}
+        </group>
+      ))}
+    </group>
+  );
+}
+
+// The way in: two door leaves that swing into the room, the street outside, an
+// awning and a sign. The street is wet-looking stone lit by the light spilling out.
+function Doorstep({ doorRef, z }: { doorRef: React.MutableRefObject<number>; z: number }) {
+  const left = useRef<THREE.Group>(null);
+  const right = useRef<THREE.Group>(null);
+  const sign = useMemo(() => {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 128;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#3b2415';
+    g.fillRect(0, 0, 512, 128);
+    g.strokeStyle = '#d9ab3d';
+    g.lineWidth = 4;
+    g.strokeRect(8, 8, 496, 112);
+    g.fillStyle = '#f1d9a0';
+    g.font = '600 50px Georgia, serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('WINDOW SEAT CAFE', 256, 66);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }, []);
+  useFrame(() => {
+    const a = doorRef.current * 1.75;
+    if (left.current) left.current.rotation.y = a;
+    if (right.current) right.current.rotation.y = -a;
+  });
+  const leaf = (
+    <>
+      <Box p={[0.6, 1.25, 0]} s={[1.2, 2.5, 0.07]} c="#4a2e1c" r={0.55} cast />
+      <mesh position={[0.6, 1.5, 0.04]}>
+        <planeGeometry args={[0.8, 1.2]} />
+        <meshStandardMaterial color="#b9d2e0" transparent opacity={0.35} roughness={0.1} />
+      </mesh>
+    </>
+  );
+  return (
+    <group>
+      <group ref={left} position={[-1.2, 0, z]}>{leaf}</group>
+      <group ref={right} position={[1.2, 0, z]} scale={[-1, 1, 1]}>{leaf}</group>
+      {/* Street and facade */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.002, z + 22]}>
+        <planeGeometry args={[90, 44]} />
+        <meshStandardMaterial color="#4b4640" roughness={0.3} metalness={0.08} />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <Box key={s} p={[s * 22, 2.4, z + 0.05]} s={[36, 4.8, 0.3]} c="#2c231d" r={0.9} />
+      ))}
+      <Box p={[0, 2.8, z + 0.95]} s={[3.2, 0.09, 1.7]} c="#7a2f24" r={0.8} cast />
+      <mesh position={[0, 4.05, z + 0.2]}>
+        <planeGeometry args={[3.2, 0.8]} />
+        <meshStandardMaterial map={sign} roughness={0.6} emissiveMap={sign} emissive="#ffffff" emissiveIntensity={0.35} />
+      </mesh>
+      <pointLight position={[0, 1.9, z + 1.2]} color="#ffc98a" intensity={16} distance={9} decay={1.6} />
+    </group>
+  );
+}
+
 function Lamp({ z, lightRef }: { z: number; lightRef: (l: THREE.SpotLight | null) => void }) {
   return (
-    <group position={[0, 2.62, z]}>
+    <group position={[0, 3.45, z]}>
+      <mesh position={[0, 1.04, 0]}>
+        <cylinderGeometry args={[0.008, 0.008, 1.2, 6]} />
+        <meshStandardMaterial color="#1c1410" metalness={0.6} roughness={0.5} />
+      </mesh>
       <Prop url={MODELS.lamp} height={0.9} position={[0, 0.78, 0]} anchor="top" shadows={false} />
       <mesh position={[0, -0.1, 0]}>
         <sphereGeometry args={[0.09, 20, 14]} />
@@ -112,41 +256,6 @@ function Table({ x, z, rot = 0 }: { x: number; z: number; rot?: number }) {
   );
 }
 
-function Plant({ x, z, s = 1 }: { x: number; z: number; s?: number }) {
-  const leaves = useMemo(() => {
-    const r = mulberry32(Math.round(x * 31 + z * 17 + 5));
-    return Array.from({ length: 22 }, (_, i) => ({
-      yaw: (i / 22) * Math.PI * 2 + r() * 0.4,
-      tilt: 0.35 + r() * 0.75,
-      len: 0.34 + r() * 0.3,
-      hue: 105 + r() * 25,
-      lit: 22 + r() * 16,
-    }));
-  }, [x, z]);
-  return (
-    <group position={[x, 0, z]} scale={s}>
-      <mesh position={[0, 0.2, 0]} castShadow>
-        <cylinderGeometry args={[0.2, 0.15, 0.4, 24]} />
-        <meshStandardMaterial color="#b0603a" roughness={0.85} />
-      </mesh>
-      <mesh position={[0, 0.41, 0]}>
-        <cylinderGeometry args={[0.19, 0.19, 0.02, 24]} />
-        <meshStandardMaterial color="#2b1b10" roughness={1} />
-      </mesh>
-      {leaves.map((l, i) => (
-        <group key={i} position={[0, 0.42, 0]} rotation={[0, l.yaw, 0]}>
-          <group rotation={[0, 0, -l.tilt]}>
-            <mesh position={[0, l.len / 2, 0]} scale={[0.07, l.len, 0.012]} castShadow>
-              <sphereGeometry args={[0.5, 12, 8]} />
-              <meshStandardMaterial color={`hsl(${l.hue} 45% ${l.lit}%)`} roughness={0.6} side={THREE.DoubleSide} />
-            </mesh>
-          </group>
-        </group>
-      ))}
-    </group>
-  );
-}
-
 function Board({ z, tex }: { z: number; tex: THREE.Texture }) {
   return (
     <group position={[-3.93, 1.9, z]} rotation={[0, Math.PI / 2, 0]}>
@@ -162,7 +271,7 @@ function Board({ z, tex }: { z: number; tex: THREE.Texture }) {
 // The cafe: plastered walls, plank floor, beams, a dense back-bar of books, jars
 // and cups, tables, the window seat, pendant lamps with light cones, and chalk
 // boards that double as hotspots. Light follows the scene state.
-export default function Room({ tier }: { tier: Tier }) {
+export default function Room({ tier, doorRef }: { tier: Tier; doorRef: React.MutableRefObject<number> }) {
   const { state } = useScene();
   const sky = skyFor(state);
   const skyRef = useRef(sky);
@@ -196,7 +305,7 @@ export default function Room({ tier }: { tier: Tier }) {
     const books: { x: number; y: number; z: number; sx: number; sy: number; sz: number; ry: number; color: THREE.Color }[] = [];
     const jars: typeof books = [];
     const cups: typeof books = [];
-    const shelves = [1.5, 2.0, 2.5, 3.0];
+    const shelves = [1.5, 2.0, 2.5, 3.0, 3.5, 4.0];
     const palette = [0.0, 0.03, 0.08, 0.11, 0.33, 0.55, 0.6, 0.75];
     shelves.forEach((y, si) => {
       let z = -7.3;
@@ -288,15 +397,35 @@ export default function Room({ tier }: { tier: Tier }) {
         shadow-radius={5}
       />
 
+      <Shafts z={wz + 0.3} />
+      <Doorstep doorRef={doorRef} z={wz + D} />
+
       {/* Soft warm fill along the ceiling so the walls read, like bounce light */}
       {[6.5, 2.5, -1.5, -5].map((z) => (
-        <pointLight key={z} position={[0, 2.9, z]} color="#ffd2a0" intensity={8} distance={9} decay={1.6} />
+        <pointLight key={z} position={[0, 3.6, z]} color="#ffd2a0" intensity={9} distance={9} decay={1.6} />
       ))}
 
       {/* Floor and ceiling */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, midZ]} receiveShadow>
         <planeGeometry args={[ROOM.width, D]} />
-        <meshStandardMaterial {...pFloor} color="#e8c9a0" normalScale={new THREE.Vector2(0.8, 0.8)} />
+        {shadows ? (
+          <MeshReflectorMaterial
+            {...pFloor}
+            color="#e8c9a0"
+            normalScale={new THREE.Vector2(0.8, 0.8)}
+            blur={[300, 90]}
+            resolution={512}
+            mixBlur={1}
+            mixStrength={0.55}
+            mixContrast={1}
+            mirror={0}
+            depthScale={0.4}
+            minDepthThreshold={0.6}
+            maxDepthThreshold={1.4}
+          />
+        ) : (
+          <meshStandardMaterial {...pFloor} color="#e8c9a0" normalScale={new THREE.Vector2(0.8, 0.8)} />
+        )}
       </mesh>
       <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, ROOM.height, midZ]}>
         <planeGeometry args={[ROOM.width, D]} />
@@ -325,20 +454,23 @@ export default function Room({ tier }: { tier: Tier }) {
       <Box p={[-3.2, ROOM.height / 2, wz]} s={[1.6, ROOM.height, 0.3]} {...wall} cast recv />
       <Box p={[3.2, ROOM.height / 2, wz]} s={[1.6, ROOM.height, 0.3]} {...wall} cast recv />
       <Box p={[0, 0.45, wz]} s={[4.8, 0.9, 0.3]} map={T.dark} r={0.6} cast />
-      <Box p={[0, 3.2, wz]} s={[4.8, 0.4, 0.3]} {...wall} cast />
+      <Box p={[0, 4.4, wz]} s={[4.8, 0.8, 0.3]} {...wall} cast />
       {/* Window frame, mullions and glass */}
-      <Box p={[0, 2.05, wz + 0.05]} s={[0.07, 2.3, 0.1]} c={CREAM} r={0.5} />
-      <Box p={[0, 2.0, wz + 0.05]} s={[4.8, 0.07, 0.1]} c={CREAM} r={0.5} />
+      {[-1.2, 0, 1.2].map((x) => (
+        <Box key={x} p={[x, 2.45, wz + 0.05]} s={[0.07, 3.1, 0.1]} c={CREAM} r={0.5} />
+      ))}
+      <Box p={[0, 2.2, wz + 0.05]} s={[4.8, 0.07, 0.1]} c={CREAM} r={0.5} />
+      <Box p={[0, 3.3, wz + 0.05]} s={[4.8, 0.07, 0.1]} c={CREAM} r={0.5} />
       <Box p={[0, 0.96, wz + 0.2]} s={[5.2, 0.08, 0.5]} map={T.warm} r={0.45} cast />
-      <mesh position={[0, 2.05, wz + 0.02]}>
-        <planeGeometry args={[4.8, 2.3]} />
+      <mesh position={[0, 2.45, wz + 0.02]}>
+        <planeGeometry args={[4.8, 3.1]} />
         <meshBasicMaterial color="#cfe4f2" transparent opacity={0.05} depthWrite={false} />
       </mesh>
 
       {/* Front wall around the doorway */}
       <Box p={[-2.6, ROOM.height / 2, wz + D]} s={[2.8, ROOM.height, 0.3]} {...wall} />
       <Box p={[2.6, ROOM.height / 2, wz + D]} s={[2.8, ROOM.height, 0.3]} {...wall} />
-      <Box p={[0, 2.95, wz + D]} s={[2.4, 0.9, 0.3]} {...wall} />
+      <Box p={[0, 3.65, wz + D]} s={[2.4, 2.3, 0.3]} {...wall} />
 
       {/* Counter, right side */}
       <Box p={[3.0, 0.55, -0.2]} s={[1.0, 1.1, 8]} map={T.dark} r={0.55} cast recv />
@@ -355,7 +487,7 @@ export default function Room({ tier }: { tier: Tier }) {
       </mesh>
 
       {/* Back-bar: shelves along the right wall, densely stocked */}
-      {[1.5, 2.0, 2.5, 3.0].map((y) => (
+      {[1.5, 2.0, 2.5, 3.0, 3.5, 4.0].map((y) => (
         <Box key={y} p={[3.85, y, -1.5]} s={[0.34, 0.05, 11.8]} map={T.warm} r={0.5} />
       ))}
       <Instances geometry={bookGeo} items={stock.books} map={T.spine} />
@@ -366,9 +498,10 @@ export default function Room({ tier }: { tier: Tier }) {
       <Table x={-2.3} z={3.4} />
       <Table x={-2.3} z={0.2} />
       <Table x={-2.4} z={-5.4} rot={Math.PI / 2} />
-      <Plant x={-3.5} z={5.6} s={1.3} />
-      <Plant x={3.4} z={-6.6} s={1.1} />
-      <Plant x={-3.5} z={-1.6} />
+      <Prop url={MODELS.plant} height={1.5} position={[-3.45, 0, 5.6]} />
+      <Prop url={MODELS.plant} height={1.3} position={[3.4, 0, -6.6]} />
+      <Prop url={MODELS.plant} height={1.1} position={[-3.45, 0, -1.6]} />
+      <Prop url={MODELS.plant} height={1.8} position={[-3.3, 0, -7.2]} />
       <Board z={3.4} tex={T.boards[0]} />
       <Board z={0.2} tex={T.boards[1]} />
       <Board z={-3.2} tex={T.boards[2]} />
@@ -389,15 +522,15 @@ export default function Room({ tier }: { tier: Tier }) {
 
       {/* Window seat: bench, cushions, small table and cup */}
       <Box p={[0, 0.4, wz + 0.9]} s={[4.4, 0.18, 0.9]} map={T.warm} r={0.5} cast recv />
-      <mesh position={[0, 0.55, wz + 0.9]} castShadow>
-        <boxGeometry args={[4.2, 0.14, 0.78]} />
-        <meshStandardMaterial {...pVelvet} color="#c46a5a" />
-      </mesh>
+      {[-1.4, 0, 1.4].map((x) => (
+        <RoundedBox key={x} args={[1.38, 0.16, 0.8]} radius={0.06} smoothness={4} position={[x, 0.56, wz + 0.9]} castShadow>
+          <meshStandardMaterial {...pVelvet} color="#b5574a" />
+        </RoundedBox>
+      ))}
       {[-1.4, 0, 1.4].map((x, i) => (
-        <mesh key={i} position={[x, 0.78, wz + 0.55]} rotation={[0.2, 0.2 * i, 0]} castShadow>
-          <boxGeometry args={[0.55, 0.4, 0.14]} />
-          <meshStandardMaterial map={cloth(['#e9c46a', '#5e8c7a', '#d6805a'][i])} roughness={0.95} />
-        </mesh>
+        <RoundedBox key={x} args={[0.55, 0.42, 0.16]} radius={0.07} smoothness={4} position={[x, 0.82, wz + 0.58]} rotation={[0.22, 0.25 * (i - 1), 0.05 * (i - 1)]} castShadow>
+          <meshStandardMaterial {...pVelvet} color={['#e9c46a', '#5e8c7a', '#d6805a'][i]} />
+        </RoundedBox>
       ))}
       <Prop url={MODELS.sideTable} height={0.6} position={[1.0, 0, wz + 2.3]} />
       <mesh position={[1.08, 0.66, wz + 2.3]} castShadow>
@@ -411,7 +544,6 @@ export default function Room({ tier }: { tier: Tier }) {
         <Prop key={z} url={MODELS.barChair} height={0.78} position={[2.1, 0, z]} rotation={[0, Math.PI / 2, 0]} />
       ))}
       <Prop url={MODELS.kettle} height={0.26} position={[3.0, 1.16, -3.2]} />
-      <Prop url={MODELS.clock} height={0.55} position={[3.92, 3.0, 5.4]} rotation={[0, Math.PI, 0]} shadows={false} />
 
       {/* Pendant lamps along the aisle, each with a volumetric light cone */}
       {[5.2, 1.0, -3.0].map((z, i) => (

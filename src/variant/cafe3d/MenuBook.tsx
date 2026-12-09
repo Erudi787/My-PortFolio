@@ -6,6 +6,7 @@ import { ArrowLeft, X } from 'lucide-react';
 import ArcadeCabinet from '@/scene-core/arcade/ArcadeCabinet';
 import { CATEGORY_ORDER, catalog, shortTitle } from '@/scene-core/content/catalog';
 import { vocab } from '@/variant/vocab';
+import { projectsData } from '../../../lib/data';
 import { experiences } from '../../../lib/experience';
 import { MENU_ITEMS } from './room-data';
 
@@ -27,7 +28,61 @@ function Leader() {
   return <span aria-hidden="true" className="min-w-4 flex-1 translate-y-[-3px] border-b border-dotted" style={{ borderColor: RULE }} />;
 }
 
-function Page({ id }: { id: PageId }) {
+function ProjectDetail({ slug, onBack }: { slug: string; onBack: () => void }) {
+  const p = projectsData.find((x) => x.slug === slug);
+  if (!p) return null;
+  return (
+    <article>
+      <button type="button" onClick={onBack} className="mb-3 inline-flex items-center gap-1 text-sm underline-offset-2 hover:underline">
+        <ArrowLeft size={14} aria-hidden="true" /> All projects
+      </button>
+      <h2 className="font-serif text-3xl" style={{ color: INK }}>{shortTitle(p.title)}</h2>
+      <p className="mb-4 mt-1 font-mono text-xs" style={{ color: SOFT }}>{[p.year, p.myRole].filter(Boolean).join(' · ')}</p>
+      <p className="mb-4 whitespace-pre-line">{p.longDescription}</p>
+      <h3 className="mb-1 font-serif text-xl font-semibold">What I built</h3>
+      <ul className="mb-4 list-disc space-y-1 pl-5 text-sm">
+        {[...p.backendFeatures, ...(p.frontendFeatures ?? [])].map((f) => (
+          <li key={f}>{f}</li>
+        ))}
+      </ul>
+      {p.challengesAndSolutions.length > 0 && (
+        <>
+          <h3 className="mb-1 font-serif text-xl font-semibold">Challenges</h3>
+          <ul className="mb-4 space-y-2 text-sm">
+            {p.challengesAndSolutions.map((c) => (
+              <li key={c.challenge}>
+                <span className="font-semibold">{c.challenge}</span>
+                <span className="block" style={{ color: SOFT }}>{c.solution}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <ul className="mb-4 flex flex-wrap gap-1.5">
+        {p.techStack.map((t) => (
+          <li key={t} className="rounded-full border px-2.5 py-0.5 text-xs" style={{ borderColor: RULE }}>{t}</li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap gap-3 text-sm">
+        {p.liveDemoUrl && (
+          <a href={p.liveDemoUrl} target="_blank" rel="noopener noreferrer" className="rounded-full px-4 py-1.5 font-medium" style={{ background: INK, color: '#f6ead2' }}>
+            Live demo
+          </a>
+        )}
+        {p.githubUrl && (
+          <a href={p.githubUrl} target="_blank" rel="noopener noreferrer" className="rounded-full border px-4 py-1.5" style={{ borderColor: INK }}>
+            Source
+          </a>
+        )}
+        <Link href={`/projects/${p.slug}`} className="rounded-full border px-4 py-1.5" style={{ borderColor: INK }}>
+          Full case study
+        </Link>
+      </div>
+    </article>
+  );
+}
+
+function Page({ id, project, onProject }: { id: PageId; project: string | null; onProject: (slug: string | null) => void }) {
   const { about, capabilities } = catalog;
   switch (id) {
     case 'about':
@@ -75,6 +130,7 @@ function Page({ id }: { id: PageId }) {
         </>
       );
     case 'projects':
+      if (project) return <ProjectDetail slug={project} onBack={() => onProject(null)} />;
       return (
         <>
           <Heading>{vocab.sections.projects}</Heading>
@@ -89,7 +145,7 @@ function Page({ id }: { id: PageId }) {
                   <ul className="space-y-3">
                     {list.map((p) => (
                       <li key={p.id}>
-                        <Link href={p.href!} className="-mx-2 block rounded-sm px-2 py-1 hover:bg-[rgba(122,86,56,0.14)] focus-visible:outline focus-visible:outline-2">
+                        <button type="button" onClick={() => onProject(p.id)} className="-mx-2 block w-[calc(100%+1rem)] rounded-sm px-2 py-1 text-left hover:bg-[rgba(122,86,56,0.14)] focus-visible:outline focus-visible:outline-2">
                           <span className="flex items-baseline gap-2">
                             <span className="font-semibold">{shortTitle(p.title)}</span>
                             <Leader />
@@ -97,7 +153,7 @@ function Page({ id }: { id: PageId }) {
                           </span>
                           <span className="block text-sm" style={{ color: SOFT }}>{p.blurb}</span>
                           <span className="block text-xs italic" style={{ color: SOFT }}>{p.tags.slice(0, 5).join(' · ')}</span>
-                        </Link>
+                        </button>
                       </li>
                     ))}
                   </ul>
@@ -155,12 +211,17 @@ function Page({ id }: { id: PageId }) {
 // The menu on the table: closed it is a cover, opened it is a two-page spread.
 // The left page is the contents (the site navigation); each entry turns the
 // right page to that section, so the visitor reads inside the menu.
-export default function MenuBook({ visible }: { visible: boolean }) {
+export default function MenuBook({ visible, onReadingChange }: { visible: boolean; onReadingChange?: (reading: boolean) => void }) {
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState<PageId>('home');
+  const [project, setProject] = useState<string | null>(null);
   const [shown, setShown] = useState(false);
   const openBtn = useRef<HTMLButtonElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    onReadingChange?.(open);
+  }, [open, onReadingChange]);
 
   // Animate in after the first paint of the open state.
   useEffect(() => {
@@ -178,7 +239,8 @@ export default function MenuBook({ visible }: { visible: boolean }) {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (document.querySelector('[role="dialog"]')) return; // arcade dialog owns Esc
-      if (page !== 'home') setPage('home');
+      if (project) setProject(null);
+      else if (page !== 'home') setPage('home');
       else {
         setOpen(false);
         openBtn.current?.focus();
@@ -186,12 +248,13 @@ export default function MenuBook({ visible }: { visible: boolean }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, page]);
+  }, [open, page, project]);
 
   useEffect(() => {
     pageRef.current?.scrollTo({ top: 0 });
-  }, [page]);
+  }, [page, project]);
 
+  const keyframes = '@keyframes menu-page-in{from{opacity:0;transform:translateX(18px) rotateY(-8deg)}to{opacity:1;transform:none}}';
   const hiddenStyle = { opacity: 0, transform: 'translateY(24px)', pointerEvents: 'none' as const };
 
   return (
@@ -200,6 +263,7 @@ export default function MenuBook({ visible }: { visible: boolean }) {
       className="absolute inset-x-0 bottom-0 flex justify-center px-3 pb-3 sm:pb-6"
       style={{ transition: 'opacity 0.9s ease, transform 0.9s ease', ...(visible ? { opacity: 1, transform: 'none' } : hiddenStyle), pointerEvents: 'none' }}
     >
+      <style>{keyframes}</style>
       {!open ? (
         <button
           ref={openBtn}
@@ -260,7 +324,10 @@ export default function MenuBook({ visible }: { visible: boolean }) {
                         className={cls}
                         aria-current={page === item.id ? 'page' : undefined}
                         style={page === item.id ? { background: 'rgba(122,86,56,0.2)' } : undefined}
-                        onClick={() => setPage(item.id as PageId)}
+                        onClick={() => {
+                          setProject(null);
+                          setPage(item.id as PageId);
+                        }}
                       >
                         {inner}
                       </button>
@@ -286,7 +353,9 @@ export default function MenuBook({ visible }: { visible: boolean }) {
                 <ArrowLeft size={14} aria-hidden="true" /> Contents
               </button>
             )}
-            <Page id={page} />
+            <div key={`${page}:${project}`} style={{ animation: 'menu-page-in 0.45s cubic-bezier(.2,.8,.2,1)' }}>
+              <Page id={page} project={project} onProject={setProject} />
+            </div>
           </div>
 
           <button

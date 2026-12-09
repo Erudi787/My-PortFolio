@@ -8,7 +8,7 @@ export interface MenuItem {
   href: string;
 }
 
-export const ROOM = { width: 8, depth: 17, height: 3.4, windowZ: -8 } as const;
+export const ROOM = { width: 8, depth: 17, height: 4.8, windowZ: -8 } as const;
 
 // The menu the visitor holds once seated: every item is a destination.
 export const MENU_ITEMS: MenuItem[] = [
@@ -20,17 +20,33 @@ export const MENU_ITEMS: MenuItem[] = [
   { id: 'arcade', label: 'Arcade', blurb: 'A round of Pac-Man', href: 'arcade' },
 ];
 
-// Camera journey: through the door, down the aisle, then sit at the table by the
-// window, which ends up off to the right of the menu.
+// Camera journey. Beat 1: a pause on the doorstep in the weather while the door
+// opens. Beat 2: through the door and down the aisle, glancing at the boards and
+// the shelves. Beat 3: sit at the window table.
+export const START: [number, number, number] = [0, 1.6, 15.4];
+export const DOOR_LOOK: [number, number, number] = [0, 1.55, 9];
 export const PATH: [number, number, number][] = [
-  [0, 1.65, 10.5],
+  [0, 1.6, 13.2],
+  [0, 1.62, 9.8],
   [-0.2, 1.6, 6],
   [-0.9, 1.5, 0.6],
   [-1.6, 1.35, -3.0],
   [-2.4, 1.2, -4.35],
 ];
 export const SEAT_LOOK: [number, number, number] = [-1.2, 1.3, -6.6];
-export const JOURNEY_SECONDS = 7;
+/** Where the gaze rests along the walk: ahead, the boards, the shelves, the window, the table. */
+export const LOOK_BEATS: [number, number, number][] = [
+  [0, 1.55, 3],
+  [-3.6, 1.9, 1.6],
+  [3.4, 2.4, -1.5],
+  [-0.5, 1.7, -7],
+  SEAT_LOOK,
+];
+export const HOLD_SECONDS = 3.4;
+export const WALK_SECONDS = 9;
+export const JOURNEY_SECONDS = HOLD_SECONDS + WALK_SECONDS;
+export const DOOR_OPEN_AT = 1.3;
+export const DOOR_OPEN_FOR = 1.7;
 
 export function mulberry32(seed: number) {
   let a = seed;

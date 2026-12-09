@@ -15,6 +15,17 @@ const lerpColor = (c: THREE.Color, hex: string, grey: number, dim: number, k: nu
 // Everything seen through the window: gradient sky, sun or moon, stars, clouds,
 // hills, and rain or snow. Driven by the scene state, eased so a change in the
 // dial fades instead of snapping.
+// Weather falls behind the window and around the doorstep, never inside the cafe.
+// Positions are local to the window group (world z = local z - 8).
+function dropletSpot(r: () => number): [number, number, number] {
+  for (;;) {
+    const x = (r() - 0.5) * 36;
+    const z = -29 + r() * 53; // world -37 .. 16
+    const insideRoom = Math.abs(x) < 4.4 && z > -0.5 && z < 17.5;
+    if (!insideRoom) return [x, r() * 14, z];
+  }
+}
+
 export default function Outside() {
   const { state } = useScene();
   const sky = skyFor(state);
@@ -72,19 +83,19 @@ export default function Outside() {
   }, []);
 
   const rain = useMemo(() => {
-    const n = 520;
+    const n = 900;
     const r = mulberry32(11);
     const base = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) base.set([(r() - 0.5) * 30, r() * 14, -9 - r() * 20], i * 3);
+    for (let i = 0; i < n; i++) base.set(dropletSpot(r), i * 3);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3));
     return { n, base, g };
   }, []);
   const snow = useMemo(() => {
-    const n = 420;
+    const n = 700;
     const r = mulberry32(13);
     const base = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) base.set([(r() - 0.5) * 30, r() * 14, -9 - r() * 20], i * 3);
+    for (let i = 0; i < n; i++) base.set(dropletSpot(r), i * 3);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(base.slice(), 3));
     return { n, base, g };

@@ -13,6 +13,7 @@ import { setSoundOn } from '../audio/sound-pref';
 // closes the gate and keeps the saved preference.
 const SEEN_KEY = 'scene:gate-seen';
 const REPLAY_EVENT = 'scene:replay-gate';
+export const GATE_CLOSED_EVENT = 'scene:gate-closed';
 
 export function replayGate() {
   try {
@@ -61,6 +62,7 @@ export default function IntroGate({
       // ignore
     }
     setOpen(false);
+    window.dispatchEvent(new Event(GATE_CLOSED_EVENT));
   };
 
   const enter = () => {
