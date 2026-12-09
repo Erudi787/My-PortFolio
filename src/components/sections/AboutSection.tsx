@@ -1,4 +1,5 @@
 // src/components/sections/AboutSection.tsx — design/rei
+import Link from 'next/link';
 import { Code, Server, Database, Wrench } from 'lucide-react';
 
 export default function AboutSection() {
@@ -41,12 +42,12 @@ export default function AboutSection() {
             </p>
 
             <div className="flex flex-col sm:flex-row gap-4 pt-4 justify-center">
-              <a href="#contact" className="cosmic-button">
+              <Link href="/contact" className="cosmic-button">
                 Get In Touch
-              </a>
+              </Link>
 
               <a
-                href="resume/Elwison Denampo Resume.pdf"
+                href="/resume/Elwison Denampo Resume.pdf"
                 download
                 className="px-6 py-2 rounded-full border border-primary text-primary hover:bg-primary/10 transition-colors duration-300"
               >

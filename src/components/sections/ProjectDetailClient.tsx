@@ -312,7 +312,7 @@ export default function ProjectDetailClient({ project }: ProjectDetailClientProp
           <Link href="/#projects" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary transition-colors">
             <ArrowLeft size={16} /> Back to projects
           </Link>
-          <Link href="/#contact" className="cosmic-button">
+          <Link href="/contact" className="cosmic-button">
             Get in touch
           </Link>
         </footer>

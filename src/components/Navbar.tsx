@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { Menu, X } from 'lucide-react';
 import ThemePicker from './ThemePicker';
 
@@ -34,12 +35,12 @@ export default function Navbar() {
     >
       <div className="container mx-auto px-4 flex items-center justify-between">
         {/* Logo */}
-        <a href="#hero" className="text-xl font-bold flex items-center">
+        <Link href="/#hero" className="text-xl font-bold flex items-center">
           <span className="relative text-2xl md:text-3xl z-10">
             <span className="text-glow text-foreground">elwison&apos;s</span>
             <span className="text-primary"> portfolio</span>
           </span>
-        </a>
+        </Link>
 
         {/* Desktop nav */}
         <div className="hidden md:flex items-center gap-8">
