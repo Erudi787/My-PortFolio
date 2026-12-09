@@ -812,4 +812,76 @@ export const projectsData: Project[] = [
     ],
     // Source intentionally omitted — lives inside a private client engagement repo.
   },
+  {
+    id: "11",
+    slug: "kotoba-japanese-learning",
+    year: "2026",
+    pullQuote: "A Japanese study app for attention that comes and goes — short timed sessions, one gentle nudge a day, and everything works offline.",
+    title: "kotoba - ADHD-Friendly Japanese Learning App",
+    shortDescription: "A local-first Android app for learning Japanese: spaced-repetition reviews over JLPT N5-N3 vocabulary and kanji, plus a full offline dictionary with example sentences and animated stroke order.",
+    imageUrl: "/images/kotoba-thumbnail.png",
+    carouselImages: [
+      { src: "/images/kotoba_review.png", alt: "Review cards and stats", caption: "One card at a time: recall it, rate it honestly, and the scheduler decides when it returns." },
+      { src: "/images/kotoba_stroke_order.gif", alt: "Animated kanji stroke order", caption: "Every kanji is drawn stroke by stroke from bundled KanjiVG data. Fully offline." },
+      { src: "/images/kotoba_dictionary.png", alt: "Offline dictionary", caption: "A word, phrase, sentence and kanji of the day, browsing by kind of word, and every entry in context." },
+      { src: "/images/kotoba_kanji.png", alt: "Kanji and sentences", caption: "Kanji by school grade with readings and components, and 60,000+ real sentences." },
+      { src: "/images/kotoba_quiz_settings.png", alt: "Quiz modes and settings", caption: "Eight quiz modes with regenerating hints, and settings built around short sessions." },
+    ],
+    tags: ["Flutter", "Dart", "SQLite", "FSRS", "Python"],
+    longDescription: "kotoba is a personal Japanese study app designed around ADHD: short sessions with a hard time limit, no scores to chase, one gentle daily reminder that stays quiet once you have studied, and a calm interface that shows one thing at a time. Reviews are scheduled by FSRS-4.5, the spaced-repetition algorithm behind modern Anki, over a deck of about 17,000 words and 654 kanji at JLPT N5 to N3, introduced most-common first. Alongside the deck sits a complete offline dictionary built from JMdict, with real Tatoeba example sentences, browsing by kind of word, and animated stroke order for thousands of kanji. All progress lives on the phone, so there is no account, no server and nothing to go down.",
+    myRole: "Solo Developer",
+    myRoles: [
+      "Product & UX Design",
+      "Flutter Developer",
+      "Data Pipeline Engineer",
+      "Android Platform Integration",
+    ],
+    techStack: [
+      "Flutter", "Dart", "Material 3",
+      "drift", "SQLite", "FTS5",
+      "Kotlin (platform channel)", "flutter_local_notifications", "flutter_tts",
+      "Python (data builders)", "JMdict", "KANJIDIC2", "KRADFILE", "Tatoeba", "KanjiVG",
+      "Gradle", "GitHub Releases",
+    ],
+    backendFeatures: [
+      "FSRS-4.5 scheduler implemented in Dart and checked against the reference algorithm, with per-card stability, difficulty and lapse tracking and an estimate of how much of the deck you would likely remember right now.",
+      "Local-first data layer: a read-only study-deck database and a separate progress database, so rebuilding the content never touches anyone's review history.",
+      "Offline dictionary on raw SQLite with FTS5 full-text search, ranked in Dart, with romaji input, register-aware alternatives (formal to casual) and a daily pick derived from a date seed.",
+      "Python build pipeline that turns JMdict, KANJIDIC2, KRADFILE, Tatoeba and KanjiVG into four bundled databases (about 38 MB compressed), each stamped with a schema version the app checks on startup.",
+      "Backup and restore of the whole progress database in a single transaction, with an automatic undo copy kept before any restore.",
+      "Daily reminder scheduled with timezone-aware local notifications, skipped on days you have already studied, plus a native Android channel that checks the permissions the phone actually enforces.",
+      "369 automated tests, many running against the real shipped data files rather than fixtures.",
+    ],
+    frontendFeatures: [
+      "One-card-at-a-time review flow with four honest ratings and the next interval shown on each button.",
+      "Session length and a time limit chosen in settings, so a session ends on its own instead of expanding to fill the evening.",
+      "Animated stroke order drawn from KanjiVG vector paths and replayed on tap, respecting the system reduce-motion setting.",
+      "Dictionary landing page with a word, phrase, sentence and kanji of the day, and browsing by sixteen kinds of word, kanji by grade and sentences, with kana-row jump chips.",
+      "Eight quiz modes (mixed, multiple choice, fill the gap, formal or casual, matching, typing, plus your own misses and added words), with three regenerating hints and an explanation for every answer.",
+      "Dark and light themes, and layouts checked at 360dp width and 2x text scale.",
+    ],
+    challengesAndSolutions: [
+      {
+        challenge: "The daily reminder never fired on the author's own phone, with no error anywhere in the app.",
+        solution: "Traced it with the system alarm dump and logcat: the phone's power manager was dropping the alarm broadcast because the app was not running, logged as a limit on sending broadcasts to a dead process. The app code was fine. Fixed by building a first-launch setup screen that requests the real permissions and walks the user through the phone's Auto-start and background settings, backed by a native channel that reports which of them are actually granted, and a one-tap test reminder to prove it."
+      },
+      {
+        challenge: "JMdict has no JLPT levels, so there is no authoritative N5 to N3 word list to build a deck from.",
+        solution: "Derived levels from data that does exist. Kanji are levelled from KANJIDIC2's legacy JLPT tag, whose level 2 is really N3 and N2 together, so N3 is its 370 most frequent kanji by newspaper rank. A word takes the level of its hardest kanji and needs a common-word priority tag to be included. Documented as an approximation in the repo rather than presented as an official list."
+      },
+      {
+        challenge: "Growing the deck from 9,175 to 17,151 words meant rebuilding the content database, which could silently attach every existing review to the wrong word, because review history points at row ids.",
+        solution: "The builder now reads the previous database first and keeps every existing row's id, numbering new rows after the highest one. A test locks all 9,459 original ids against the shipped file, and the rebuild was independently diffed to confirm no existing row changed in any column. Verified on the phone afterwards: same streak, same counts, same tricky words."
+      },
+      {
+        challenge: "Browsing the largest word categories (tens of thousands of entries) risked freezing the screen, and filtering out harsh example sentences at runtime made the daily picks take almost half a second.",
+        solution: "Big browse lists now build in a background isolate over a separate read-only connection with an in-memory cache, and the sentence filter moved to build time as a stored flag, so the app does no extra work at runtime. Widget tests drive the isolate explicitly so they stay deterministic."
+      },
+      {
+        challenge: "A Flutter SDK upgrade broke the Android build in a chain: Gradle too old, then an NDK mismatch, then a plugin silently skipping its Kotlin sources under the new Android Gradle Plugin.",
+        solution: "Migrated the toolchain to Gradle 9.5 and AGP 9.3, pinned the NDK to the Flutter-provided version, and applied the Kotlin plugin and a matching JVM target to the one affected plugin from the root build file. Each step was verified by an actual release build, after one failed build quietly left the previous APK to be installed."
+      },
+    ],
+    // Source repository is private; a signed APK is published on its GitHub Releases page.
+  },
 ];
