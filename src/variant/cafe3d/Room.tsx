@@ -396,7 +396,7 @@ export default function Room({ tier }: { tier: Tier }) {
         <Prop key={z} url={MODELS.barChair} height={0.78} position={[2.1, 0, z]} rotation={[0, Math.PI / 2, 0]} />
       ))}
       <Prop url={MODELS.kettle} height={0.26} position={[3.0, 1.16, -3.2]} />
-      <Prop url={MODELS.clock} height={0.55} position={[3.7, 3.15, 5.4]} rotation={[0, -Math.PI / 2, 0]} shadows={false} />
+      <Prop url={MODELS.clock} height={0.55} position={[3.92, 3.0, 5.4]} rotation={[0, Math.PI, 0]} shadows={false} />
 
       {/* Pendant lamps along the aisle, each with a volumetric light cone */}
       {[5.2, 1.0, -3.0].map((z, i) => (

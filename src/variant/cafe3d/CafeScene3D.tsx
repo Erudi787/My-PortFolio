@@ -47,7 +47,8 @@ function Rig({ journey, onArrive, hotspotEls }: { journey: React.MutableRefObjec
   useFrame((_, dt) => {
     const j = journey.current;
     if (!j.done) {
-      j.t += dt;
+      // Clamp dt so a model-load hitch or slow frames can't swallow the walk-in.
+      j.t += Math.min(dt, 0.1);
       if (j.skip) j.t = JOURNEY_SECONDS;
       if (j.t >= JOURNEY_SECONDS) {
         j.done = true;
@@ -89,7 +90,8 @@ function Rig({ journey, onArrive, hotspotEls }: { journey: React.MutableRefObjec
 }
 
 export default function CafeScene3D({ onExit }: { onExit?: () => void }) {
-  const journey = useRef<Journey>({ t: 0, done: false, skip: false });
+  // ?t0=<seconds> starts the walk-in part-way (handy for reviewing a view mid-aisle).
+  const journey = useRef<Journey>({ t: Number(new URLSearchParams(window.location.search).get('t0')) || 0, done: false, skip: false });
   const hotspotEls = useRef<Record<string, HTMLElement | null>>({});
   const [arrived, setArrived] = useState(false);
   const [tier, setTier] = useState<Tier>('low');
