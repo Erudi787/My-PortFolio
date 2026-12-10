@@ -3,82 +3,34 @@
 import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import { useCapability } from '@/scene-core/three/capability';
-import CafeHome from '../cafe/CafeHome';
+import { cafeView, useCafeView } from '../cafe/view-store';
 
 // three.js and the room are only fetched once the browser is known to run them.
 const CafeScene3D = dynamic(() => import('./CafeScene3D'), { ssr: false });
 
-const VIEW_KEY = 'scene:view'; // 'plain' once the visitor leaves the 3D room
-const WALKED_KEY = 'scene:walked'; // the walk-in plays once per tab session
-
-function read(key: string) {
-  try {
-    return sessionStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-function write(key: string, value: string) {
-  try {
-    sessionStorage.setItem(key, value);
-  } catch {
-    // ignore
-  }
-}
-
-// Home: the 2D cafe page is always rendered underneath (it is the SEO surface
-// and the fallback); where WebGL2 works the 3D room covers it. There is no
-// sound prompt: sound is on by default and starts at the visitor's first
-// click or key press (browsers require one); the top bar can turn it off.
+// Home: the 2D cafe table (rendered by the shell) is always underneath; it is
+// the SEO surface and the fallback. Where WebGL2 works the 3D room covers it.
+// There is no sound prompt: sound is on by default and starts at the visitor's
+// first click or key press (browsers require one); the top bar can turn it off.
 export default function CafeHomeEntry() {
   const cap = useCapability();
-  const [state, setState] = useState<{ ready: boolean; plain: boolean; walked: boolean }>({
-    ready: false,
-    plain: false,
-    walked: false,
-  });
+  const view = useCafeView();
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
 
-  useEffect(() => {
-    setState({ ready: true, plain: read(VIEW_KEY) === 'plain', walked: read(WALKED_KEY) === '1' });
-  }, []);
-
-  const show3d = cap === 'yes' && state.ready && !state.plain;
+  const show3d = cap === 'yes' && ready && !view.plain;
 
   // The room is a full-screen overlay: keep the page behind it from scrolling.
   useEffect(() => {
     if (!show3d) return;
-    write(WALKED_KEY, '1');
+    cafeView.showing3d(true);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
+      cafeView.showing3d(false);
       document.body.style.overflow = prev;
     };
   }, [show3d]);
 
-  return (
-    <>
-      <CafeHome />
-      {show3d && (
-        <CafeScene3D
-          instant={state.walked}
-          onExit={() => {
-            write(VIEW_KEY, 'plain');
-            setState((s) => ({ ...s, plain: true }));
-          }}
-        />
-      )}
-      {cap === 'yes' && state.ready && state.plain && (
-        <button
-          type="button"
-          onClick={() => {
-            write(VIEW_KEY, '3d');
-            setState((s) => ({ ...s, plain: false, walked: true }));
-          }}
-          className="fixed bottom-4 left-4 z-40 rounded-full border border-primary bg-background/90 px-4 py-2 text-sm font-medium text-primary shadow-lg backdrop-blur hover:bg-primary hover:text-primary-foreground"
-        >
-          Enter the 3D cafe
-        </button>
-      )}
-    </>
-  );
+  return show3d ? <CafeScene3D instant={view.walked} onExit={cafeView.leave3d} /> : null;
 }

@@ -1,6 +1,6 @@
 // src/app/(portfolio-sections)/projects/[projectId]/page.tsx
 import { notFound } from 'next/navigation';
-import ProjectDetailClient from '@/components/sections/ProjectDetailClient';
+import { ProjectPage } from '@/variant';
 import { projectsData, Project } from '../../../../../lib/data';
 
 export async function generateStaticParams() {
@@ -25,5 +25,5 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   const { projectId } = await params;
   const project = await getProject(projectId);
   if (!project) notFound();
-  return <ProjectDetailClient project={project} />;
+  return <ProjectPage project={project} />;
 }

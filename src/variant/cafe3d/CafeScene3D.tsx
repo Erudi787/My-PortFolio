@@ -35,7 +35,8 @@ import {
   type WalkId,
 } from './room-data';
 import { ArcadePanel, ArcadeScreen } from './ArcadeScreen';
-import { JukeboxModel, JukeboxPlayer } from './Jukebox';
+import { JukeboxModel } from './Jukebox';
+import { JukeboxPlayer } from './JukeboxPlayer';
 import MenuBook from './MenuBook';
 import Motes from './Motes';
 import Delivery from './Orders';
@@ -622,6 +623,7 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
           open={jukeboxOpen && station === 'jukebox' && !moving}
           autoStart={loaded && !leaving}
           indoors={indoors}
+          dock={menuOpen ? 'right' : 'left'}
           soundOn={soundOn}
           onPlaying={setJukePlaying}
           onLeave={() => {

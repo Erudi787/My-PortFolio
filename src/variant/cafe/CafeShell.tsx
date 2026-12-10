@@ -1,15 +1,14 @@
 import { Analytics } from '@vercel/analytics/next';
 import Footer from '@/components/Footer';
-import FloatingBackToTop from '@/components/FloatingBackToTop';
 import AmbienceController from '@/scene-core/audio/AmbienceController';
 import SceneScript from '@/scene-core/scene/SceneScript';
-import CafeBar from './CafeBar';
-import CafeWindow from './CafeWindow';
+import CafeFrame from './CafeFrame';
 
-// Cafe shell: the scene state owns the palette (no next-themes), the window
-// sits at the top of every page, and a sticky bar carries navigation and the
-// window dial.
-export default function CafeShell({ children, modal }: { children: React.ReactNode; modal?: React.ReactNode }) {
+// Cafe shell: the scene state owns the palette (no next-themes) and the
+// weather; the frame draws the table by the window for home and the sections.
+// The project modal slot is not used: projects open on the table's tasting
+// board instead (see CafeTable).
+export default function CafeShell({ children }: { children: React.ReactNode; modal?: React.ReactNode }) {
   return (
     <>
       <SceneScript ownsTheme />
@@ -20,16 +19,8 @@ export default function CafeShell({ children, modal }: { children: React.ReactNo
       >
         Skip to main content
       </a>
-      <CafeWindow />
-      <div className="cafe-sill" aria-hidden="true" />
-      <CafeBar />
-      <main id="main-content" className="relative z-10 min-h-[60vh]">
-        {children}
-        <Analytics />
-      </main>
-      {modal}
-      <Footer />
-      <FloatingBackToTop />
+      <CafeFrame footer={<Footer />}>{children}</CafeFrame>
+      <Analytics />
     </>
   );
 }
