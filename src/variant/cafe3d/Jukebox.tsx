@@ -4,16 +4,20 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
-import { Music2, Pause, Play, Shuffle } from 'lucide-react';
+import { EyeOff, Music2, Pause, Play, Shuffle } from 'lucide-react';
 import { JUKEBOX } from './room-data';
 import playlist from './playlist.json';
 
-// The jukebox on the left wall. Walk to it to put a song on: it picks a random
-// track from the playlist (Spotify's embed has no shuffle of its own) and
-// moves on to another random one when a track ends. The music keeps playing
-// after you walk away, under a quieter room (see ambience.duck).
+// The jukebox on the left wall. It plays the YouTube playlist in a random
+// order (see scripts/sync-playlist.mjs for the list), starting as you come in.
+//
+// YouTube's rules for embedded players shape the rest: the player stays on
+// screen while it plays (at least 200 x 200 px, nothing drawn over it), and it
+// only starts by itself once it is in view. So walking away from the jukebox
+// docks the player in a corner instead of hiding it, and "Hide" pauses it.
+// https://developers.google.com/youtube/terms/required-minimum-functionality
 
-type Track = { uri: string; title: string; artist: string };
+type Track = { id: string; title: string; artist: string };
 const TRACKS: Track[] = playlist.tracks;
 
 /* ------------------------------------------------------------------ model */
@@ -117,40 +121,57 @@ export function JukeboxModel({ playing }: { playing: boolean }) {
   );
 }
 
+
 /* ----------------------------------------------------------------- player */
 
-interface EmbedController {
-  loadUri: (uri: string) => void;
-  play: () => void;
-  pause: () => void;
-  resume: () => void;
-  togglePlay: () => void;
+// The few parts of the YouTube IFrame Player API used here.
+interface YTPlayer {
+  playVideo: () => void;
+  pauseVideo: () => void;
+  loadVideoById: (id: string) => void;
   destroy: () => void;
-  addListener: (event: string, cb: (e: { data: { isPaused: boolean; position: number; duration: number } }) => void) => void;
 }
-interface EmbedApi {
-  createController: (el: HTMLElement, opts: { uri: string; width: string | number; height: number }, cb: (c: EmbedController) => void) => void;
+interface YTEvent {
+  data: number;
 }
+interface YTApi {
+  Player: new (
+    el: HTMLElement,
+    opts: {
+      host?: string;
+      width: string;
+      height: string;
+      videoId: string;
+      playerVars?: Record<string, string | number>;
+      events: { onReady: () => void; onStateChange: (e: YTEvent) => void; onError: (e: YTEvent) => void };
+    },
+  ) => YTPlayer;
+}
+const PLAYING = 1;
+const ENDED = 0;
 
-// Spotify's iFrame API script, loaded the first time you walk to the jukebox.
-let apiPromise: Promise<EmbedApi> | null = null;
-function loadApi(): Promise<EmbedApi> {
+// YouTube's player script, loaded once when you come in.
+let apiPromise: Promise<YTApi> | null = null;
+function loadApi(): Promise<YTApi> {
   if (apiPromise) return apiPromise;
   apiPromise = new Promise((resolve) => {
-    const w = window as unknown as { onSpotifyIframeApiReady?: (api: EmbedApi) => void };
-    w.onSpotifyIframeApiReady = resolve;
+    const w = window as unknown as { YT?: YTApi & { loaded?: number }; onYouTubeIframeAPIReady?: () => void };
+    if (w.YT?.loaded) return resolve(w.YT);
+    w.onYouTubeIframeAPIReady = () => resolve(w.YT!);
     const s = document.createElement('script');
-    s.src = 'https://open.spotify.com/embed/iframe-api/v1';
+    s.src = 'https://www.youtube.com/iframe_api';
     s.async = true;
     document.body.appendChild(s);
   });
   return apiPromise;
 }
 
-/** A random track, not one of the last few played. */
-function pick(recent: string[]): Track {
-  const pool = TRACKS.filter((t) => !recent.includes(t.uri));
-  const from = pool.length ? pool : TRACKS;
+/** A random track: not one of the last few played, nor one that would not play. */
+function pick(recent: string[], bad: Set<string>): Track | null {
+  const ok = TRACKS.filter((t) => !bad.has(t.id));
+  if (!ok.length) return null;
+  const fresh = ok.filter((t) => !recent.includes(t.id));
+  const from = fresh.length ? fresh : ok;
   return from[Math.floor(Math.random() * from.length)];
 }
 
@@ -161,28 +182,37 @@ export function JukeboxPlayer({
   onLeave,
   onPlaying,
 }: {
-  /** You are standing at the jukebox: the player is shown. */
+  /** You are standing at the jukebox: the full player is shown. */
   open: boolean;
-  /** You have come in: start a song (on the first tap or key, if the browser needs one). */
+  /** You are in the room: the player sits in its corner and a song starts (on the first tap or key, if the browser needs one). */
   autoStart: boolean;
   soundOn: boolean;
   onLeave: () => void;
   onPlaying: (playing: boolean) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
-  const ctrl = useRef<EmbedController | null>(null);
+  const player = useRef<YTPlayer | null>(null);
   const recent = useRef<string[]>([]);
-  const ended = useRef(false);
-  const last = useRef({ position: 0, duration: 0 });
-  const [track, setTrack] = useState<Track>(() => pick([]));
+  const bad = useRef(new Set<string>());
+  const [track, setTrack] = useState<Track | null>(() => pick([], bad.current));
   const [playing, setPlaying] = useState(false);
   const [ready, setReady] = useState(false);
+  // The docked player is put away. Small screens start with it put away (a
+  // 200 px player would cover the menu); a tap on "Jukebox" brings it back.
+  const [tucked, setTucked] = useState(() => window.matchMedia('(max-width: 639px)').matches);
+  const shown = open || (autoStart && !tucked);
+  const docked = !open && shown;
+
   const onPlayingRef = useRef(onPlaying);
   onPlayingRef.current = onPlaying;
   const soundRef = useRef(soundOn);
   soundRef.current = soundOn;
-  // A change of track is in flight: further clicks and end-of-track checks wait
-  // until the new one reports that it is playing (or a few seconds pass).
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
+  const playingRef = useRef(false);
+
+  // A change of track is in flight: further clicks wait until the new one
+  // plays (or a few seconds pass).
   const [switching, setSwitching] = useState(false);
   const switchingRef = useRef(false);
   const switchTimer = useRef(0);
@@ -194,97 +224,105 @@ export function JukeboxPlayer({
   const started = useRef(false);
   const startTimer = useRef(0);
 
-  const play = (t: Track) => {
-    if (switchingRef.current || !ctrl.current) return;
+  const play = (t: Track | null, force = false) => {
+    if (!t || !player.current || (switchingRef.current && !force)) return;
     switchingRef.current = true;
     setSwitching(true);
     window.clearTimeout(switchTimer.current);
-    switchTimer.current = window.setTimeout(settle, 6000);
-    recent.current = [t.uri, ...recent.current].slice(0, Math.min(6, TRACKS.length - 1));
-    ended.current = false;
-    last.current = { position: 0, duration: 0 };
+    switchTimer.current = window.setTimeout(settle, 8000);
+    recent.current = [t.id, ...recent.current].slice(0, Math.min(6, TRACKS.length - 1));
     setTrack(t);
-    ctrl.current.loadUri(t.uri);
-    ctrl.current.play();
+    player.current.loadVideoById(t.id);
   };
+  const playRef = useRef(play);
+  playRef.current = play;
 
   /** First song of the visit. If the browser refuses to play without a tap, try again on the next one. */
   const start = () => {
-    const c = ctrl.current;
-    if (started.current || !c || !soundRef.current) return;
+    const p = player.current;
+    if (started.current || !p || !soundRef.current || !shownRef.current) return;
     started.current = true;
-    c.play();
+    p.playVideo();
     window.clearTimeout(startTimer.current);
     startTimer.current = window.setTimeout(() => {
-      if (!last.current.duration || !playingRef.current) started.current = false;
+      if (!playingRef.current) started.current = false;
     }, 3000);
   };
   const startRef = useRef(start);
   startRef.current = start;
-  const playingRef = useRef(false);
-  const playRef = useRef(play);
-  playRef.current = play;
 
-  // Build the embed once; it stays alive (and playing) while you walk around.
+  const setIsPlaying = (on: boolean) => {
+    if (playingRef.current === on) return;
+    playingRef.current = on;
+    setPlaying(on);
+    onPlayingRef.current(on);
+  };
+
+  // Build the player once; it stays alive (and playing) while you walk around.
   useEffect(() => {
     const el = document.createElement('div');
     host.current?.appendChild(el);
     let dead = false;
     const first = track;
-    recent.current = [first.uri];
-    void loadApi().then((api) => {
+    if (!first) return;
+    recent.current = [first.id];
+    void loadApi().then((YT) => {
       if (dead) return;
-      api.createController(el, { uri: first.uri, width: '100%', height: 152 }, (c) => {
-        if (dead) {
-          c.destroy();
-          return;
-        }
-        ctrl.current = c;
-        c.addListener('ready', () => setReady(true));
-        c.addListener('playback_update', (e) => {
-          const { isPaused, position, duration } = e.data;
-          setPlaying(!isPaused);
-          playingRef.current = !isPaused;
-          onPlayingRef.current(!isPaused);
-          if (!isPaused) started.current = true;
-          // The new track is under way: the change is done.
-          if (switchingRef.current) {
-            if (!isPaused && position < 5000) settle();
-            last.current = { position, duration };
-            return;
-          }
-          // A track has finished: on to another random one.
-          const atEnd = duration > 0 && position >= duration - 700;
-          const wrapped = isPaused && position === 0 && last.current.duration > 0 && last.current.position >= last.current.duration - 1500;
-          if (!ended.current && (atEnd || wrapped)) {
-            ended.current = true;
-            playRef.current(pick(recent.current));
-          }
-          last.current = { position, duration };
-        });
+      player.current = new YT.Player(el, {
+        // The privacy-enhanced host: no YouTube cookies until a video plays.
+        host: 'https://www.youtube-nocookie.com',
+        width: '100%',
+        height: '100%',
+        videoId: first.id,
+        playerVars: { playsinline: 1, rel: 0, iv_load_policy: 3, origin: window.location.origin },
+        events: {
+          onReady: () => {
+            if (!dead) setReady(true);
+          },
+          onStateChange: ({ data }) => {
+            if (data === PLAYING) {
+              started.current = true;
+              if (switchingRef.current) settle();
+              setIsPlaying(true);
+            } else if (data === ENDED) {
+              setIsPlaying(false);
+              playRef.current(pick(recent.current, bad.current));
+            } else if (data !== 3) {
+              // Paused, cued or unstarted (3 is buffering: no change).
+              setIsPlaying(false);
+            }
+          },
+          // Removed, private, or not allowed in other sites: skip it for this visit.
+          onError: () => {
+            const id = recent.current[0];
+            if (id) bad.current.add(id);
+            setIsPlaying(false);
+            playRef.current(pick(recent.current, bad.current), true);
+          },
+        },
       });
     });
     return () => {
       dead = true;
       window.clearTimeout(switchTimer.current);
       window.clearTimeout(startTimer.current);
-      ctrl.current?.destroy();
-      ctrl.current = null;
+      player.current?.destroy();
+      player.current = null;
       onPlayingRef.current(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- build the player once
   }, []);
 
-  // Sound off for the site: the jukebox stops too.
+  // Sound off for the site, or the player put away: the music stops too.
   useEffect(() => {
-    if (!soundOn) ctrl.current?.pause();
-  }, [soundOn]);
+    if (!soundOn || !shown) player.current?.pauseVideo();
+  }, [soundOn, shown]);
 
-  // Coming in: a song is already on. Browsers only allow sound after the
-  // visitor has tapped or pressed a key on the page; if they have (the way in
-  // from the home page is a click), it starts now, otherwise on the first one.
+  // Coming in: a song goes on. Browsers only allow sound after the visitor has
+  // tapped or pressed a key on the page; if they have (the way in from the
+  // home page is a click), it starts now, otherwise on the first one.
   useEffect(() => {
-    if (!autoStart || !ready || !soundOn) return;
+    if (!autoStart || !ready || !soundOn || !shown) return;
     const active = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive;
     if (active) startRef.current();
     const onGesture = () => startRef.current();
@@ -294,7 +332,7 @@ export function JukeboxPlayer({
       window.removeEventListener('pointerdown', onGesture);
       window.removeEventListener('keydown', onGesture);
     };
-  }, [autoStart, ready, soundOn]);
+  }, [autoStart, ready, soundOn, shown]);
 
   // Esc steps away.
   useEffect(() => {
@@ -306,51 +344,106 @@ export function JukeboxPlayer({
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onLeave]);
 
+  // At the jukebox you are choosing to play, so it shows even if it was put away.
+  useEffect(() => {
+    if (open) setTucked(false);
+  }, [open]);
+
+  const toggle = () => (playing ? player.current?.pauseVideo() : player.current?.playVideo());
+  const another = () => play(pick(recent.current, bad.current));
+
   const btn =
     'inline-flex items-center gap-1.5 rounded-full border border-amber-100/40 px-3 py-1.5 text-sm text-amber-50 transition-colors hover:bg-amber-50/10 focus-visible:outline-2 focus-visible:outline-white disabled:opacity-50';
+  const iconBtn =
+    'shrink-0 rounded-full p-1.5 text-amber-50 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white disabled:opacity-50';
+  const watch = track ? `https://www.youtube.com/watch?v=${track.id}&list=${playlist.playlist}` : undefined;
 
   return (
     <>
-      {/* At the jukebox: what is on, a shuffle, and Spotify's own player */}
+      {/* One player, always in the same element so it keeps playing: the full
+          jukebox when you stand at it, a docked corner card when you walk away. */}
       <section
         aria-label="Jukebox"
-        aria-hidden={!open}
-        inert={!open}
-        className="absolute bottom-3 left-1/2 w-[min(26rem,calc(100vw-1.5rem))] -translate-x-1/2 rounded-2xl border border-amber-100/25 bg-[rgba(30,14,8,0.88)] p-4 text-amber-50 shadow-2xl backdrop-blur-lg sm:bottom-6 md:left-auto md:right-6 md:translate-x-0"
-        style={{ opacity: open ? 1 : 0, pointerEvents: open ? 'auto' : 'none', transition: 'opacity 0.5s ease' }}
+        aria-hidden={!shown}
+        inert={!shown}
+        className={
+          open
+            ? 'absolute bottom-3 left-1/2 w-[min(26rem,calc(100vw-1.5rem))] -translate-x-1/2 rounded-2xl border border-amber-100/25 bg-[rgba(30,14,8,0.88)] p-4 text-amber-50 shadow-2xl backdrop-blur-lg sm:bottom-6 md:left-auto md:right-6 md:translate-x-0'
+            : // Phones: top right, clear of the menu at the bottom.
+              'absolute right-3 top-16 w-[200px] sm:right-auto sm:top-auto overflow-hidden rounded-xl border border-amber-100/25 bg-[rgba(30,14,8,0.9)] text-amber-50 shadow-2xl backdrop-blur-lg sm:bottom-5 sm:left-5'
+        }
+        style={{ visibility: shown ? 'visible' : 'hidden' }}
       >
-        <p className="font-serif text-xs uppercase tracking-[0.3em] text-amber-100/70">Jukebox</p>
-        <p className="mt-1 truncate font-serif text-xl" aria-live="polite">{track.title}</p>
-        <p className="truncate text-sm text-amber-50/70">{track.artist}</p>
-        <div className="mb-3 mt-3 flex flex-wrap items-center gap-2">
-          <button type="button" className={btn} disabled={!ready} onClick={() => ctrl.current?.togglePlay()}>
-            {playing ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
-            {playing ? 'Pause' : 'Play'}
-          </button>
-          <button type="button" className={btn} disabled={!ready || switching} onClick={() => play(pick(recent.current))}>
-            <Shuffle size={14} aria-hidden="true" />
-            Another song
-          </button>
-          <button type="button" onClick={onLeave} className="ml-auto rounded-full px-2 font-serif text-sm italic text-amber-50 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-white">
-            Step away
-          </button>
-        </div>
-        <div ref={host} className="overflow-hidden rounded-xl" style={{ minHeight: 152 }} />
-        <p className="mt-2 text-[11px] text-amber-50/50">Plays through Spotify. Without a Spotify login you hear 30-second previews.</p>
+        {open && (
+          <>
+            <p className="font-serif text-xs uppercase tracking-[0.3em] text-amber-100/70">Jukebox</p>
+            <p className="mt-1 truncate font-serif text-xl" aria-live="polite">{track?.title}</p>
+            <p className="truncate text-sm text-amber-50/70">{track?.artist}</p>
+            <div className="mb-3 mt-3 flex flex-wrap items-center gap-2">
+              <button type="button" className={btn} disabled={!ready} onClick={toggle}>
+                {playing ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
+                {playing ? 'Pause' : 'Play'}
+              </button>
+              <button type="button" className={btn} disabled={!ready || switching} onClick={another}>
+                <Shuffle size={14} aria-hidden="true" />
+                Another song
+              </button>
+              <button type="button" onClick={onLeave} className="ml-auto rounded-full px-2 font-serif text-sm italic text-amber-50 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-white">
+                Step away
+              </button>
+            </div>
+          </>
+        )}
+        {/* YouTube's player: at least 200 x 200, and nothing laid over it */}
+        <div
+          ref={host}
+          className={open ? 'aspect-video min-h-[200px] w-full overflow-hidden rounded-xl bg-black' : 'h-[200px] w-[200px] bg-black'}
+        />
+        {open ? (
+          <p className="mt-2 text-[11px] text-amber-50/50">
+            Plays from YouTube. Songs belong to their artists;{' '}
+            <a href={watch} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-amber-50/80">
+              open this one on YouTube
+            </a>
+            .
+          </p>
+        ) : (
+          <div className="flex items-center gap-1 py-1 pl-2.5 pr-1">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs">{track?.title}</p>
+              <p className="truncate text-[11px] text-amber-50/60">{track?.artist}</p>
+            </div>
+            <button type="button" aria-label={playing ? 'Pause the jukebox' : 'Play the jukebox'} disabled={!ready} onClick={toggle} className={iconBtn}>
+              {playing ? <Pause size={13} aria-hidden="true" /> : <Play size={13} aria-hidden="true" />}
+            </button>
+            <button type="button" aria-label="Another song" disabled={!ready || switching} onClick={another} className={iconBtn}>
+              <Shuffle size={13} aria-hidden="true" />
+            </button>
+            <button type="button" aria-label="Hide the jukebox (stops the music)" onClick={() => setTucked(true)} className={iconBtn}>
+              <EyeOff size={13} aria-hidden="true" />
+            </button>
+          </div>
+        )}
       </section>
 
-      {/* Walked away with a song on: a small note of what is playing */}
-      {!open && playing && (
-        <div className="absolute left-3 top-16 flex max-w-[min(20rem,calc(100vw-1.5rem))] items-center gap-2 rounded-full border border-white/15 bg-black/50 py-1 pl-3 pr-1 text-xs text-white/85 backdrop-blur sm:left-5">
-          <Music2 size={13} aria-hidden="true" className="shrink-0 text-amber-200" />
-          <span className="truncate">
-            {track.title} <span className="text-white/55">· {track.artist}</span>
-          </span>
-          <button type="button" aria-label="Pause the jukebox" onClick={() => ctrl.current?.pause()} className="shrink-0 rounded-full p-1.5 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white">
-            <Pause size={12} aria-hidden="true" />
-          </button>
-        </div>
+      {/* Put away: a small button to bring it back (and the music with it) */}
+      {autoStart && !open && tucked && (
+        <button
+          type="button"
+          onClick={() => {
+            setTucked(false);
+            if (soundOn) {
+              started.current = true;
+              player.current?.playVideo();
+            }
+          }}
+          className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/50 px-3 py-1.5 text-xs text-white/85 backdrop-blur hover:bg-black/70 focus-visible:outline-2 focus-visible:outline-white sm:bottom-5 sm:left-5"
+        >
+          <Music2 size={13} aria-hidden="true" className="text-amber-200" />
+          Jukebox
+        </button>
       )}
+      {docked && <span className="sr-only" aria-live="polite">{playing && track ? `Now playing ${track.title} by ${track.artist}` : ''}</span>}
     </>
   );
 }

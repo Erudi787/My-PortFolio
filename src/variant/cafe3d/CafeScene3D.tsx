@@ -606,7 +606,7 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
       {loaded && (
         <JukeboxPlayer
           open={jukeboxOpen && station === 'jukebox' && !moving}
-          autoStart={loaded}
+          autoStart={inRoom}
           soundOn={soundOn}
           onPlaying={setJukePlaying}
           onLeave={() => {
