@@ -35,7 +35,7 @@ export const COUCH: [number, number] = [-2.0, -5.2];
 export const TV: [number, number, number] = [-2.0, 1.05, -7.55];
 export const SEAT_POS: [number, number, number] = [-2.0, 1.18, -5.05];
 /** Seated, the TV sits just left of centre with the shelves to the right. */
-export const SEAT_LOOK: [number, number, number] = [-1.35, 1.0, -7.6];
+export const SEAT_LOOK: [number, number, number] = [-1.8, 1.0, -7.6];
 
 export const PATH: [number, number, number][] = [
   [-1.15, 1.62, 3.2],

@@ -239,3 +239,131 @@ export function iconSign(kind: 'bowl' | 'cup' | 'star', bg: string) {
   }
   return tex(c);
 }
+
+/**
+ * A tape spine, drawn in greys so each tape's own colour tints it: a mid-tone
+ * body, a white label band with title strokes, and a dark foot band.
+ */
+export function spine() {
+  const { c, g } = canvas(64, 256);
+  g.fillStyle = '#9a9a9a';
+  g.fillRect(0, 0, 64, 256);
+  g.fillStyle = '#ffffff';
+  g.fillRect(6, 34, 52, 104);
+  g.fillStyle = '#3a3a3a';
+  for (let i = 0; i < 4; i++) g.fillRect(14 + (i % 2) * 6, 48 + i * 22, 30 - (i % 3) * 6, 8);
+  g.fillStyle = '#4a4a4a';
+  g.fillRect(0, 214, 64, 42);
+  g.fillStyle = '#d8d8d8';
+  g.fillRect(20, 226, 24, 16);
+  return tex(c);
+}
+
+/** Face-out cover for a section tape: a bold title on a colour field. */
+export function sectionCover(title: string, bg: string, seed: number) {
+  const { c, g } = canvas(256, 448);
+  const r = rng(seed);
+  g.fillStyle = bg;
+  g.fillRect(0, 0, 256, 448);
+  // Halftone corner
+  g.fillStyle = 'rgba(27,18,32,0.22)';
+  for (let y = 0; y < 200; y += 14) {
+    for (let x = 0; x < 256; x += 14) {
+      const k = Math.max(0, 1 - (x + y) / 260);
+      if (k > 0) {
+        g.beginPath();
+        g.arc(x + 7, y + 7, 6 * k, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+  }
+  // A shape
+  g.fillStyle = '#fff6e0';
+  g.globalAlpha = 0.9;
+  g.beginPath();
+  g.arc(70 + r() * 120, 150 + r() * 60, 50 + r() * 30, 0, Math.PI * 2);
+  g.fill();
+  g.globalAlpha = 1;
+  // Sticker title
+  g.save();
+  g.translate(128, 330);
+  g.rotate(-0.06);
+  g.fillStyle = '#1b1220';
+  g.fillRect(-118, -44, 236, 88);
+  g.fillStyle = '#ffd23f';
+  let size = 58;
+  g.font = `900 ${size}px "Arial Black", Impact, sans-serif`;
+  while (g.measureText(title.toUpperCase()).width > 216 && size > 24) {
+    size -= 2;
+    g.font = `900 ${size}px "Arial Black", Impact, sans-serif`;
+  }
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(title.toUpperCase(), 0, 2);
+  g.restore();
+  g.fillStyle = '#1b1220';
+  g.font = '800 20px "Arial Black", Impact, sans-serif';
+  g.fillText('STAFF PICK', 18, 420);
+  g.strokeStyle = '#1b1220';
+  g.lineWidth = 10;
+  g.strokeRect(5, 5, 246, 438);
+  return tex(c);
+}
+
+/** A hanging aisle sign: chunky label on a sticker colour with an ink border. */
+export function aisleSign(text: string, bg: string, fg = '#1b1220') {
+  const { c, g } = canvas(512, 160);
+  g.fillStyle = bg;
+  g.fillRect(0, 0, 512, 160);
+  g.strokeStyle = '#1b1220';
+  g.lineWidth = 12;
+  g.strokeRect(6, 6, 500, 148);
+  g.fillStyle = fg;
+  let size = 76;
+  g.font = `900 ${size}px "Arial Black", Impact, sans-serif`;
+  while (g.measureText(text.toUpperCase()).width > 450 && size > 30) {
+    size -= 2;
+    g.font = `900 ${size}px "Arial Black", Impact, sans-serif`;
+  }
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(text.toUpperCase(), 256, 84);
+  return tex(c);
+}
+
+/** Neon lettering on black (drawn with additive blending, so black drops out). */
+export function neonText(text: string, color: string) {
+  const { c, g } = canvas(1024, 256);
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, 1024, 256);
+  let size = 120;
+  g.font = `900 ${size}px "Arial Black", Impact, sans-serif`;
+  while (g.measureText(text).width > 900 && size > 40) {
+    size -= 4;
+    g.font = `900 ${size}px "Arial Black", Impact, sans-serif`;
+  }
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.shadowColor = color;
+  g.shadowBlur = 30;
+  g.strokeStyle = color;
+  g.lineWidth = 10;
+  g.strokeText(text, 512, 132);
+  g.shadowBlur = 0;
+  g.fillStyle = '#ffffff';
+  g.fillText(text, 512, 132);
+  return tex(c);
+}
+
+/** The VCR's clock window: green digits on black. */
+export function vcrClock() {
+  const { c, g } = canvas(128, 48);
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, 128, 48);
+  g.fillStyle = '#5dff9a';
+  g.font = '700 34px "Courier New", monospace';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText('12:00', 64, 26);
+  return tex(c);
+}

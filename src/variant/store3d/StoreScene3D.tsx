@@ -251,7 +251,7 @@ export default function StoreScene3D({ onExit, exitLabel = 'Leave' }: { onExit?:
       )}
 
       {arrived && (
-        <div className="pointer-events-none absolute bottom-6 left-6 max-w-md text-white sm:bottom-10 sm:left-10" style={{ textShadow: '0 2px 16px rgba(0,0,0,0.6)' }}>
+        <div className="pointer-events-none absolute bottom-6 right-6 max-w-md text-right text-white sm:bottom-10 sm:right-10" style={{ textShadow: '0 2px 16px rgba(0,0,0,0.6)' }}>
           <p className="inline-block -rotate-2 bg-[#ffd23f] px-2 py-0.5 text-[0.7rem] font-black uppercase tracking-[0.25em] text-[#1b1220]">Now showing</p>
           <h1 className="mt-3 text-4xl font-black uppercase leading-none sm:text-6xl">{catalog.about.name}</h1>
           <p className="mt-2 text-lg text-white/85">{catalog.about.headline}</p>
