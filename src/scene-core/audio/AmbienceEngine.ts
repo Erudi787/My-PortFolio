@@ -9,6 +9,7 @@
 // Weather (rain, wind, thunder) runs through an "outside" bus. Indoors it is
 // heard through the glass: low-passed and quieter, so it sits under music.
 // duck() lowers the whole ambience while something else is playing.
+// setHum() adds a fluorescent-tube buzz (the video store); off unless asked for.
 import type { Weather } from '../scene/scene-types';
 
 type LayerName = 'room' | 'rain' | 'wind';
@@ -37,6 +38,8 @@ class AmbienceEngine {
   private duckGain: GainNode | null = null;
   private indoors = false;
   private duckLevel = 1;
+  private humLevel = 0;
+  private hum: GainNode | null = null;
   private layers: Partial<Record<LayerName, GainNode>> = {};
   private unlocked = false;
   private enabled = true;
@@ -71,6 +74,100 @@ class AmbienceEngine {
     this.duckLevel = level;
     if (!this.ctx || !this.duckGain) return;
     this.duckGain.gain.setTargetAtTime(level, this.ctx.currentTime, 0.6);
+  }
+
+  /** Fluorescent tubes overhead: a quiet mains buzz (0 = off). */
+  setHum(level: number) {
+    this.humLevel = level;
+    if (!this.ctx || !this.hum) return;
+    this.hum.gain.setTargetAtTime(level, this.ctx.currentTime, 0.5);
+  }
+
+  /** A tape going into the VCR: the clunk of the door, then the drum spinning up. */
+  clunk() {
+    if (!this.audible() || !this.ctx || !this.master) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    // Clunk: a short low knock with a click on top.
+    const knock = ctx.createOscillator();
+    const kg = ctx.createGain();
+    knock.type = 'sine';
+    knock.frequency.setValueAtTime(140, t);
+    knock.frequency.exponentialRampToValueAtTime(55, t + 0.12);
+    kg.gain.setValueAtTime(0.0001, t);
+    kg.gain.exponentialRampToValueAtTime(0.35, t + 0.008);
+    kg.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    knock.connect(kg).connect(this.master);
+    knock.start(t);
+    knock.stop(t + 0.25);
+    const click = ctx.createBufferSource();
+    click.buffer = this.noiseBuffer(ctx, false);
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 2500;
+    const cg = ctx.createGain();
+    cg.gain.setValueAtTime(0.12, t);
+    cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    click.connect(hp).connect(cg).connect(this.master);
+    click.start(t);
+    click.stop(t + 0.06);
+    // Whir: the head drum, a motor tone gliding up, under a little tape hiss.
+    const motor = ctx.createOscillator();
+    const lp = ctx.createBiquadFilter();
+    const mg = ctx.createGain();
+    motor.type = 'sawtooth';
+    motor.frequency.setValueAtTime(60, t + 0.15);
+    motor.frequency.exponentialRampToValueAtTime(180, t + 0.9);
+    lp.type = 'lowpass';
+    lp.frequency.value = 700;
+    mg.gain.setValueAtTime(0.0001, t + 0.15);
+    mg.gain.exponentialRampToValueAtTime(0.05, t + 0.4);
+    mg.gain.setValueAtTime(0.05, t + 1.0);
+    mg.gain.exponentialRampToValueAtTime(0.0001, t + 1.5);
+    motor.connect(lp).connect(mg).connect(this.master);
+    motor.start(t + 0.15);
+    motor.stop(t + 1.55);
+  }
+
+  /** CRT power: on is a thump and a rising whine with a crackle; off is a falling blip. */
+  crt(on: boolean) {
+    if (!this.audible() || !this.ctx || !this.master) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const thump = ctx.createOscillator();
+    const tg = ctx.createGain();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(on ? 75 : 110, t);
+    thump.frequency.exponentialRampToValueAtTime(on ? 40 : 45, t + 0.3);
+    tg.gain.setValueAtTime(0.0001, t);
+    tg.gain.exponentialRampToValueAtTime(on ? 0.3 : 0.15, t + 0.01);
+    tg.gain.exponentialRampToValueAtTime(0.0001, t + (on ? 0.45 : 0.3));
+    thump.connect(tg).connect(this.master);
+    thump.start(t);
+    thump.stop(t + 0.5);
+    const whine = ctx.createOscillator();
+    const wg = ctx.createGain();
+    whine.type = 'sine';
+    whine.frequency.setValueAtTime(on ? 6000 : 9000, t);
+    whine.frequency.exponentialRampToValueAtTime(on ? 9000 : 2000, t + (on ? 0.6 : 0.35));
+    wg.gain.setValueAtTime(0.0001, t);
+    wg.gain.exponentialRampToValueAtTime(0.012, t + 0.05);
+    wg.gain.exponentialRampToValueAtTime(0.0001, t + (on ? 0.9 : 0.4));
+    whine.connect(wg).connect(this.master);
+    whine.start(t);
+    whine.stop(t + 1);
+    if (!on) return;
+    const crackle = ctx.createBufferSource();
+    crackle.buffer = this.noiseBuffer(ctx, false);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 5000;
+    const cg = ctx.createGain();
+    cg.gain.setValueAtTime(0.06, t + 0.02);
+    cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+    crackle.connect(bp).connect(cg).connect(this.master);
+    crackle.start(t + 0.02);
+    crackle.stop(t + 0.4);
   }
 
   private applyOutside(seconds: number) {
@@ -274,6 +371,24 @@ class AmbienceEngine {
     this.loop(ctx, true).connect(windBp).connect(swell).connect(wind).connect(outside);
 
     this.layers = { room, rain, wind };
+
+    // Fluorescent hum: 100 Hz mains buzz and a couple of harmonics, very quiet.
+    const hum = ctx.createGain();
+    hum.gain.value = this.humLevel;
+    const humLp = ctx.createBiquadFilter();
+    humLp.type = 'lowpass';
+    humLp.frequency.value = 900;
+    [100, 200, 300].forEach((f, i) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = i === 0 ? 'sawtooth' : 'sine';
+      osc.frequency.value = f;
+      g.gain.value = [0.012, 0.006, 0.003][i];
+      osc.connect(g).connect(humLp);
+      osc.start();
+    });
+    humLp.connect(hum).connect(master);
+    this.hum = hum;
   }
 
   private scheduleThunder() {

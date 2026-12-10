@@ -181,6 +181,8 @@ function Rig({
     if (inside.current !== indoors) {
       inside.current = indoors;
       ambience.setIndoors(indoors);
+      // The tubes buzz overhead once you are through the door.
+      ambience.setHum(indoors ? 1 : 0);
       onIndoors(indoors);
     }
 
@@ -238,7 +240,11 @@ function Rig({
       } else {
       // Playing a tape: watch it leave the rack, follow it to the VCR, then
       // lean in to the screen; ejecting leans you back.
-      if (p.phase === 'loading' || p.phase === 'leaving') p.t += step;
+      if (p.phase === 'loading' || p.phase === 'leaving') {
+        // The VCR takes the tape: clunk, then the drum spins up.
+        if (p.phase === 'loading' && p.t < LOAD.insert && p.t + step >= LOAD.insert) ambience.clunk();
+        p.t += step;
+      }
       const i = PICKS.findIndex((s) => s.id === p.section);
       if (p.phase === 'idle') {
         camera.position.copy(SEAT);
@@ -359,9 +365,18 @@ export default function StoreScene3D({ onExit, exitLabel = 'Leave' }: { onExit?:
   useEffect(
     () => () => {
       ambience.setIndoors(false);
+      ambience.setHum(0);
+      ambience.duck(1);
     },
     [],
   );
+  // The CRT powers on as you lean in and off as the tape ejects.
+  useEffect(() => {
+    if (seat === 'watching') ambience.crt(true);
+    else if (seat === 'ejecting') ambience.crt(false);
+  }, [seat]);
+  // The room sits under the music while a record plays.
+  useEffect(() => ambience.duck(spinning ? 0.55 : 1), [spinning]);
 
   const pick = useCallback((id: SectionId, slug: string | null = null) => {
     const p = play.current;
