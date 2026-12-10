@@ -13,7 +13,7 @@ import PastryCase from './PastryCase';
 import { Barista, Reader } from './People';
 import Prop, { MODELS } from './Prop';
 import { usePbr } from './pbr';
-import { mulberry32, ROOM, SEAT_TABLE } from './room-data';
+import { ARCADE, ARCADE_SCREEN, mulberry32, ROOM, SEAT_TABLE } from './room-data';
 import { arcadeScreen, beanBag, chalkboard, cloth, menuBoard, plaster, print, spine, woodDark, woodWarm } from './textures';
 
 const CREAM = '#efe4cc';
@@ -318,7 +318,18 @@ function Board({ z, tex, y = 1.9, w = 1.6, h = 1.1, side = -1 }: { z: number; te
 // The cafe: plastered walls, plank floor, beams, a dense back-bar of books, jars
 // and cups, tables, the window seat, pendant lamps with light cones, and chalk
 // boards that double as hotspots. Light follows the scene state.
-export default function Room({ tier, doorRef, onReady }: { tier: Tier; doorRef: React.MutableRefObject<number>; onReady?: () => void }) {
+export default function Room({
+  tier,
+  doorRef,
+  brewRef,
+  onReady,
+}: {
+  tier: Tier;
+  doorRef: React.MutableRefObject<number>;
+  /** Bumped when the barista pulls your order: the steam wand bursts now. */
+  brewRef?: React.RefObject<number>;
+  onReady?: () => void;
+}) {
   // Runs once everything inside has resolved (models and textures suspend until loaded).
   const gl = useThree((st) => st.gl);
   useEffect(() => {
@@ -565,7 +576,7 @@ export default function Room({ tier, doorRef, onReady }: { tier: Tier; doorRef: 
         <meshStandardMaterial color="#e6eef2" transparent opacity={0.35} roughness={0.05} side={THREE.DoubleSide} />
       </mesh>
       <Prop url={MODELS.kettle} height={0.24} position={[counter.x + 0.25, 1.11, counter.z0 + 0.15]} />
-      <EspressoBar position={[counter.x + 0.05, 1.11, counter.z0 + 1.05]} onSteam={() => ambience.hiss()} />
+      <EspressoBar position={[counter.x + 0.05, 1.11, counter.z0 + 1.05]} onSteam={() => ambience.hiss()} kick={brewRef} />
 
       {/* Back-bar: three shelves of jars and cup stacks, bean bags on the counter end, the drinks board above */}
       {[1.35, 1.75, 2.15].map((y) => (
@@ -591,7 +602,7 @@ export default function Room({ tier, doorRef, onReady }: { tier: Tier; doorRef: 
       <Table x={-2.3} z={3.6} />
       <Table x={-2.3} z={1.1} square />
       <Table x={SEAT_TABLE[0]} z={SEAT_TABLE[1]} rot={Math.PI / 2} cup={false} />
-      <Cup position={[SEAT_TABLE[0] + 0.25, 0.765, SEAT_TABLE[1] + 0.05]} rotation={-0.6} steam />
+      {/* Your table starts empty but for the menu: what you order is brought to it */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[SEAT_TABLE[0], 0.004, SEAT_TABLE[1]]} receiveShadow>
         <planeGeometry args={[2.0, 2.2]} />
         <meshStandardMaterial map={T.rug} roughness={1} />
@@ -614,10 +625,15 @@ export default function Room({ tier, doorRef, onReady }: { tier: Tier; doorRef: 
       <Prop url={MODELS.plant} height={1.1} position={[W - 0.45, 0, wz + 0.45]} />
 
       {/* Arcade cabinet against the left wall */}
-      <group position={[-W + 0.4, 0, -0.9]} rotation={[0, Math.PI / 2, 0]}>
+      <group position={[ARCADE.x, 0, ARCADE.z]} rotation={[0, Math.PI / 2, 0]}>
         <Box p={[0, 0.9, 0]} s={[0.7, 1.8, 0.7]} c="#1b1f3a" r={0.4} cast />
-        <mesh position={[0, 1.15, 0.36]}>
-          <planeGeometry args={[0.55, 0.4]} />
+        {/* Bezel, then the screen (the game is mounted over it while you play) */}
+        <mesh position={[0, ARCADE_SCREEN.y, ARCADE_SCREEN.depth - 0.002]}>
+          <planeGeometry args={[ARCADE_SCREEN.w + 0.06, ARCADE_SCREEN.h + 0.06]} />
+          <meshStandardMaterial color="#05060c" roughness={0.4} />
+        </mesh>
+        <mesh position={[0, ARCADE_SCREEN.y, ARCADE_SCREEN.depth]}>
+          <planeGeometry args={[ARCADE_SCREEN.w, ARCADE_SCREEN.h]} />
           <meshBasicMaterial map={T.arcadeScreen} toneMapped={false} />
         </mesh>
         {/* Marquee */}

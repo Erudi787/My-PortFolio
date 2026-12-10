@@ -272,46 +272,49 @@ export const print = (kind: 'cup' | 'map' | 'beans') =>
 
 /** The cabinet's attract screen: a little maze, dots and a chomping hero. */
 export function arcadeScreen() {
+  // Portrait, like a maze-game cabinet's monitor: a little maze and INSERT COIN.
+  const W = 230;
+  const H = 260;
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 192;
+  c.width = W;
+  c.height = H;
   const g = c.getContext('2d')!;
   g.fillStyle = '#05061a';
-  g.fillRect(0, 0, 256, 192);
+  g.fillRect(0, 0, W, H);
   g.strokeStyle = '#2f4bff';
   g.lineWidth = 4;
   g.lineJoin = 'round';
-  g.strokeRect(8, 8, 240, 176);
+  g.strokeRect(8, 8, W - 16, H - 16);
   for (const [x, y, w, h] of [
-    [36, 36, 60, 20],
-    [160, 36, 60, 20],
-    [36, 136, 60, 20],
-    [160, 136, 60, 20],
-    [112, 76, 32, 40],
+    [34, 36, 52, 22],
+    [144, 36, 52, 22],
+    [34, 196, 52, 22],
+    [144, 196, 52, 22],
+    [95, 104, 40, 40],
   ]) g.strokeRect(x, y, w, h);
   g.fillStyle = '#ffd8a8';
-  for (let x = 24; x < 240; x += 16) {
+  for (let x = 24; x < W - 16; x += 16) {
     g.fillRect(x, 22, 3, 3);
-    g.fillRect(x, 170, 3, 3);
+    g.fillRect(x, H - 26, 3, 3);
   }
-  for (let x = 24; x < 104; x += 16) g.fillRect(x, 96, 3, 3);
+  for (let y = 40; y < H - 30; y += 16) g.fillRect(22, y, 3, 3);
   g.fillStyle = '#ffd84d';
   g.beginPath();
-  g.moveTo(190, 96);
-  g.arc(190, 96, 13, 0.25 * Math.PI, 1.75 * Math.PI);
+  g.moveTo(170, 124);
+  g.arc(170, 124, 13, 0.25 * Math.PI, 1.75 * Math.PI);
   g.closePath();
   g.fill();
   g.fillStyle = '#ff5a5a';
   g.beginPath();
-  g.arc(62, 96, 10, Math.PI, 0);
-  g.lineTo(72, 108);
-  g.lineTo(52, 108);
+  g.arc(60, 124, 10, Math.PI, 0);
+  g.lineTo(70, 136);
+  g.lineTo(50, 136);
   g.closePath();
   g.fill();
   g.fillStyle = '#ffffff';
-  g.font = 'bold 14px monospace';
+  g.font = 'bold 15px monospace';
   g.textAlign = 'center';
-  g.fillText('INSERT COIN', 128, 128 + 2);
+  g.fillText('INSERT COIN', W / 2, 178);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;

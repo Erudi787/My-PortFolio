@@ -5,7 +5,18 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useScene } from '@/scene-core/scene/useScene';
 import { skyFor } from '@/scene-core/three/sky';
+import type { Season } from '@/scene-core/scene/scene-types';
 import { mulberry32, ROOM } from './room-data';
+
+// What drifts past the glass in each season, in fair weather: blossom in
+// spring, fireflies on summer nights, leaves in autumn, a few flurries in winter.
+const DRIFT: Record<Season, { color: string; size: number; fall: number; sway: number; nightOnly?: boolean; glow?: boolean }> = {
+  spring: { color: '#f6bfd0', size: 0.2, fall: 0.55, sway: 0.9 },
+  summer: { color: '#f8e38a', size: 0.22, fall: 0, sway: 0.5, nightOnly: true, glow: true },
+  autumn: { color: '#d4692c', size: 0.28, fall: 0.85, sway: 1.3 },
+  winter: { color: '#ffffff', size: 0.1, fall: 0.6, sway: 0.3 },
+};
+const METEORS = 4;
 
 const lerpColor = (c: THREE.Color, hex: string, grey: number, dim: number, k: number) => {
   const target = new THREE.Color(hex).lerp(new THREE.Color('#8a929c'), grey).multiplyScalar(1 - dim);
@@ -101,6 +112,40 @@ export default function Outside() {
     return { n, base, g };
   }, []);
 
+  // Seasonal drift: one set of points, recoloured per season (fireflies glow).
+  const driftRef = useRef<THREE.Points>(null);
+  const driftMat = useRef<THREE.PointsMaterial>(null);
+  const drift = useMemo(() => {
+    const n = 260;
+    const r = mulberry32(17);
+    const base = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) base.set(dropletSpot(r), i * 3);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(base.slice(), 3));
+    const c = document.createElement('canvas');
+    c.width = c.height = 32;
+    const x = c.getContext('2d')!;
+    const grad = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+    grad.addColorStop(0, 'rgba(255,255,255,1)');
+    grad.addColorStop(0.45, 'rgba(255,255,255,0.85)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = grad;
+    x.beginPath();
+    x.ellipse(16, 16, 15, 9, 0.5, 0, Math.PI * 2); // a petal or leaf, more than a dot
+    x.fill();
+    return { n, base, g, tex: new THREE.CanvasTexture(c) };
+  }, []);
+
+  // Meteors: a few streaks crossing the night sky, head bright, tail fading.
+  const meteorRef = useRef<THREE.LineSegments>(null);
+  const meteor = useMemo(() => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(METEORS * 6), 3));
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(METEORS * 6), 3));
+    const st = Array.from({ length: METEORS }, (_, i) => ({ t: -i * 1.3, life: 0.9, x: 0, y: 0, dx: 0, dy: 0 }));
+    return { g, st };
+  }, []);
+
   const bodyMat = useRef<THREE.MeshBasicMaterial>(null);
   const hillMats = useRef<THREE.MeshBasicMaterial[]>([]);
   const cloudMats = useRef<THREE.SpriteMaterial[]>([]);
@@ -175,6 +220,77 @@ export default function Outside() {
         p.needsUpdate = true;
       }
     }
+    // Seasonal drift past the window, in fair weather.
+    const d = DRIFT[state.season];
+    const fair = state.weather !== 'rain' && state.weather !== 'storm' && state.weather !== 'snow';
+    const showDrift = fair && (!d.nightOnly || sk.night);
+    if (driftRef.current && driftMat.current) {
+      driftRef.current.visible = showDrift;
+      if (showDrift) {
+        const m = driftMat.current;
+        m.color.set(d.color);
+        if (sk.night && !d.glow) m.color.multiplyScalar(0.45);
+        m.size = d.size;
+        const blend = d.glow ? THREE.AdditiveBlending : THREE.NormalBlending;
+        if (m.blending !== blend) {
+          m.blending = blend;
+          m.needsUpdate = true;
+        }
+        const p = drift.g.attributes.position as THREE.BufferAttribute;
+        const t = s.clock.elapsedTime;
+        for (let i = 0; i < drift.n; i++) {
+          const bx = drift.base[i * 3];
+          const bz = drift.base[i * 3 + 2];
+          if (d.glow) {
+            // Fireflies hang low and wander; they blink by dropping out of view.
+            const y = 0.3 + (drift.base[i * 3 + 1] % 3.5) + Math.sin(t * 0.7 + i) * 0.4;
+            const on = Math.sin(t * 1.3 + i * 2.1) > -0.2;
+            p.setXYZ(i, bx + Math.sin(t * 0.4 + i * 1.7) * 0.8, on ? y : -50, bz + Math.cos(t * 0.3 + i) * 0.6);
+          } else {
+            let y = drift.base[i * 3 + 1] - dt * d.fall * (0.7 + (i % 5) * 0.12);
+            if (y < -1) y += 15;
+            drift.base[i * 3 + 1] = y;
+            p.setXYZ(i, bx + Math.sin(t * 0.8 + i) * d.sway, y, bz + Math.cos(t * 0.6 + i * 0.7) * d.sway * 0.4);
+          }
+        }
+        p.needsUpdate = true;
+      }
+    }
+
+    // Meteors on clear nights when chosen.
+    const showMeteors = state.weather === 'meteors' && sk.night;
+    if (meteorRef.current) {
+      meteorRef.current.visible = showMeteors;
+      if (showMeteors) {
+        const pos = meteor.g.attributes.position as THREE.BufferAttribute;
+        const col = meteor.g.attributes.color as THREE.BufferAttribute;
+        meteor.st.forEach((m, i) => {
+          m.t += dt;
+          if (m.t > m.life + 1.5 + (i % 3)) {
+            // A new streak, high up, heading down and across.
+            m.t = 0;
+            m.life = 0.6 + Math.random() * 0.5;
+            m.x = -40 + Math.random() * 80;
+            m.y = 22 + Math.random() * 18;
+            const a = -0.35 - Math.random() * 0.35;
+            const dir = Math.random() < 0.5 ? -1 : 1;
+            m.dx = Math.cos(a) * 55 * dir;
+            m.dy = Math.sin(a) * 55;
+          }
+          const k = Math.min(Math.max(m.t / m.life, 0), 1);
+          const lit = m.t >= 0 && m.t <= m.life ? Math.sin(k * Math.PI) : 0;
+          const hx = m.x + m.dx * m.t;
+          const hy = m.y + m.dy * m.t;
+          pos.setXYZ(i * 2, hx, hy, -60);
+          pos.setXYZ(i * 2 + 1, hx - m.dx * 0.12, hy - m.dy * 0.12, -60);
+          col.setXYZ(i * 2, lit, lit, lit * 0.95);
+          col.setXYZ(i * 2 + 1, 0, 0, 0);
+        });
+        pos.needsUpdate = true;
+        col.needsUpdate = true;
+      }
+    }
+
     // Snow: slow drifting points.
     const showSnow = state.weather === 'snow';
     if (snowRef.current) {
@@ -248,6 +364,12 @@ export default function Outside() {
       </group>
       <lineSegments ref={rainRef} geometry={rain.g} visible={false} frustumCulled={false}>
         <lineBasicMaterial color="#dfeaff" transparent opacity={0.45} />
+      </lineSegments>
+      <points ref={driftRef} geometry={drift.g} visible={false} frustumCulled={false}>
+        <pointsMaterial ref={driftMat} map={drift.tex} size={0.2} sizeAttenuation transparent alphaTest={0.02} depthWrite={false} />
+      </points>
+      <lineSegments ref={meteorRef} geometry={meteor.g} visible={false} frustumCulled={false}>
+        <lineBasicMaterial vertexColors transparent blending={THREE.AdditiveBlending} depthWrite={false} />
       </lineSegments>
       <points ref={snowRef} geometry={snow.g} visible={false} frustumCulled={false}>
         <pointsMaterial color="#ffffff" size={0.14} sizeAttenuation transparent opacity={0.9} depthWrite={false} />

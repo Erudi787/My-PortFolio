@@ -29,15 +29,18 @@ type Props = {
   rotation?: [number, number, number];
   anchor?: 'base' | 'top'; // which end of the model sits at the position
   shadows?: boolean;
+  /** Largest footprint (x or z, metres): scaled down further so it never spills past this. */
+  fit?: number;
 };
 
-export default function Prop({ url, height, position = [0, 0, 0], rotation = [0, 0, 0], anchor = 'base', shadows = true }: Props) {
+export default function Prop({ url, height, position = [0, 0, 0], rotation = [0, 0, 0], anchor = 'base', shadows = true, fit }: Props) {
   const { scene } = useGLTF(url);
   const { object, offset, scale } = useMemo(() => {
     const clone = scene.clone(true);
     const box = new THREE.Box3().setFromObject(clone);
     const size = box.getSize(new THREE.Vector3());
-    const s = height / (size.y || 1);
+    let s = height / (size.y || 1);
+    if (fit) s = Math.min(s, fit / (Math.max(size.x, size.z) || 1));
     const center = box.getCenter(new THREE.Vector3());
     clone.traverse((o) => {
       const m = o as THREE.Mesh;
@@ -49,7 +52,7 @@ export default function Prop({ url, height, position = [0, 0, 0], rotation = [0,
     // Centre on x/z; put base (or top) at y = 0 after scaling.
     const y = anchor === 'base' ? -box.min.y * s : -box.max.y * s;
     return { object: clone, scale: s, offset: [-center.x * s, y, -center.z * s] as [number, number, number] };
-  }, [scene, height, anchor, shadows]);
+  }, [scene, height, anchor, shadows, fit]);
   return (
     <group position={position} rotation={rotation}>
       <group position={offset} scale={scale}>

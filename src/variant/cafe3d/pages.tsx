@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { type FormEvent, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
@@ -43,6 +44,17 @@ export function ProjectDetail({ slug, onBack }: { slug: string; onBack: () => vo
       </button>
       <h2 className="font-serif text-3xl" style={{ color: INK }}>{shortTitle(p.title)}</h2>
       <p className="mb-4 mt-1 font-mono text-xs" style={{ color: SOFT }}>{[p.year, p.myRole].filter(Boolean).join(' · ')}</p>
+      {p.imageUrl && (
+        <Image
+          src={p.imageUrl}
+          alt={`${shortTitle(p.title)}, main screen`}
+          width={1200}
+          height={750}
+          sizes="(min-width: 768px) 42rem, 100vw"
+          className="mb-5 h-auto w-full rounded-sm"
+          style={{ boxShadow: '0 8px 22px rgba(42,26,14,0.28)' }}
+        />
+      )}
       <p className="mb-4 whitespace-pre-line">{p.longDescription}</p>
       <h3 className="mb-1 font-serif text-xl font-semibold">What I built</h3>
       <ul className="mb-4 list-disc space-y-1 pl-5 text-sm">
@@ -58,6 +70,30 @@ export function ProjectDetail({ slug, onBack }: { slug: string; onBack: () => vo
               <li key={c.challenge}>
                 <span className="font-semibold">{c.challenge}</span>
                 <span className="block" style={{ color: SOFT }}>{c.solution}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {p.carouselImages && p.carouselImages.length > 0 && (
+        <>
+          <h3 className="mb-2 font-serif text-xl font-semibold">Screens</h3>
+          <ul className="-mx-1 mb-5 flex snap-x gap-3 overflow-x-auto px-1 pb-2">
+            {p.carouselImages.map((img) => (
+              <li key={img.src} className="w-64 shrink-0 snap-start">
+                <figure>
+                  <Image
+                    src={img.src}
+                    alt={img.alt}
+                    width={640}
+                    height={400}
+                    sizes="16rem"
+                    unoptimized={img.src.endsWith('.gif')}
+                    className="h-40 w-full rounded-sm object-cover object-top"
+                    style={{ boxShadow: '0 6px 16px rgba(42,26,14,0.25)' }}
+                  />
+                  {img.caption && <figcaption className="mt-1 text-xs" style={{ color: SOFT }}>{img.caption}</figcaption>}
+                </figure>
               </li>
             ))}
           </ul>
@@ -154,9 +190,11 @@ export function PaperContactForm({ variant = 'paper', hand = '' }: { variant?: '
       </div>
       <div>
         <label htmlFor="book-subject" className={label}>About</label>
-        <select id="book-subject" name="subject" className={field} style={line} defaultValue={SUBJECTS[0]}>
+        {/* The site runs a dark colour scheme, which would paint the native
+            dropdown black under dark ink; keep this one on paper. */}
+        <select id="book-subject" name="subject" className={field} style={{ ...line, colorScheme: 'light' }} defaultValue={SUBJECTS[0]}>
           {SUBJECTS.map((s) => (
-            <option key={s}>{s}</option>
+            <option key={s} style={{ background: '#fbf8f1', color: pen }}>{s}</option>
           ))}
         </select>
       </div>

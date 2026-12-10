@@ -12,7 +12,8 @@ interface SteamProps {
   count?: number;
   height?: number;
   size?: number;
-  burst?: { every: number; length: number; onStart?: () => void };
+  /** `kick`: bump its value to start a burst now (the barista pulling your order). */
+  burst?: { every: number; length: number; onStart?: () => void; kick?: React.RefObject<number> };
 }
 
 const vert = `
@@ -35,7 +36,7 @@ void main() {
 
 export default function Steam({ position, count = 22, height = 0.45, size = 0.12, burst }: SteamProps) {
   const ref = useRef<THREE.Points>(null);
-  const clock = useRef({ t: 0, cycle: 0, started: false });
+  const clock = useRef<{ t: number; cycle: number; started: boolean; kick?: number }>({ t: 0, cycle: 0, started: false });
   const data = useMemo(() => {
     const pos = new Float32Array(count * 3);
     const aSize = new Float32Array(count);
@@ -59,6 +60,14 @@ export default function Steam({ position, count = 22, height = 0.45, size = 0.12
     let on = 1;
     if (burst) {
       c.cycle += dt;
+      if (burst.kick) {
+        c.kick ??= burst.kick.current;
+        if (burst.kick.current !== c.kick) {
+          c.kick = burst.kick.current;
+          c.cycle = 0;
+          c.started = false;
+        }
+      }
       if (c.cycle > burst.every) {
         c.cycle = 0;
         c.started = false;

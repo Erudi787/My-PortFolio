@@ -31,6 +31,10 @@ export default function MenuBook({
   const [shown, setShown] = useState(false);
   const [coverOpen, setCoverOpen] = useState(false);
   const [coverGone, setCoverGone] = useState(false);
+  // The left page only exists once the cover has swung past upright; before
+  // that the closed menu is just its cover.
+  const [spread, setSpread] = useState(false);
+  const [coverFade, setCoverFade] = useState(false);
   const openBtn = useRef<HTMLButtonElement>(null);
   const contents = useRef<HTMLElement>(null);
   const wasOpen = useRef(open);
@@ -42,6 +46,8 @@ export default function MenuBook({
       setShown(false);
       setCoverOpen(false);
       setCoverGone(false);
+      setSpread(false);
+      setCoverFade(false);
       if (wasOpen.current && visible) openBtn.current?.focus();
       wasOpen.current = false;
       return;
@@ -54,11 +60,15 @@ export default function MenuBook({
       setShown(true);
       raf = requestAnimationFrame(() => setCoverOpen(true));
     }, lift);
-    const gone = window.setTimeout(() => setCoverGone(true), reduce ? 0 : lift + 1300);
+    const half = window.setTimeout(() => setSpread(true), reduce ? 0 : lift + 520);
+    const fade = window.setTimeout(() => setCoverFade(true), reduce ? 0 : lift + 1100);
+    const gone = window.setTimeout(() => setCoverGone(true), reduce ? 0 : lift + 1400);
     contents.current?.focus({ preventScroll: true });
     return () => {
       window.clearTimeout(reveal);
       cancelAnimationFrame(raf);
+      window.clearTimeout(half);
+      window.clearTimeout(fade);
       window.clearTimeout(gone);
     };
   }, [open, visible]);
@@ -97,6 +107,7 @@ export default function MenuBook({
         <section
           aria-label="Menu"
           data-book-anim
+          data-spread={spread ? '' : undefined}
           className="pointer-events-auto relative grid h-full w-full max-w-5xl md:grid-cols-2"
           style={{
             maxHeight: '42rem',
@@ -106,21 +117,27 @@ export default function MenuBook({
             transition: 'opacity 0.45s ease, transform 0.6s cubic-bezier(.2,.8,.2,1)',
           }}
         >
-          <style>{'@media (prefers-reduced-motion: reduce){[data-book-anim],[data-book-anim] *{animation:none!important;transition:none!important}}'}</style>
+          <style>{
+            '[data-book-anim] [data-left]{opacity:0;transition:opacity .2s ease}[data-book-anim][data-spread] [data-left]{opacity:1}' +
+              '@media (min-width:768px){[data-book-anim] [data-paper]{clip-path:inset(0 0 0 50%)}[data-book-anim][data-spread] [data-paper]{clip-path:inset(0 0 0 0)}}' +
+              '@media (prefers-reduced-motion: reduce){[data-book-anim],[data-book-anim] *{animation:none!important;transition:none!important}}'
+          }</style>
           {/* Paper and binding */}
           <div
             aria-hidden="true"
+            data-paper
             className="absolute inset-0 rounded-sm"
             style={{ background: PAPER, boxShadow: '0 30px 90px rgba(0,0,0,0.7), 0 0 0 6px #4a1c16, 0 0 0 7px rgba(246,234,210,0.2)' }}
           />
           <div
             aria-hidden="true"
+            data-left
             className="pointer-events-none absolute inset-y-0 left-1/2 hidden w-16 -translate-x-1/2 md:block"
             style={{ background: 'linear-gradient(90deg, transparent, rgba(90,58,34,0.16) 45%, rgba(60,36,20,0.28) 50%, rgba(90,58,34,0.16) 55%, transparent)' }}
           />
 
           {/* Left page: the contents. Each line is an order. */}
-          <nav ref={contents} tabIndex={-1} aria-label="Contents" className="relative flex min-h-0 flex-col px-6 py-6 focus:outline-none md:px-10 md:py-8" style={{ color: INK }}>
+          <nav ref={contents} data-left tabIndex={-1} aria-label="Contents" className="relative flex min-h-0 flex-col px-6 py-6 focus:outline-none md:px-10 md:py-8" style={{ color: INK }}>
             <p className="text-center font-serif text-xs uppercase tracking-[0.3em]" style={{ color: RULE }}>{vocab.place}</p>
             <p className="mb-1 mt-1 text-center font-serif text-4xl">Menu</p>
             <p className="mb-4 text-center text-xs italic" style={{ color: SOFT }}>Order a page and it is brought to your table.</p>
@@ -183,7 +200,13 @@ export default function MenuBook({
                 <span className="font-serif text-xs uppercase tracking-[0.35em] opacity-80">{vocab.place}</span>
                 <span className="mt-2 font-serif text-6xl">Menu</span>
               </div>
-              <div className="absolute inset-0 rounded-l-sm" style={{ background: '#e9d6b0', transform: 'rotateY(180deg)', backfaceVisibility: 'hidden' }} />
+              {/* Inside of the cover, landing on the left page. It fades to show the
+                  contents; the fade sits on this face, not the turning cover,
+                  because opacity there would flatten the 3D and show the front through. */}
+              <div
+                className="absolute inset-0 rounded-l-sm"
+                style={{ background: PAPER, transform: 'rotateY(180deg)', backfaceVisibility: 'hidden', opacity: coverFade ? 0 : 1, transition: 'opacity 0.3s ease' }}
+              />
             </div>
           )}
 

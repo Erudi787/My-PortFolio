@@ -10,7 +10,7 @@ import Steam from './Steam';
 // A reflection map made once from three's built-in studio room, applied only to
 // the chrome and glazed pieces so the rest of the cafe keeps its lighting.
 const envCache = new WeakMap<THREE.WebGLRenderer, THREE.Texture>();
-function useStudioEnv() {
+export function useStudioEnv() {
   const gl = useThree((st) => st.gl);
   return useMemo(() => {
     const hit = envCache.get(gl);
@@ -48,7 +48,20 @@ const saucerProfile = [
 ];
 
 /** A glazed cup on its saucer, optionally steaming. */
-export function Cup({ position, rotation = 0, steam = false, scale = 1 }: { position: [number, number, number]; rotation?: number; steam?: boolean; scale?: number }) {
+export function Cup({
+  position,
+  rotation = 0,
+  steam = false,
+  scale = 1,
+  liquid = true,
+}: {
+  position: [number, number, number];
+  rotation?: number;
+  steam?: boolean;
+  scale?: number;
+  /** false: an empty cup (the order animation pours its own coffee). */
+  liquid?: boolean;
+}) {
   const env = useStudioEnv();
   const cupGeo = useMemo(() => new THREE.LatheGeometry(cupProfile, 28), []);
   const saucerGeo = useMemo(() => new THREE.LatheGeometry(saucerProfile, 32), []);
@@ -58,10 +71,10 @@ export function Cup({ position, rotation = 0, steam = false, scale = 1 }: { posi
       <mesh geometry={saucerGeo} material={glaze} castShadow receiveShadow />
       <mesh geometry={cupGeo} material={glaze} position={[0, 0.008, 0]} castShadow />
       {/* coffee surface */}
-      <mesh position={[0, 0.07, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      {liquid && <mesh position={[0, 0.07, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[0.04, 24]} />
         <meshStandardMaterial color="#3a2214" roughness={0.3} />
-      </mesh>
+      </mesh>}
       {/* handle */}
       <mesh position={[0.05, 0.045, 0]} rotation={[0, 0, Math.PI / 2]} material={glaze}>
         <torusGeometry args={[0.016, 0.005, 8, 16, Math.PI]} />
@@ -75,7 +88,7 @@ export function Cup({ position, rotation = 0, steam = false, scale = 1 }: { posi
  * Two-group espresso machine with a grinder beside it. Local frame: the machine
  * faces -x (toward the room) and sits with its base at y = 0.
  */
-export function EspressoBar({ position, onSteam }: { position: [number, number, number]; onSteam?: () => void }) {
+export function EspressoBar({ position, onSteam, kick }: { position: [number, number, number]; onSteam?: () => void; kick?: React.RefObject<number> }) {
   const env = useStudioEnv();
   const chrome = useMemo(() => new THREE.MeshStandardMaterial({ color: '#dfe3e6', metalness: 1, roughness: 0.16, envMap: env, envMapIntensity: 1.1 }), [env]);
   const enamel = useMemo(() => new THREE.MeshStandardMaterial({ color: '#7a2f24', metalness: 0.2, roughness: 0.35, envMap: env, envMapIntensity: 0.5 }), [env]);
@@ -116,7 +129,7 @@ export function EspressoBar({ position, onSteam }: { position: [number, number, 
       <mesh position={[-0.27, 0.16, 0.33]} rotation={[0, 0, 0.25]} material={chrome}>
         <cylinderGeometry args={[0.007, 0.007, 0.24, 8]} />
       </mesh>
-      <Steam position={[-0.3, 0.06, 0.33]} count={48} height={0.55} size={0.18} burst={{ every: 9, length: 2.6, onStart: onSteam }} />
+      <Steam position={[-0.3, 0.06, 0.33]} count={48} height={0.55} size={0.18} burst={{ every: 9, length: 2.6, onStart: onSteam, kick }} />
 
       {/* Grinder */}
       <group position={[0.02, 0, -0.56]}>

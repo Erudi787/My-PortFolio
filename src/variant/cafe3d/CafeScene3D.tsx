@@ -9,26 +9,32 @@ import { Bloom, EffectComposer, N8AO, Noise, ToneMapping, Vignette } from '@reac
 import { BlendFunction, ToneMappingMode } from 'postprocessing';
 import { RotateCcw } from 'lucide-react';
 import { detectTier, type Tier } from '@/scene-core/three/capability';
-import ArcadeCabinet from '@/scene-core/arcade/ArcadeCabinet';
+import type { PacmanControls } from '@/components/PacmanGame';
 import { ambience } from '@/scene-core/audio/AmbienceEngine';
 import SoundToggle from '@/scene-core/audio/SoundToggle';
+import { useSoundOn } from '@/scene-core/audio/sound-pref';
 import { catalog } from '@/scene-core/content/catalog';
 import { vocab } from '@/variant/vocab';
 import {
+  ARCADE_PLAY_FOV,
+  ARCADE_SCREEN,
+  ARCADE_SCREEN_POS,
   DOOR_LOOK,
   DOOR_OPEN_AT,
   DOOR_OPEN_FOR,
   HOLD_SECONDS,
   JOURNEY_SECONDS,
   LOOK_BEATS,
-  MOVE_SECONDS,
+  BREW_SECONDS,
   PATH,
+  PICKUP_SECONDS,
   SERVE_SPOT,
   START,
   STATIONS,
   type StationId,
   WALK_SECONDS,
 } from './room-data';
+import { ArcadePanel, ArcadeScreen } from './ArcadeScreen';
 import MenuBook from './MenuBook';
 import Delivery from './Orders';
 import { SECTIONS, type SectionId } from './pages';
@@ -37,6 +43,7 @@ import Outside from './Outside';
 import { preloadModels } from './Prop';
 import Room from './Room';
 import TableMenu from './TableMenu';
+import WindowPicker from './WindowPicker';
 
 // Start fetching the props as soon as this chunk loads.
 preloadModels();
@@ -65,7 +72,6 @@ interface RigRefs {
   journey: React.MutableRefObject<Journey>;
   door: React.MutableRefObject<number>;
   fade: React.MutableRefObject<HTMLDivElement | null>;
-  title: React.MutableRefObject<HTMLDivElement | null>;
 }
 
 const smooth = (x: number) => {
@@ -74,7 +80,7 @@ const smooth = (x: number) => {
 };
 
 function Rig({ refs, onArrive, onStation }: { refs: RigRefs; onArrive: () => void; onStation: (at: StationId) => void }) {
-  const { journey, door, fade, title } = refs;
+  const { journey, door, fade } = refs;
   const { camera } = useThree();
   // Window-level pointer: the overlays above the canvas would otherwise swallow it.
   const pointer = useRef({ x: 0, y: 0 }).current;
@@ -109,6 +115,10 @@ function Rig({ refs, onArrive, onStation }: { refs: RigRefs; onArrive: () => voi
   const dipLook = useMemo(() => new THREE.Vector3(...SERVE_SPOT), []);
   const dipV = useRef(0);
   const lookB = useMemo(() => new THREE.Vector3(), []);
+  // At the arcade: lean in until the cabinet's screen fills the view.
+  const screen = useMemo(() => new THREE.Vector3(...ARCADE_SCREEN_POS), []);
+  const leanPos = useMemo(() => new THREE.Vector3(), []);
+  const leanV = useRef(0);
 
   useFrame((state, dt) => {
     const j = journey.current;
@@ -152,7 +162,7 @@ function Rig({ refs, onArrive, onStation }: { refs: RigRefs; onArrive: () => voi
       // Up from the chair and over to a station (or back to the seat).
       const m = j.move;
       m.t += Math.min(dt, 0.1);
-      const k = Math.min(m.t / MOVE_SECONDS, 1);
+      const k = Math.min(m.t / STATIONS[m.to === 'seat' ? m.from : m.to].seconds, 1);
       const e = ease(k);
       const a = STATIONS[m.from];
       const b = STATIONS[m.to];
@@ -161,6 +171,13 @@ function Rig({ refs, onArrive, onStation }: { refs: RigRefs; onArrive: () => voi
       fov = a.fov + (b.fov - a.fov) * e;
       bobAmp = Math.sin(k * Math.PI) * 0.8;
       bobT = m.t;
+      // Stepping back from the screen eases out of the lean instead of jumping.
+      if (leanV.current > 0.001) {
+        leanV.current *= Math.pow(0.002, Math.min(dt, 0.1));
+        camera.position.lerp(leanPos, leanV.current);
+        look.lerp(screen, leanV.current);
+        fov += (ARCADE_PLAY_FOV - fov) * leanV.current;
+      }
       if (k >= 1) {
         j.station = m.to;
         j.move = null;
@@ -177,10 +194,20 @@ function Rig({ refs, onArrive, onStation }: { refs: RigRefs; onArrive: () => voi
         look.lerp(dipLook, dipV.current * 0.72);
         fov -= 6 * dipV.current;
       }
+      if (j.station === 'arcade') {
+        // Far enough back that the whole screen fits, whatever the window shape.
+        const half = Math.tan(THREE.MathUtils.degToRad(ARCADE_PLAY_FOV / 2));
+        const d = Math.max((ARCADE_SCREEN.h * 1.35) / (2 * half), (ARCADE_SCREEN.w * 1.2) / (2 * half * cam.aspect));
+        leanPos.set(screen.x + d, screen.y, screen.z);
+        leanV.current += (1 - leanV.current) * (1 - Math.pow(0.03, Math.min(dt, 0.1)));
+        camera.position.lerp(leanPos, leanV.current);
+        look.lerp(screen, leanV.current);
+        fov += (ARCADE_PLAY_FOV - fov) * leanV.current;
+      }
     }
     camera.position.y += Math.sin(bobT * 6) * 0.018 * bobAmp;
     // Settled: a slow breath.
-    if (j.done && !j.move) camera.position.y += Math.sin(state.clock.elapsedTime * 0.9) * 0.006;
+    if (j.done && !j.move && j.station !== 'arcade') camera.position.y += Math.sin(state.clock.elapsedTime * 0.9) * 0.006;
     if (Math.abs(cam.fov - fov) > 0.01) {
       cam.fov = fov;
       cam.updateProjectionMatrix();
@@ -196,13 +223,8 @@ function Rig({ refs, onArrive, onStation }: { refs: RigRefs; onArrive: () => voi
     look.copy(camera.position).add(v);
     camera.lookAt(look);
 
-    // Fade up from black, and the title card over the doorstep beat.
-    if (!j.done) {
-      if (fade.current) fade.current.style.opacity = String(1 - smooth(j.t / 0.9));
-      if (title.current) title.current.style.opacity = String(smooth((j.t - 0.3) / 0.6) * (1 - smooth((j.t - 2.3) / 0.7)));
-    } else if (title.current) {
-      title.current.style.opacity = '0';
-    }
+    // Fade up from black.
+    if (!j.done && fade.current) fade.current.style.opacity = String(1 - smooth(j.t / 0.9));
 
     if (j.done && !j.arrived) {
       j.arrived = true;
@@ -229,7 +251,6 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
   });
   const door = useRef(0);
   const fade = useRef<HTMLDivElement | null>(null);
-  const title = useRef<HTMLDivElement | null>(null);
   const farewell = useRef<HTMLDivElement | null>(null);
   const [arrived, setArrived] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -243,16 +264,36 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
   const readTimer = useRef(0);
   /** A new order placed while the server is still out: brought next. */
   const pending = useRef<SectionId | null>(null);
+  // The first order of a visit you fetch yourself: walk to the bar, the
+  // barista pulls it (steam, hiss), it is set on the pass, you carry it back.
+  const [pickup, setPickup] = useState<SectionId | null>(null);
+  const [carrying, setCarrying] = useState<SectionId | null>(null);
+  const walkUp = useRef<SectionId | null>(null);
+  const walkedUp = useRef(false);
+  const brew = useRef(0);
+  const barTimers = useRef<number[]>([]);
+  const clearBar = () => {
+    barTimers.current.forEach((t) => window.clearTimeout(t));
+    barTimers.current = [];
+  };
   const hasOrder = !!(ordering || reading);
   useEffect(() => {
     journey.current.dip = hasOrder ? 1 : 0;
   }, [hasOrder]);
-  useEffect(() => () => window.clearTimeout(readTimer.current), []);
+  useEffect(
+    () => () => {
+      window.clearTimeout(readTimer.current);
+      clearBar();
+    },
+    [],
+  );
   const [leaving, setLeaving] = useState(false);
   // Away from the seat (walking, or at the arcade).
   const [station, setStation] = useState<StationId>('seat');
   const [moving, setMoving] = useState(false);
   const [arcadeOpen, setArcadeOpen] = useState(false);
+  const arcadeControls = useRef<PacmanControls | null>(null);
+  const soundOn = useSoundOn();
   /** Asked for while away from the seat: done once you sit back down. */
   const queued = useRef<{ kind: 'menu' } | { kind: 'section'; id: SectionId } | { kind: 'seat' } | null>(null);
   const [tier, setTier] = useState<Tier>('low');
@@ -283,6 +324,7 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
   const walkTo = (to: StationId) => {
     const j = journey.current;
     if (!j.done || j.move || j.station === to) return;
+    if (j.station !== 'seat' && to !== 'seat') return; // routes run through the seat
     setMenuOpen(false);
     setReading(null);
     j.move = { from: j.station, to, t: 0 };
@@ -291,6 +333,29 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
   const onStation = (at: StationId) => {
     setMoving(false);
     setStation(at);
+    const fetching = walkUp.current;
+    if (fetching && at === 'counter') {
+      brew.current += 1; // the steam wand bursts, with its hiss
+      setPickup(fetching); // made on the pass in front of you
+      barTimers.current.push(
+        window.setTimeout(
+          () => {
+            setPickup(null);
+            setCarrying(fetching);
+            walkTo('seat');
+          },
+          (BREW_SECONDS + PICKUP_SECONDS) * 1000,
+        ),
+      );
+      return;
+    }
+    if (fetching && at === 'seat') {
+      walkUp.current = null;
+      setCarrying(null);
+      ambience.clink();
+      onPlaced(fetching);
+      return;
+    }
     // A page was chosen on the way over: turn straight back instead of playing.
     if (at !== 'seat' && queued.current) {
       walkTo('seat');
@@ -322,7 +387,7 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
   // Choosing a section is an order. New ones are brought to the table; ones
   // you have already had this visit are simply there again.
   const order = (id: SectionId) => {
-    if (!atSeat({ kind: 'section', id })) return;
+    if (walkUp.current || !atSeat({ kind: 'section', id })) return;
     setMenuOpen(false);
     setReading(null);
     window.clearTimeout(readTimer.current);
@@ -334,12 +399,15 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
       read(id, reduce ? 0 : 450);
     } else if (ordering) {
       pending.current = id; // the server is still out; this one comes next
+    } else if (!walkedUp.current) {
+      walkedUp.current = true;
+      walkUp.current = id;
+      walkTo('counter');
     } else {
       setOrdering(id);
     }
   };
   const onPlaced = (id: SectionId) => {
-    ambience.clink();
     setServed(id);
     setVisited((v) => new Set(v).add(id));
     if (!pending.current) read(id, 350);
@@ -350,16 +418,17 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
     setOrdering(next);
   };
   const openMenu = () => {
-    if (!atSeat({ kind: 'menu' })) return;
+    if (walkUp.current || !atSeat({ kind: 'menu' })) return;
     setReading(null);
     setMenuOpen(true);
   };
   const settle = () => {
-    if (!atSeat({ kind: 'seat' })) return;
+    if (walkUp.current || !atSeat({ kind: 'seat' })) return;
     setMenuOpen(false);
     setReading(null);
   };
   const goArcade = () => {
+    if (walkUp.current) return;
     if (journey.current.station === 'arcade' && !journey.current.move) setArcadeOpen(true);
     else walkTo('arcade');
   };
@@ -367,6 +436,11 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
   // Replay: back out to the doorstep and walk in again.
   const replay = () => {
     window.clearTimeout(readTimer.current);
+    clearBar();
+    walkUp.current = null;
+    walkedUp.current = false;
+    setPickup(null);
+    setCarrying(null);
     setMenuOpen(false);
     setReading(null);
     setOrdering(null);
@@ -409,12 +483,13 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
           gl.toneMapping = THREE.NoToneMapping;
         }}
       >
-        <Rig refs={{ journey, door, fade, title }} onArrive={() => setArrived(true)} onStation={onStation} />
+        <Rig refs={{ journey, door, fade }} onArrive={() => setArrived(true)} onStation={onStation} />
         <TableMenu held={menuOpen} active={idle} onPick={openMenu} />
-        <Delivery ordering={ordering} served={served} onPlaced={onPlaced} onDone={onDelivered} />
+        <Delivery ordering={ordering} served={served} pickup={pickup} carrying={carrying} onSet={() => ambience.clink()} onPlaced={onPlaced} onDone={onDelivered} />
         <Outside />
+        <ArcadeScreen playing={arcadeOpen && station === 'arcade' && !moving} muted={!soundOn} controls={arcadeControls} />
         <Suspense fallback={null}>
-          <Room tier={tier} doorRef={door} onReady={() => {
+          <Room tier={tier} doorRef={door} brewRef={brew} onReady={() => {
             journey.current.ready = true;
             setLoaded(true);
           }} />
@@ -437,7 +512,7 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
         style={{ background: 'radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.55) 100%)' }}
       />
 
-      {/* Black at the start and the end; the title card sits on the doorstep beat */}
+      {/* Black at the start and the end */}
       <div
         ref={fade}
         aria-hidden="true"
@@ -453,15 +528,6 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
         {loaded ? '' : 'Opening up…'}
         <style>{'@keyframes cafe-breathe{0%,100%{opacity:.35}50%{opacity:1}}'}</style>
       </p>
-      <div
-        ref={title}
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"
-        style={{ opacity: 0 }}
-      >
-        <p className="font-serif text-xs uppercase tracking-[0.4em] text-white/70">Welcome to</p>
-        <p className="mt-2 font-serif text-5xl text-white md:text-6xl">{vocab.place}</p>
-      </div>
       <div
         ref={farewell}
         aria-hidden="true"
@@ -496,12 +562,12 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
         onMenu={openMenu}
         onOrder={order}
       />
-      <ArcadeCabinet
-        trigger={false}
-        open={arcadeOpen}
-        onOpenChange={(o) => {
-          setArcadeOpen(o);
-          if (!o) walkTo('seat');
+      <ArcadePanel
+        playing={arcadeOpen}
+        controls={arcadeControls}
+        onLeave={() => {
+          setArcadeOpen(false);
+          walkTo('seat');
         }}
       />
 
@@ -550,6 +616,7 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
             );
           })}
         </nav>
+        <WindowPicker />
         <SoundToggle className="[&>span]:sr-only sm:[&>span]:not-sr-only border-white/25 bg-black/30 text-white/85 backdrop-blur hover:border-white/60" />
         <button type="button" onClick={replay} className={`${navBtn} inline-flex items-center gap-1.5`} title="Replay the walk-in">
           <RotateCcw size={15} aria-hidden="true" />

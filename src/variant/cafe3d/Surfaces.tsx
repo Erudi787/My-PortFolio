@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { Caveat } from 'next/font/google';
 import type { CSSProperties, ReactNode } from 'react';
@@ -13,6 +14,7 @@ import { INK, Ornament, PaperContactForm, ProjectDetail, RULE, type SectionId, S
 const hand = Caveat({ subsets: ['latin'], weight: ['500', '700'], display: 'swap' });
 
 const RESUME = '/resume/Elwison Denampo Resume.pdf';
+const PROFILE = '/images/profile.jpg';
 
 export interface SkinProps {
   project: string | null;
@@ -132,6 +134,10 @@ function CardBody() {
   return (
     <div className="px-2 pt-8 md:px-6">
       <header className="text-center">
+        {/* A photo tucked into the card, like a snapshot behind the till */}
+        <div className="mx-auto mb-5 w-32 rotate-[-3deg] bg-white p-1.5 pb-5 md:w-36" style={{ boxShadow: '0 10px 24px rgba(42,26,14,0.35)' }}>
+          <Image src={PROFILE} alt={catalog.about.name} width={288} height={288} sizes="9rem" className="aspect-square w-full object-cover" priority={false} />
+        </div>
         <p className="font-serif text-xs uppercase tracking-[0.35em]" style={{ color: RULE }}>No. {num('about')} · About the host</p>
         <h2 className="mt-3 font-serif text-4xl md:text-5xl">{about.name}</h2>
         <p className="mt-2" style={{ color: SOFT }}>{about.headline} · {about.location}</p>
@@ -211,9 +217,19 @@ function BoardBody({ project, onProject }: SkinProps) {
                     <button
                       type="button"
                       onClick={() => onProject(p.id)}
-                      className="block h-full w-full rounded-sm px-4 py-3 text-left transition-transform hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-100"
+                      className="flex h-full w-full flex-col justify-start rounded-sm px-4 py-3 text-left transition-transform hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-100"
                       style={{ background: CREAM, color: INK, boxShadow: '0 10px 22px rgba(0,0,0,0.45)' }}
                     >
+                      {p.image && (
+                        <Image
+                          src={p.image}
+                          alt=""
+                          width={480}
+                          height={300}
+                          sizes="(min-width: 1024px) 18rem, (min-width: 640px) 45vw, 90vw"
+                          className="-mx-1 mb-3 mt-1 block aspect-[16/10] w-[calc(100%+0.5rem)] rounded-[2px] object-cover object-top"
+                        />
+                      )}
                       <span className="flex items-baseline justify-between gap-2">
                         <span className="font-serif text-lg font-semibold leading-tight">{shortTitle(p.title)}</span>
                         <span className="shrink-0 font-mono text-[0.7rem]" style={{ color: SOFT }}>{p.when}</span>

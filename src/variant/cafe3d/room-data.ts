@@ -53,35 +53,66 @@ export const TABLE_TOP = 0.765;
 export const SERVE_SPOT: [number, number, number] = [SEAT_TABLE[0] + 0.2, TABLE_TOP, SEAT_TABLE[1] - 0.24];
 export const SERVER_FROM: [number, number] = [0.4, -2.5];
 export const SERVER_STAND: [number, number] = [-1.3, -3.95];
-/** Delivery timeline (seconds): walk in, set it down, walk out. */
+/** Delivery timeline (seconds): walk in, set it down, finish it at the table (pour, plate), walk out. */
 export const SERVE_ARRIVE = 1.3;
 export const SERVE_PLACED = 1.9;
-export const SERVE_GONE = 3.4;
+export const SERVE_BUILT = 3.5;
+export const SERVE_GONE = 5.0;
 
 // Stations you can walk to once seated. Each has where you stand, where you
 // look, the lens, and the waypoints out from the seat (walked in reverse to come back).
-export type StationId = 'seat' | 'arcade';
+export type StationId = 'seat' | 'arcade' | 'counter';
 export interface Station {
   pos: [number, number, number];
   look: [number, number, number];
   fov: number;
   /** Waypoints from the seat to here, not counting either end. */
   via: [number, number, number][];
+  /** How long the walk from the seat takes (and back). */
+  seconds: number;
 }
 export const STATIONS: Record<StationId, Station> = {
-  seat: { pos: [-2.0, 1.2, -1.95], look: SEAT_LOOK, fov: 56, via: [] },
+  seat: { pos: [-2.0, 1.2, -1.95], look: SEAT_LOOK, fov: 56, via: [], seconds: 0 },
   // In front of the cabinet on the left wall, eyes on its screen.
   arcade: {
     pos: [-1.72, 1.45, -0.9],
     look: [-2.76, 1.2, -0.9],
     fov: 50,
+    seconds: 2.6,
     via: [
       [-1.85, 1.5, -1.75],
       [-1.55, 1.58, -1.25],
     ],
   },
+  // At the bar, facing the espresso machine and the barista behind it.
+  counter: {
+    pos: [0.85, 1.62, 0.75],
+    look: [2.7, 1.3, 0.25],
+    fov: 58,
+    seconds: 3.4,
+    via: [
+      [-1.8, 1.52, -1.6],
+      [-0.6, 1.62, -0.85],
+      [0.2, 1.62, 0.2],
+    ],
+  },
 };
-export const MOVE_SECONDS = 2.6;
+/**
+ * The arcade cabinet against the left wall, and its screen (portrait, as on a
+ * real maze-game cabinet). The game is played on the screen itself.
+ */
+export const ARCADE = { x: -ROOM.width / 2 + 0.4, z: -0.9 } as const;
+export const ARCADE_SCREEN = { y: 1.17, w: 0.46, h: 0.52, depth: 0.36 } as const;
+/** World centre of the screen; it faces +x, into the room. */
+export const ARCADE_SCREEN_POS: [number, number, number] = [ARCADE.x + ARCADE_SCREEN.depth + 0.004, ARCADE_SCREEN.y, ARCADE.z];
+/** Lens while playing; the rig leans in until the screen fills the view. */
+export const ARCADE_PLAY_FOV = 45;
+
+/** The pass: where the barista sets your first order down on the counter. */
+export const PICKUP_SPOT: [number, number, number] = [2.3, 1.13, 0.55];
+/** Seconds at the bar: your order is made on the pass while the machine runs, then you take it. */
+export const BREW_SECONDS = 3.0;
+export const PICKUP_SECONDS = 0.8;
 
 export const HOLD_SECONDS = 1.9;
 export const WALK_SECONDS = 6.0;
