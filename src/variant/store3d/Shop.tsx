@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { CATEGORY_ORDER } from '@/scene-core/content/catalog';
 import { vocab } from '@/variant/vocab';
 import { COUCH, HALF_W, SHOP, TV } from './store-data';
-import { aisleSign, carpet, neonText, poster, sectionCover, vcrClock } from './store-textures';
+import { aisleSign, carpet, neonText, poster, vcrClock } from './store-textures';
 import { ShelfUnit } from './Tapes';
 import { glow, INK, TBox, TCyl, toon } from './toon';
 
@@ -24,15 +24,6 @@ const SIGN_COLORS = ['#ffd23f', '#ff5ca8', '#2ec4d6'];
 
 const WALL_ROWS = [0.12, 0.38, 0.64, 0.9, 1.16, 1.42, 1.68];
 const ISLAND_ROWS = [0.12, 0.38, 0.64, 0.9, 1.16];
-
-/** Section tapes on the Staff Picks rack, in the order they stand. */
-const PICKS = [
-  { key: 'about', bg: '#ffd23f' },
-  { key: 'projects', bg: '#ff5ca8' },
-  { key: 'experience', bg: '#2ec4d6' },
-  { key: 'skills', bg: '#a98bff' },
-  { key: 'contact', bg: '#ff7a3d' },
-] as const;
 
 /** Fluorescent tube fitting on the ceiling. */
 function Tube({ x, z, len = 1.6 }: { x: number; z: number; len?: number }) {
@@ -119,37 +110,6 @@ function Counter() {
           <coneGeometry args={[0.05, 0.26, 4]} />
         </mesh>
       ))}
-    </group>
-  );
-}
-
-/** The Staff Picks rack beside the TV: one tape per section, face out. */
-function StaffPicks() {
-  const maps = useMemo(() => PICKS.map((s, i) => sectionCover(vocab.sections[s.key], s.bg, 300 + i)), []);
-  const header = useMemo(() => aisleSign('Staff Picks', '#ffd23f'), []);
-  // Three on the upper ledge, two on the lower.
-  const slots: [number, number][] = [
-    [-0.22, 1.02],
-    [0, 1.02],
-    [0.22, 1.02],
-    [-0.11, 0.66],
-    [0.11, 0.66],
-  ];
-  return (
-    <group position={[-HALF_W + 0.42, 0, TV[2] + 0.35]} rotation={[0, 0.55, 0]}>
-      <TBox p={[0, 0.65, -0.08]} s={[0.72, 1.3, 0.04]} c="#ff5ca8" ink={2} />
-      <TBox p={[0, 0.04, 0]} s={[0.72, 0.08, 0.3]} c="#3a2a4a" />
-      {[0.86, 0.5].map((y) => (
-        <TBox key={y} p={[0, y, 0.0]} s={[0.7, 0.025, 0.14]} c={WOOD} ink={1.5} />
-      ))}
-      {slots.map(([sx, sy], i) => (
-        <mesh key={i} position={[sx, sy, -0.03]} rotation={[-0.14, 0, 0]} material={toon('#ffffff', maps[i])}>
-          <boxGeometry args={[0.19, 0.33, 0.025]} />
-        </mesh>
-      ))}
-      <mesh position={[0, 1.42, -0.06]} rotation={[0, 0, -0.05]} material={toon('#ffffff', header)}>
-        <planeGeometry args={[0.7, 0.22]} />
-      </mesh>
     </group>
   );
 }
@@ -322,7 +282,6 @@ export default function Shop({ night }: { night: boolean }) {
       <mesh position={[-1.95, 0.45, -0.345]} material={toon(INK)}>
         <planeGeometry args={[0.3, 0.05]} />
       </mesh>
-      <StaffPicks />
       <TvCorner night={night} clock={T.clock} />
       <WindowDisplay covers={T.covers} />
 

@@ -53,3 +53,38 @@ export const LOOK_BEATS: [number, number, number][] = [
   [-0.4, 1.2, -7.2],
   SEAT_LOOK,
 ];
+
+// Playing a tape. Seated, you take a section's tape from the Staff Picks rack;
+// it goes into the VCR under the TV and you lean in to the screen.
+
+export type SectionId = 'about' | 'projects' | 'experience' | 'skills' | 'contact';
+
+/** Section tapes on the rack, in the order they stand (also prev/next order). */
+export const PICKS: { id: SectionId; bg: string }[] = [
+  { id: 'about', bg: '#ffd23f' },
+  { id: 'projects', bg: '#ff5ca8' },
+  { id: 'experience', bg: '#2ec4d6' },
+  { id: 'skills', bg: '#a98bff' },
+  { id: 'contact', bg: '#ff7a3d' },
+];
+
+/** The rack: foot position and turn, and each tape's slot (x, y in the rack's frame). */
+export const RACK = { p: [-HALF_W + 0.42, 0, TV[2] + 0.35] as [number, number, number], rotY: 0.55 };
+export const RACK_SLOTS: [number, number][] = [
+  [-0.22, 1.02],
+  [0, 1.02],
+  [0.22, 1.02],
+  [-0.11, 0.66],
+  [0.11, 0.66],
+];
+/** A tape case: 19 x 33 cm face, 2.5 cm deep. */
+export const CASE: [number, number, number] = [0.19, 0.33, 0.025];
+
+/** The VCR's tape slot (world), the TV's screen centre, and where you lean in to watch. */
+export const VCR_SLOT: [number, number, number] = [TV[0] - 0.33, 0.255, TV[2] + 0.262];
+export const SCREEN: [number, number, number] = [TV[0] - 0.08, 1.07, TV[2] + 0.405];
+export const TV_FRONT: [number, number, number] = [TV[0] - 0.08, 1.07, TV[2] + 1.35];
+
+/** Seconds: turn to the rack, lift, fly, slide in, lean in. */
+export const LOAD = { lift: 0.45, fly: 0.85, insert: 1.6, lean: 1.9, done: 2.6 } as const;
+export const LEAVE_SECONDS = 0.9;

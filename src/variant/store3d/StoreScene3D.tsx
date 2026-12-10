@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -14,14 +14,35 @@ import { useScene } from '@/scene-core/scene/useScene';
 import { detectTier, type Tier } from '@/scene-core/three/capability';
 import { vocab } from '@/variant/vocab';
 import WindowPicker from '../cafe3d/WindowPicker';
+import Crt from './Crt';
+import { PickRack, type Play, RESTING, TvStatic } from './PlayDeck';
 import Shop from './Shop';
-import { DOOR_LOOK, DOOR_OPEN_AT, DOOR_OPEN_FOR, HOLD_SECONDS, JOURNEY_SECONDS, LOOK_BEATS, PATH, SEAT_LOOK, SEAT_POS, START, WALK_SECONDS } from './store-data';
+import {
+  DOOR_LOOK,
+  DOOR_OPEN_AT,
+  DOOR_OPEN_FOR,
+  HOLD_SECONDS,
+  JOURNEY_SECONDS,
+  LEAVE_SECONDS,
+  LOAD,
+  LOOK_BEATS,
+  PATH,
+  PICKS,
+  SCREEN,
+  SEAT_LOOK,
+  SEAT_POS,
+  type SectionId,
+  START,
+  TV_FRONT,
+  VCR_SLOT,
+  WALK_SECONDS,
+} from './store-data';
 import Street from './Street';
 
-// The video store in 3D. Step one of the build: the street at dusk (or night),
-// the shopfront, the door with its bell, the walk in past the counter and the
-// shelves, and the couch in front of the TV. Shelves, tapes and reading on the
-// TV come next.
+// The video store in 3D: the street at dusk (or night), the shopfront, the
+// door with its bell, the walk in past the counter and the shelves, and the
+// couch in front of the TV. Seated, you play a section's tape from the Staff
+// Picks rack and lean in to watch it on the CRT.
 
 interface Journey {
   t: number;
@@ -38,19 +59,31 @@ const smooth = (x: number) => {
   return c * c * (3 - 2 * c);
 };
 const UP = new THREE.Vector3(0, 1, 0);
+const V = (p: [number, number, number]) => new THREE.Vector3(...p);
+const SEAT = V(SEAT_POS);
+const SEAT_AT = V(SEAT_LOOK);
+const FRONT = V(TV_FRONT);
+const SCREEN_AT = V(SCREEN);
+const SLOT_AT = V(VCR_SLOT);
 
 function Rig({
   journey,
+  play,
   door,
   fade,
   onArrive,
   onIndoors,
+  onWatch,
+  onIdle,
 }: {
   journey: React.MutableRefObject<Journey>;
+  play: React.MutableRefObject<Play>;
   door: React.MutableRefObject<number>;
   fade: React.MutableRefObject<HTMLDivElement | null>;
   onArrive: () => void;
   onIndoors: (indoors: boolean) => void;
+  onWatch: () => void;
+  onIdle: () => void;
 }) {
   const { camera } = useThree();
   const pointer = useRef({ x: 0, y: 0 }).current;
@@ -67,6 +100,8 @@ function Rig({
   const start = useMemo(() => new THREE.Vector3(...START), []);
   const doorLook = useMemo(() => new THREE.Vector3(...DOOR_LOOK), []);
   const look = useMemo(() => new THREE.Vector3(), []);
+  const seatLook = useMemo(() => new THREE.Vector3(...SEAT_LOOK), []);
+  const want = useMemo(() => new THREE.Vector3(), []);
   const v = useMemo(() => new THREE.Vector3(), []);
   const yaw = useRef(0);
   const inside = useRef<boolean | null>(null);
@@ -78,10 +113,14 @@ function Rig({
       camera.lookAt(doorLook);
       return;
     }
+    const step = Math.min(dt, 0.1);
     if (!j.done) {
-      j.t += Math.min(dt, 0.1);
+      j.t += step;
       if (j.skip) j.t = JOURNEY_SECONDS;
-      if (j.t >= JOURNEY_SECONDS) j.done = true;
+      if (j.t >= JOURNEY_SECONDS) {
+        j.done = true;
+        seatLook.copy(SEAT_AT);
+      }
     }
     door.current = j.done ? 1 : smooth((j.t - DOOR_OPEN_AT) / DOOR_OPEN_FOR);
     if (!j.belled && j.t >= DOOR_OPEN_AT && !j.skip) {
@@ -98,12 +137,12 @@ function Rig({
     const cam = camera as THREE.PerspectiveCamera;
     let fov = 62;
     let bob = 0;
+    let par = 0;
     if (!j.done && j.t < HOLD_SECONDS) {
       // On the pavement, taking the shop in while the door swings open.
       const h = smooth(j.t / HOLD_SECONDS);
       camera.position.lerpVectors(start, v.set(...PATH[0]), h);
       look.copy(doorLook).lerp(v.set(...LOOK_BEATS[0]), h * 0.3);
-      fov = 62;
     } else if (!j.done) {
       const e = ease(Math.min((j.t - HOLD_SECONDS) / WALK_SECONDS, 1));
       camera.position.copy(walk.getPoint(e));
@@ -111,21 +150,63 @@ function Rig({
       fov = 62 - 8 * e;
       bob = 1 - e;
     } else {
-      camera.position.set(...SEAT_POS);
-      look.set(...SEAT_LOOK);
+      // Seated. Playing a tape: watch it leave the rack, follow it to the
+      // VCR, then lean in to the screen; ejecting leans you back.
+      const p = play.current;
+      if (p.phase === 'loading' || p.phase === 'leaving') p.t += step;
+      const i = PICKS.findIndex((s) => s.id === p.section);
       fov = 54;
+      if (p.phase === 'idle') {
+        camera.position.copy(SEAT);
+        want.copy(SEAT_AT);
+        par = 1;
+      } else if (p.phase === 'loading') {
+        const t = p.t;
+        const rack = i >= 0 ? RESTING[i].pos : SEAT_AT;
+        if (t < LOAD.fly) want.copy(rack);
+        else if (t < LOAD.insert) want.lerpVectors(rack, SLOT_AT, smooth((t - LOAD.fly) / (LOAD.insert - LOAD.fly)));
+        else want.copy(SLOT_AT);
+        if (t < LOAD.lean) camera.position.copy(SEAT);
+        else {
+          const k = ease(Math.min((t - LOAD.lean) / (LOAD.done - LOAD.lean), 1));
+          camera.position.lerpVectors(SEAT, FRONT, k);
+          want.lerpVectors(SLOT_AT, SCREEN_AT, Math.min(k * 1.6, 1));
+          fov = 54 - 14 * k;
+        }
+        if (t >= LOAD.done) {
+          p.phase = 'watching';
+          p.t = 0;
+          onWatch();
+        }
+      } else if (p.phase === 'watching') {
+        camera.position.copy(FRONT);
+        want.copy(SCREEN_AT);
+        fov = 40;
+      } else {
+        const k = ease(Math.min(p.t / LEAVE_SECONDS, 1));
+        camera.position.lerpVectors(FRONT, SEAT, k);
+        want.lerpVectors(SCREEN_AT, SEAT_AT, k);
+        fov = 40 + 14 * k;
+        if (p.t >= LEAVE_SECONDS) {
+          p.phase = 'idle';
+          p.t = 0;
+          onIdle();
+        }
+      }
+      // The head follows its target quickly but not instantly.
+      seatLook.lerp(want, 1 - Math.pow(p.phase === 'idle' ? 0.02 : 0.0005, step));
+      look.copy(seatLook);
     }
     camera.position.y += Math.sin(j.t * 6) * 0.018 * bob;
-    if (j.done) camera.position.y += Math.sin(state.clock.elapsedTime * 0.9) * 0.006;
+    if (j.done && play.current.phase === 'idle') camera.position.y += Math.sin(state.clock.elapsedTime * 0.9) * 0.006;
     if (Math.abs(cam.fov - fov) > 0.01) {
       cam.fov = fov;
       cam.updateProjectionMatrix();
     }
-    // Seated: the pointer turns your head a little.
-    const par = j.done ? 1 : 0;
-    camera.position.x += pointer.x * 0.2 * par;
-    look.y += pointer.y * 0.35 * par;
-    yaw.current += (-pointer.x * 0.9 * par - yaw.current) * (1 - Math.pow(0.02, dt));
+    // Seated and idle: the pointer turns your head a little.
+    camera.position.x += pointer.x * 0.08 * par;
+    look.y += pointer.y * 0.2 * par;
+    yaw.current += (-pointer.x * 0.12 * par - yaw.current) * (1 - Math.pow(0.02, step));
     v.copy(look).sub(camera.position).applyAxisAngle(UP, yaw.current);
     look.copy(camera.position).add(v);
     camera.lookAt(look);
@@ -151,8 +232,11 @@ function Ready({ onReady }: { onReady: () => void }) {
   return null;
 }
 
+type Seat = 'idle' | 'busy' | 'watching' | 'ejecting';
+
 export default function StoreScene3D({ onExit, exitLabel = 'Leave' }: { onExit?: () => void; exitLabel?: string }) {
   const journey = useRef<Journey>({ t: 0, done: false, skip: false, ready: false, belled: false, arrived: false });
+  const play = useRef<Play>({ phase: 'idle', t: 0, section: null });
   useEffect(() => {
     const t0 = Number(new URLSearchParams(window.location.search).get('t0'));
     if (t0 > 0) journey.current.t = t0;
@@ -163,6 +247,10 @@ export default function StoreScene3D({ onExit, exitLabel = 'Leave' }: { onExit?:
   const [loaded, setLoaded] = useState(false);
   const [arrived, setArrived] = useState(false);
   const [indoors, setIndoors] = useState(false);
+  // What the seated visitor is doing, and what is on the TV.
+  const [seat, setSeat] = useState<Seat>('idle');
+  const [section, setSection] = useState<SectionId | null>(null);
+  const [project, setProject] = useState<string | null>(null);
   const { state } = useScene();
   const night = state.time === 'night';
 
@@ -173,8 +261,30 @@ export default function StoreScene3D({ onExit, exitLabel = 'Leave' }: { onExit?:
     [],
   );
 
+  const pick = useCallback((id: SectionId) => {
+    const p = play.current;
+    if (p.phase !== 'idle') return;
+    Object.assign(p, { phase: 'loading', t: 0, section: id });
+    setSection(id);
+    setProject(null);
+    setSeat('busy');
+  }, []);
+  const change = useCallback((id: SectionId) => {
+    play.current.section = id;
+    setSection(id);
+    setProject(null);
+  }, []);
+  const eject = useCallback(() => setSeat('ejecting'), []);
+  const gone = useCallback(() => {
+    Object.assign(play.current, { phase: 'leaving', t: 0 });
+    setSeat('busy');
+  }, []);
+
   const replay = () => {
     setArrived(false);
+    setSeat('idle');
+    setSection(null);
+    Object.assign(play.current, { phase: 'idle', t: 0, section: null });
     if (fade.current) fade.current.style.opacity = '1';
     Object.assign(journey.current, { t: 0, done: false, skip: false, belled: false, arrived: false });
   };
@@ -182,21 +292,39 @@ export default function StoreScene3D({ onExit, exitLabel = 'Leave' }: { onExit?:
   const [host, setHost] = useState<HTMLElement | null>(null);
   useEffect(() => setHost(document.body), []);
   if (!host) return null;
-  const navBtn = 'rounded-full px-3 py-1.5 text-sm text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-white';
+  const navBtn = 'shrink-0 rounded-full px-2 py-1.5 sm:px-3 text-sm text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-white';
+  const idle = arrived && seat === 'idle';
+  const watching = seat === 'watching' || seat === 'ejecting';
 
   return createPortal(
-    <div className="fixed inset-0 z-[60] bg-black" data-store3d={arrived ? 'arrived' : loaded ? 'walking' : 'loading'} data-indoors={indoors ? 'yes' : 'no'}>
+    <div
+      className="fixed inset-0 z-[60] bg-black"
+      data-store3d={arrived ? 'arrived' : loaded ? 'walking' : 'loading'}
+      data-indoors={indoors ? 'yes' : 'no'}
+      data-seat={seat}
+    >
       <Canvas
-        camera={{ fov: 62, near: 0.1, far: 200, position: START }}
+        camera={{ fov: 62, near: 0.05, far: 200, position: START }}
         dpr={tier === 'high' ? [1, 1.5] : [1, 1.25]}
         gl={{ antialias: false, powerPreference: 'high-performance' }}
         onCreated={({ gl }) => {
           gl.toneMapping = THREE.NoToneMapping;
         }}
       >
-        <Rig journey={journey} door={door} fade={fade} onArrive={() => setArrived(true)} onIndoors={setIndoors} />
+        <Rig
+          journey={journey}
+          play={play}
+          door={door}
+          fade={fade}
+          onArrive={() => setArrived(true)}
+          onIndoors={setIndoors}
+          onWatch={() => setSeat('watching')}
+          onIdle={() => setSeat('idle')}
+        />
         <Street time={state.time} door={door} />
         <Shop night={night} />
+        <PickRack play={play} interactive={idle} onPick={pick} />
+        <TvStatic play={play} />
         <Ready
           onReady={() => {
             journey.current.ready = true;
@@ -219,11 +347,11 @@ export default function StoreScene3D({ onExit, exitLabel = 'Leave' }: { onExit?:
       {/* Top bar once inside */}
       <header
         inert={!arrived}
-        className="absolute inset-x-0 top-0 flex h-14 items-center gap-2 px-3 sm:px-5"
+        className="absolute inset-x-0 top-0 z-10 flex h-14 items-center gap-1.5 px-2 sm:gap-2 sm:px-5"
         style={{ background: 'linear-gradient(180deg, rgba(20,10,30,0.8), rgba(20,10,30,0))', opacity: arrived ? 1 : 0, transition: 'opacity 0.9s ease' }}
       >
-        <div className="mr-auto px-1 text-white">
-          <span className="block whitespace-nowrap text-base font-black uppercase leading-tight tracking-wide sm:text-lg">{catalog.about.name}</span>
+        <div className="mr-auto min-w-0 px-1 text-white">
+          <span className="block truncate text-base font-black uppercase leading-tight tracking-wide sm:text-lg">{catalog.about.name}</span>
           <span className="hidden text-[0.65rem] font-bold uppercase tracking-[0.3em] text-[#ffd23f] sm:block">{vocab.place} · Video</span>
         </div>
         <WindowPicker />
@@ -250,12 +378,34 @@ export default function StoreScene3D({ onExit, exitLabel = 'Leave' }: { onExit?:
         </button>
       )}
 
-      {arrived && (
-        <div className="pointer-events-none absolute bottom-6 right-6 max-w-md text-right text-white sm:bottom-10 sm:right-10" style={{ textShadow: '0 2px 16px rgba(0,0,0,0.6)' }}>
-          <p className="inline-block -rotate-2 bg-[#ffd23f] px-2 py-0.5 text-[0.7rem] font-black uppercase tracking-[0.25em] text-[#1b1220]">Now showing</p>
+      {/* Seated: the name, and the Staff Picks as buttons (the rack is clickable too) */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-4 p-5 sm:p-8" style={{ opacity: idle ? 1 : 0, transition: 'opacity 0.5s ease' }} inert={!idle}>
+        <nav aria-label="Staff Picks" className="pointer-events-auto">
+          <p className="mb-2 inline-block -rotate-2 bg-[#ffd23f] px-2 py-0.5 text-[0.7rem] font-black uppercase tracking-[0.25em] text-[#1b1220]">Staff Picks · play a tape</p>
+          <ul className="flex flex-wrap gap-2">
+            {PICKS.map((s) => (
+              <li key={s.id}>
+                <button
+                  type="button"
+                  onClick={() => pick(s.id)}
+                  className="rounded-sm border-2 border-[#1b1220] px-3 py-1.5 text-sm font-black uppercase tracking-wide text-[#1b1220] shadow-[3px_3px_0_#1b1220] transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  style={{ background: s.bg }}
+                >
+                  {vocab.sections[s.id]}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div className="max-w-md text-right text-white max-sm:sr-only" style={{ textShadow: '0 2px 16px rgba(0,0,0,0.6)' }}>
+          <p className="inline-block -rotate-2 bg-[#ffd23f] px-2 py-0.5 text-[0.7rem] font-black uppercase tracking-[0.25em] text-[#1b1220] [text-shadow:none]">Now showing</p>
           <h1 className="mt-3 text-4xl font-black uppercase leading-none sm:text-6xl">{catalog.about.name}</h1>
           <p className="mt-2 text-lg text-white/85">{catalog.about.headline}</p>
         </div>
+      </div>
+
+      {watching && section && (
+        <Crt section={section} project={project} on={seat === 'watching'} onProject={setProject} onChange={change} onEject={eject} onGone={gone} />
       )}
     </div>,
     host,

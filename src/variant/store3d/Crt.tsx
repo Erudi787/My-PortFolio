@@ -1,0 +1,357 @@
+'use client';
+
+import Image from 'next/image';
+import Link from 'next/link';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ExternalLink, FastForward, Github, Rewind, Square } from 'lucide-react';
+import { catalog, CATEGORY_ORDER, shortTitle } from '@/scene-core/content/catalog';
+import { vocab } from '@/variant/vocab';
+import { projectsData } from '../../../lib/data';
+import { PICKS, type SectionId } from './store-data';
+
+// Reading in the video store happens on the TV. Once you have leaned in, the
+// tape's section plays as a page on the CRT: phosphor text, scanlines, the
+// VCR's on-screen display, and REW / EJECT / FF for previous, close and next.
+
+const PHOSPHOR = '#d8f1ff';
+const YELLOW = '#ffd23f';
+const PINK = '#ff5ca8';
+const CYAN = '#5fe3f0';
+const OSD = 'font-mono font-bold uppercase tracking-widest';
+
+const CSS = `
+@keyframes crt-on{0%{transform:scale(0,.004);filter:brightness(4)}35%{transform:scale(1,.004);filter:brightness(3)}100%{transform:none;filter:none}}
+@keyframes crt-off{0%{transform:none;filter:none}60%{transform:scale(1,.004);filter:brightness(3)}100%{transform:scale(0,.004);filter:brightness(4)}}
+@keyframes crt-flicker{0%,100%{opacity:1}50%{opacity:.985}}
+@keyframes crt-track{from{transform:translateY(-30%)}to{transform:translateY(130vh)}}
+@keyframes crt-in{from{opacity:0;filter:blur(2px)}to{opacity:1;filter:none}}
+@keyframes crt-blink{50%{opacity:0}}
+.crt-glow{text-shadow:0 0 6px rgba(140,210,255,.45),1px 0 rgba(255,60,120,.28),-1px 0 rgba(60,220,255,.28)}
+`;
+
+function useCounter(key: string) {
+  const [s, setS] = useState(0);
+  useEffect(() => {
+    setS(0);
+    const id = window.setInterval(() => setS((v) => v + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [key]);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `0:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
+}
+
+function Heading({ kicker, children }: { kicker: string; children: ReactNode }) {
+  return (
+    <header className="mb-6">
+      <p className={`${OSD} text-xs`} style={{ color: CYAN }}>{kicker}</p>
+      <h2 className="mt-1 text-4xl font-black uppercase leading-none sm:text-5xl" style={{ color: YELLOW }}>{children}</h2>
+    </header>
+  );
+}
+
+function Chips({ items }: { items: string[] }) {
+  return (
+    <ul className="mt-2 flex flex-wrap gap-1.5">
+      {items.map((t) => (
+        <li key={t} className="rounded-sm border px-2 py-0.5 text-xs" style={{ borderColor: 'rgba(95,227,240,0.45)', color: CYAN }}>{t}</li>
+      ))}
+    </ul>
+  );
+}
+
+function AboutScreen() {
+  const { about, capabilities } = catalog;
+  return (
+    <>
+      <Heading kicker={`Now playing · ${about.location}`}>{about.name}</Heading>
+      <p className="text-lg font-bold" style={{ color: PINK }}>{about.headline}</p>
+      <div className="mt-4 space-y-3 text-[0.98rem] leading-relaxed">
+        {about.bio.map((p) => (
+          <p key={p}>{p}</p>
+        ))}
+      </div>
+      <ul className="mt-6 grid gap-4 sm:grid-cols-2">
+        {capabilities.map((c) => (
+          <li key={c.id} className="border-l-2 pl-3" style={{ borderColor: YELLOW }}>
+            <h3 className="font-black uppercase tracking-wide" style={{ color: CYAN }}>{c.title}</h3>
+            <p className="mt-1 text-sm leading-relaxed opacity-90">{c.body}</p>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function ExperienceScreen() {
+  return (
+    <>
+      <Heading kicker="The credits">{vocab.sections.experience}</Heading>
+      <ol className="space-y-6">
+        {catalog.experience.map((e) => (
+          <li key={e.id}>
+            <p className={`${OSD} text-xs`} style={{ color: PINK }}>{e.when}</p>
+            <h3 className="text-xl font-black uppercase" style={{ color: YELLOW }}>{e.title}</h3>
+            <p className="text-sm opacity-80">{e.subtitle}</p>
+            <p className="mt-2 leading-relaxed">{e.blurb}</p>
+            <Chips items={e.tags} />
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
+
+function SkillsScreen() {
+  return (
+    <>
+      <Heading kicker="Special features">{vocab.sections.skills}</Heading>
+      <div className="grid gap-6 sm:grid-cols-2">
+        {catalog.skills.map((g) => (
+          <section key={g.id}>
+            <h3 className="text-lg font-black uppercase" style={{ color: YELLOW }}>{g.title}</h3>
+            <p className="mt-1 text-sm opacity-85">{g.blurb}</p>
+            <Chips items={g.tags} />
+          </section>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function ProjectDetail({ slug, onBack }: { slug: string; onBack: () => void }) {
+  const p = projectsData.find((x) => x.slug === slug);
+  if (!p) return null;
+  return (
+    <article>
+      <button type="button" onClick={onBack} className={`${OSD} mb-4 inline-flex items-center gap-1.5 text-xs hover:opacity-70 focus-visible:outline-2`} style={{ color: CYAN }}>
+        <ArrowLeft size={14} aria-hidden="true" /> All {vocab.project.plural.toLowerCase()}
+      </button>
+      <Heading kicker={[p.year, p.myRole].filter(Boolean).join(' · ')}>{shortTitle(p.title)}</Heading>
+      {p.imageUrl && (
+        <div className="relative mb-5 aspect-video w-full overflow-hidden rounded-sm border" style={{ borderColor: 'rgba(216,241,255,0.25)' }}>
+          <Image src={p.imageUrl} alt={`${shortTitle(p.title)}, main screen`} fill sizes="(max-width: 900px) 100vw, 800px" className="object-cover" style={{ filter: 'saturate(1.1) contrast(1.05)' }} />
+        </div>
+      )}
+      <p className="leading-relaxed">{p.longDescription}</p>
+      <Chips items={p.techStack} />
+      <div className="mt-5 flex flex-wrap gap-3 text-sm">
+        <Link href={`/projects/${p.slug}`} className="rounded-sm px-3 py-1.5 font-bold uppercase hover:opacity-80 focus-visible:outline-2" style={{ background: YELLOW, color: '#1b1220' }}>
+          Full case study
+        </Link>
+        {p.liveDemoUrl && (
+          <a href={p.liveDemoUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-sm border px-3 py-1.5 hover:opacity-80 focus-visible:outline-2" style={{ borderColor: CYAN, color: CYAN }}>
+            Live <ExternalLink size={13} aria-hidden="true" />
+          </a>
+        )}
+        {p.githubUrl && (
+          <a href={p.githubUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-sm border px-3 py-1.5 hover:opacity-80 focus-visible:outline-2" style={{ borderColor: CYAN, color: CYAN }}>
+            <Github size={13} aria-hidden="true" /> Code
+          </a>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function ProjectsScreen({ project, onProject }: { project: string | null; onProject: (slug: string | null) => void }) {
+  if (project) return <ProjectDetail slug={project} onBack={() => onProject(null)} />;
+  return (
+    <>
+      <Heading kicker="Coming attractions">{vocab.sections.projects}</Heading>
+      {CATEGORY_ORDER.map((cat) => {
+        const list = catalog.projects.filter((p) => p.category === cat);
+        if (!list.length) return null;
+        return (
+          <section key={cat} className="mb-6">
+            <h3 className={`${OSD} mb-2 text-sm`} style={{ color: PINK }}>{vocab.categories[cat]}</h3>
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {list.map((p) => (
+                <li key={p.id}>
+                  <button
+                    type="button"
+                    onClick={() => onProject(p.id)}
+                    className="flex w-full gap-3 rounded-sm border p-2 text-left transition-colors hover:bg-white/5 focus-visible:outline-2"
+                    style={{ borderColor: 'rgba(216,241,255,0.2)' }}
+                  >
+                    {p.image && (
+                      <span className="relative block h-16 w-24 shrink-0 overflow-hidden rounded-sm">
+                        <Image src={p.image} alt="" fill sizes="96px" className="object-cover" />
+                      </span>
+                    )}
+                    <span className="min-w-0">
+                      <span className="block font-black uppercase leading-tight" style={{ color: YELLOW }}>{shortTitle(p.title)}</span>
+                      <span className="mt-0.5 line-clamp-2 block text-sm opacity-85">{p.blurb}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+    </>
+  );
+}
+
+function ContactScreen() {
+  const row = 'flex items-center justify-between gap-3 border-b py-3 hover:opacity-80 focus-visible:outline-2';
+  const line = { borderColor: 'rgba(216,241,255,0.2)' };
+  return (
+    <>
+      <Heading kicker="After the credits">{vocab.sections.contact}</Heading>
+      <p className="mb-4 leading-relaxed">Open to full-time roles and freelance work. The quickest way to reach me is email.</p>
+      <ul>
+        <li>
+          <a href="mailto:elwisondenampo@gmail.com" className={row} style={line}>
+            <span className={`${OSD} text-xs`} style={{ color: CYAN }}>Email</span>
+            <span style={{ color: YELLOW }}>elwisondenampo@gmail.com</span>
+          </a>
+        </li>
+        <li>
+          <a href="https://github.com/Erudi787" target="_blank" rel="noopener noreferrer" className={row} style={line}>
+            <span className={`${OSD} text-xs`} style={{ color: CYAN }}>GitHub</span>
+            <span style={{ color: YELLOW }}>github.com/Erudi787</span>
+          </a>
+        </li>
+        <li>
+          <a href="https://www.linkedin.com/in/elwison-denampo-b2042b285/" target="_blank" rel="noopener noreferrer" className={row} style={line}>
+            <span className={`${OSD} text-xs`} style={{ color: CYAN }}>LinkedIn</span>
+            <span style={{ color: YELLOW }}>linkedin.com/in/elwison-denampo</span>
+          </a>
+        </li>
+        <li>
+          <a href="/resume/Elwison Denampo Resume.pdf" target="_blank" rel="noopener noreferrer" className={row} style={line}>
+            <span className={`${OSD} text-xs`} style={{ color: CYAN }}>Résumé</span>
+            <span style={{ color: YELLOW }}>PDF</span>
+          </a>
+        </li>
+      </ul>
+    </>
+  );
+}
+
+/**
+ * The CRT page. `on` false plays the power-off and then calls `onGone`, so
+ * the camera only leans back once the picture has collapsed.
+ */
+export default function Crt({
+  section,
+  project,
+  on,
+  onProject,
+  onChange,
+  onEject,
+  onGone,
+}: {
+  section: SectionId;
+  project: string | null;
+  on: boolean;
+  onProject: (slug: string | null) => void;
+  onChange: (id: SectionId) => void;
+  onEject: () => void;
+  onGone: () => void;
+}) {
+  const body = useRef<HTMLDivElement>(null);
+  const at = PICKS.findIndex((p) => p.id === section);
+  const prev = at > 0 ? PICKS[at - 1].id : null;
+  const next = at < PICKS.length - 1 ? PICKS[at + 1].id : null;
+  const counter = useCounter(section);
+
+  useEffect(() => {
+    body.current?.scrollTo({ top: 0 });
+    body.current?.focus({ preventScroll: true });
+  }, [section, project]);
+
+  useEffect(() => {
+    if (on) return;
+    const id = window.setTimeout(onGone, 380);
+    return () => window.clearTimeout(id);
+  }, [on, onGone]);
+
+  // Esc: out of a project first, then eject.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || !on) return;
+      if (project) onProject(null);
+      else onEject();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [on, project, onProject, onEject]);
+
+  const btn = `${OSD} inline-flex items-center gap-1.5 rounded-sm px-3 py-2 text-xs transition-colors hover:bg-white/10 focus-visible:outline-2 disabled:opacity-30 disabled:hover:bg-transparent`;
+  const label = (id: SectionId) => vocab.sections[id];
+
+  return (
+    <div className="absolute inset-x-0 bottom-0 top-14 flex items-stretch justify-center p-2 sm:p-4" data-crt={on ? 'on' : 'off'}>
+      <style>{CSS}</style>
+      <section
+        aria-label={`${label(section)}, playing on the TV`}
+        className="relative flex h-full w-full max-w-5xl flex-col overflow-hidden"
+        style={{
+          borderRadius: '28px / 22px',
+          background: 'radial-gradient(ellipse at 50% 45%, #10263f 0%, #081422 60%, #03070d 100%)',
+          boxShadow: '0 0 0 100vmax rgba(8,5,12,0.55), inset 0 0 80px rgba(0,0,0,0.85), 0 0 40px rgba(95,180,255,0.25)',
+          color: PHOSPHOR,
+          animation: on ? 'crt-on 0.45s cubic-bezier(.2,.8,.2,1) both, crt-flicker 0.12s steps(2) infinite 0.45s' : 'crt-off 0.38s ease-in both',
+        }}
+      >
+        {/* On-screen display */}
+        <div className={`${OSD} crt-glow pointer-events-none flex items-center justify-between px-6 pt-4 text-sm sm:px-9`} style={{ color: '#7dffb0' }}>
+          <span>
+            <span style={{ animation: 'crt-blink 1.2s steps(1) infinite' }}>▶</span> PLAY
+          </span>
+          <span>SP · CH {String(at + 3).padStart(2, '0')}</span>
+        </div>
+
+        <div ref={body} tabIndex={-1} className="crt-glow min-h-0 flex-1 overflow-y-auto px-6 pb-6 pt-3 focus:outline-none sm:px-9" style={{ scrollbarColor: `${CYAN} transparent` }}>
+          <div key={`${section}:${project}`} style={{ animation: 'crt-in 0.5s ease both' }}>
+            {section === 'about' && <AboutScreen />}
+            {section === 'experience' && <ExperienceScreen />}
+            {section === 'skills' && <SkillsScreen />}
+            {section === 'projects' && <ProjectsScreen project={project} onProject={onProject} />}
+            {section === 'contact' && <ContactScreen />}
+          </div>
+        </div>
+
+        {/* Transport */}
+        <nav aria-label="Tapes" className="flex items-center justify-between gap-2 border-t px-3 py-2 sm:px-6" style={{ borderColor: 'rgba(216,241,255,0.15)', background: 'rgba(0,0,0,0.25)' }}>
+          <button type="button" disabled={!prev} onClick={() => prev && onChange(prev)} className={btn} style={{ color: PHOSPHOR }}>
+            <Rewind size={14} aria-hidden="true" /> <span className="hidden sm:inline">REW</span>
+            {prev && <span className="sr-only sm:not-sr-only sm:opacity-70">· {label(prev)}</span>}
+            {!prev && <span className="sr-only">No earlier tape</span>}
+          </button>
+          <button type="button" onClick={onEject} className={btn} style={{ color: YELLOW }}>
+            <Square size={13} aria-hidden="true" /> Eject
+          </button>
+          <span className={`${OSD} hidden text-xs sm:inline`} style={{ color: '#7dffb0' }} aria-hidden="true">{counter}</span>
+          <button type="button" disabled={!next} onClick={() => next && onChange(next)} className={btn} style={{ color: PHOSPHOR }}>
+            {next && <span className="sr-only sm:not-sr-only sm:opacity-70">{label(next)} ·</span>}
+            {!next && <span className="sr-only">No later tape</span>}
+            <span className="hidden sm:inline">FF</span> <FastForward size={14} aria-hidden="true" />
+          </button>
+        </nav>
+
+        {/* Scanlines, curvature shade and a tracking band as a tape starts */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background: 'repeating-linear-gradient(180deg, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 2px, rgba(0,0,0,0.22) 3px)',
+            boxShadow: 'inset 0 0 120px rgba(0,0,0,0.6)',
+            borderRadius: 'inherit',
+          }}
+        />
+        <div
+          key={`track:${section}`}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-10"
+          style={{
+            background: 'linear-gradient(180deg, transparent, rgba(255,255,255,0.12) 40%, rgba(255,255,255,0.05) 60%, transparent)',
+            animation: 'crt-track 0.9s linear 1 both',
+          }}
+        />
+      </section>
+    </div>
+  );
+}
