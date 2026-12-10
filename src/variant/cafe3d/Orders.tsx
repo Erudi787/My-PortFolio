@@ -97,8 +97,12 @@ function BrewCup({ position, rotation = 0, scale = 1, steam = false, build, from
   useFrame(() => {
     const b = build?.current ?? 1;
     const f = seg(b, from, to);
-    // The pitcher comes in a moment before the pour and leaves just after.
-    const near = seg(b, from - 0.08, from) * (1 - seg(b, to, to + 0.08));
+    // The pitcher comes in a moment before the pour and leaves just after,
+    // and is always gone by the end of the build (the last cup of the flight
+    // pours almost to the end, and the build stops at exactly 1).
+    const out = Math.min(to + 0.08, 1);
+    const leave = out > to ? seg(b, to, out) : b >= to ? 1 : 0;
+    const near = seg(b, from - 0.08, from) * (1 - leave);
     const y = 0.014 + 0.054 * f;
     if (coffee.current) {
       coffee.current.visible = f > 0.01;

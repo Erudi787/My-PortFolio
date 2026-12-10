@@ -126,8 +126,13 @@ export const JUKEBOX = { x: -ROOM.width / 2 + 0.3, z: 0.15 } as const;
 /** Lens while playing; the rig leans in until the screen fills the view. */
 export const ARCADE_PLAY_FOV = 45;
 
-/** The pass: where the barista sets your first order down on the counter. */
-export const PICKUP_SPOT: [number, number, number] = [2.3, 1.13, 0.55];
+/**
+ * The pass: where the barista sets your first order down on the counter. It
+ * sits in the clear stretch between the espresso machine (its drip tray and
+ * steam wand end at z 0.51) and the till (from z 1.09), so even the tasting
+ * board (about 0.4 long) touches neither.
+ */
+export const PICKUP_SPOT: [number, number, number] = [2.3, 1.13, 0.85];
 /** Seconds at the bar: your order is made on the pass while the machine runs, then you take it. */
 export const BREW_SECONDS = 3.0;
 export const PICKUP_SECONDS = 0.8;
