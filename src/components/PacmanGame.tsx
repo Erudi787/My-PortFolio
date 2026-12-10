@@ -117,6 +117,8 @@ interface GameState {
 
 interface Colors {
   primaryRaw: string; fgRaw: string; mutedRaw: string; bgRaw: string; borderRaw: string;
+  /** Optional maze colour (`--game-wall` on an ancestor); walls use the primary tint otherwise. */
+  wallRaw: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -286,8 +288,8 @@ function buildWallLayer(cell: number, c: Colors): HTMLCanvasElement {
   cv.width = COLS * cell;
   cv.height = ROWS * cell;
   const ctx = cv.getContext('2d')!;
-  ctx.fillStyle = `hsl(${c.primaryRaw} / 0.14)`;
-  ctx.strokeStyle = `hsl(${c.primaryRaw} / 0.34)`;
+  ctx.fillStyle = c.wallRaw ? `hsl(${c.wallRaw} / 0.22)` : `hsl(${c.primaryRaw} / 0.14)`;
+  ctx.strokeStyle = c.wallRaw ? `hsl(${c.wallRaw} / 0.9)` : `hsl(${c.primaryRaw} / 0.34)`;
   ctx.lineWidth = 1;
   for (const k of PARSED.walls) {
     if (PARSED.door.has(k)) continue; // leave a visible gap at the gate
@@ -384,7 +386,7 @@ function render(
   ctx.clearRect(0, 0, boardW, boardH);
 
   // wall layer cache (rebuilt on cell-size or theme change)
-  const wantKey = `${cell}|${c.primaryRaw}`;
+  const wantKey = `${cell}|${c.primaryRaw}|${c.wallRaw}`;
   let layer = wallLayer;
   if (!layer || layer.key !== wantKey) {
     layer = { canvas: buildWallLayer(cell, c), key: wantKey };
@@ -491,12 +493,23 @@ function render(
 // Component
 // ---------------------------------------------------------------------------
 
+export type PacmanControls = { steer: (d: Dir) => void; pause: () => void };
+
 interface PacmanGameProps {
   /** Upper bound for one maze cell in px; the board scales down to fit its container. */
   cellSize?: number;
+  /** Start muted regardless of the saved preference (used when the site-wide sound toggle is off). */
+  initialMuted?: boolean;
+  /**
+   * Played on a cabinet's screen: just the score line and the board, focused
+   * on mount. The cabinet supplies its own pad through `controls`.
+   */
+  cabinet?: boolean;
+  /** Filled with steer/pause so a surrounding control panel can drive the game. */
+  controls?: React.MutableRefObject<PacmanControls | null>;
 }
 
-export default function PacmanGame({ cellSize = 16 }: PacmanGameProps) {
+export default function PacmanGame({ cellSize = 16, initialMuted = false, cabinet = false, controls }: PacmanGameProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -640,6 +653,19 @@ export default function PacmanGame({ cellSize = 16 }: PacmanGameProps) {
     else if (s === 'paused') setStatus('playing');
     else if (s === 'gameover') resetGame();
   }, [resetGame]);
+
+  useEffect(() => {
+    if (!controls) return;
+    controls.current = { steer: setDir, pause: togglePause };
+    return () => {
+      controls.current = null;
+    };
+  }, [controls, setDir, togglePause]);
+
+  // On a cabinet the board takes the keys as soon as it is on screen.
+  useEffect(() => {
+    if (cabinet) wrapRef.current?.focus({ preventScroll: true });
+  }, [cabinet]);
 
   // ---- one simulation step (stable; all state via refs) --------------------
   const step = useCallback(() => {
@@ -811,7 +837,8 @@ export default function PacmanGame({ cellSize = 16 }: PacmanGameProps) {
   // ---- theme-reactive colours ----------------------------------------
   useEffect(() => {
     const read = () => {
-      const cs = getComputedStyle(document.documentElement);
+      // Read from the board itself so a cabinet can restyle it with CSS variables.
+      const cs = getComputedStyle(wrapRef.current ?? document.documentElement);
       const raw = (n: string) => cs.getPropertyValue(n).trim() || '0 0% 50%';
       colorsRef.current = {
         primaryRaw: raw('--primary'),
@@ -819,6 +846,7 @@ export default function PacmanGame({ cellSize = 16 }: PacmanGameProps) {
         mutedRaw: raw('--muted-foreground'),
         bgRaw: raw('--background'),
         borderRaw: raw('--border'),
+        wallRaw: cs.getPropertyValue('--game-wall').trim() || null,
       };
     };
     read();
@@ -851,6 +879,8 @@ export default function PacmanGame({ cellSize = 16 }: PacmanGameProps) {
     hiRef.current = hi;
     setHighScore(hi);
     try { setMuted(window.localStorage.getItem(MUTED_KEY) === '1'); } catch { /* ignore */ }
+    if (initialMuted) setMuted(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- bootstrap once on mount
   }, []);
 
   // ---- auto-pause: scroll off-screen + tab hidden ----------------
@@ -988,7 +1018,7 @@ export default function PacmanGame({ cellSize = 16 }: PacmanGameProps) {
       </p>
 
       {/* D-pad — touch devices only; desktop steers with keys */}
-      {coarse && (
+      {coarse && !cabinet && (
         <div className="grid grid-cols-3 grid-rows-3 gap-1.5" style={{ touchAction: 'none' }}>
           <span />
           <DpadButton label="Up" onPress={() => setDir('up')}>▲</DpadButton>
@@ -1009,7 +1039,7 @@ export default function PacmanGame({ cellSize = 16 }: PacmanGameProps) {
         </div>
       )}
 
-      <div className="flex items-center gap-2">
+      {!cabinet && <div className="flex items-center gap-2">
         <button
           type="button"
           onClick={toggleMute}
@@ -1022,7 +1052,7 @@ export default function PacmanGame({ cellSize = 16 }: PacmanGameProps) {
         <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">
           {coarse ? 'Swipe or use the pad · ● to pause' : 'Arrows · WASD · click away to pause'}
         </p>
-      </div>
+      </div>}
     </div>
   );
 }

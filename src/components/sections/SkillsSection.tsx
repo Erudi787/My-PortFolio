@@ -1,44 +1,13 @@
 // src/components/sections/SkillsSection.tsx — design/rei
 import { Layout, Server, Database, Terminal } from 'lucide-react';
+import { skillGroups } from '../../../lib/profile';
 
-interface SkillCategory {
-  id: string;
-  title: string;
-  icon: React.ReactNode;
-  description: string;
-  skills: string[];
-}
-
-const skillCategories: SkillCategory[] = [
-  {
-    id: 'frontend',
-    title: 'Frontend & Mobile',
-    icon: <Layout className="w-6 h-6 text-primary" />,
-    description: 'Crafting responsive, interactive, and seamless user interfaces.',
-    skills: ['React', 'Next.js', 'Astro', 'TypeScript', 'TailwindCSS', 'shadcn/ui', 'React Query', 'Framer Motion', 'React Flow', 'Flutter'],
-  },
-  {
-    id: 'backend',
-    title: 'Backend & Architecture',
-    icon: <Server className="w-6 h-6 text-primary" />,
-    description: 'Building scalable APIs, modular monoliths, and robust server logic.',
-    skills: ['NestJS', 'FastAPI', 'ASP.NET Core', 'Express.js', 'Node.js', 'AWS Lambda', 'Python', 'C#', 'GraphQL', 'REST APIs', 'WebSocket', 'JWT'],
-  },
-  {
-    id: 'database',
-    title: 'Database & Cloud',
-    icon: <Database className="w-6 h-6 text-primary" />,
-    description: 'Managing data persistence, ORMs, and cloud infrastructure.',
-    skills: ['PostgreSQL', 'Prisma', 'SQLAlchemy', 'Supabase', 'Firebase', 'Redis', 'SQL Server', 'MySQL', 'DynamoDB', 'AWS CDK', 'AWS Amplify Hosting', 'API Gateway', 'EventBridge', 'SSM Parameter Store', 'AWS S3', 'Cloudflare DNS', 'Render'],
-  },
-  {
-    id: 'tools',
-    title: 'DevOps & Tools',
-    icon: <Terminal className="w-6 h-6 text-primary" />,
-    description: 'Streamlining development workflows, integrations, and observability.',
-    skills: ['Git & GitHub', 'Docker', 'Turborepo', 'pnpm', 'Sentry', 'Stripe', 'Stripe Payment Element', 'DocuSign', 'SendGrid', 'Clerk', 'OpenAI API', 'YouTube Data API', 'Spotify API', 'WordPress', 'Elementor', 'Jira', 'VS Code'],
-  },
-];
+const groupIcons = {
+  frontend: Layout,
+  backend: Server,
+  database: Database,
+  tools: Terminal,
+} as const;
 
 export default function SkillsSection() {
   return (
@@ -61,14 +30,16 @@ export default function SkillsSection() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          {skillCategories.map((category) => (
+          {skillGroups.map((category) => {
+            const Icon = groupIcons[category.id];
+            return (
             <div
               key={category.id}
               className="gradient-border p-8 card-hover group bg-card/50 backdrop-blur-sm"
             >
               <div className="flex items-center gap-4 mb-6">
                 <div className="p-3 rounded-xl bg-primary/10 group-hover:bg-primary/20 transition-colors duration-300">
-                  {category.icon}
+                  <Icon className="w-6 h-6 text-primary" />
                 </div>
                 <div className="text-left">
                   <h3 className="text-xl font-bold text-foreground group-hover:text-primary transition-colors duration-300">
@@ -91,7 +62,8 @@ export default function SkillsSection() {
                 ))}
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </section>

@@ -1,0 +1,235 @@
+/* The 2D cafe: a table by the window, drawn in CSS. Day and night follow the
+   data-time attribute the head script puts on <html>, like the window itself
+   (cafe.css). Everything here is decoration: aria-hidden in the markup. */
+
+.cafe2d {
+  --wall-top: #4a2f1d;
+  --wall-bottom: #2b1a0f;
+  --lamp: rgb(255 196 120 / 0.42);
+  --wood-a: #6e3d22;
+  --wood-b: #5b311b;
+  --frame: #6b4a2e;
+  --frame-dark: #4a321e;
+  background: #120a06;
+  color: #fff;
+}
+html[data-time="night"] .cafe2d {
+  --wall-top: #2e1d12;
+  --wall-bottom: #170d07;
+  --lamp: rgb(255 180 100 / 0.5);
+  --wood-a: #5a3019;
+  --wood-b: #472512;
+}
+
+/* Wall: plaster above a panelled wainscot, warmed by the lamp. */
+.cafe2d-wall {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 55% 45% at 22% 8%, var(--lamp), transparent 70%),
+    linear-gradient(to bottom, var(--wall-top), var(--wall-bottom));
+}
+.cafe2d-wall::after {
+  /* wainscot */
+  content: '';
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 42%;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 118px, rgb(0 0 0 / 0.28) 118px 121px, rgb(255 220 170 / 0.05) 121px 123px),
+    linear-gradient(to bottom, #3b2213, #24140a);
+  border-top: 6px solid #5a3a22;
+  box-shadow: inset 0 10px 18px rgb(0 0 0 / 0.35);
+}
+
+/* The window: a wooden frame with mullions around the live sky (cafe.css). */
+.cafe2d-window {
+  position: absolute;
+  top: 9%;
+  left: 37%;
+  right: 5%;
+  height: 54%;
+  border: 14px solid var(--frame);
+  border-radius: 4px;
+  box-shadow:
+    inset 0 0 0 3px var(--frame-dark),
+    0 18px 40px rgb(0 0 0 / 0.45);
+  overflow: hidden;
+}
+.cafe2d-window .cafe-window {
+  height: 100%;
+  border-bottom: 0;
+}
+/* The frame here has its own mullions: keep the glass sheen, drop its bars. */
+.cafe2d-window .cafe-glass {
+  background: linear-gradient(115deg, rgb(255 255 255 / 0.16) 0, rgb(255 255 255 / 0.02) 35%, transparent 55%);
+  box-shadow: inset 0 0 40px rgb(0 0 0 / 0.25);
+}
+.cafe2d-mullion {
+  position: absolute;
+  background: var(--frame);
+  box-shadow: 0 0 0 2px var(--frame-dark);
+  z-index: 2;
+}
+.cafe2d-mullion.v1 { top: 0; bottom: 0; left: 33.3%; width: 10px; transform: translateX(-50%); }
+.cafe2d-mullion.v2 { top: 0; bottom: 0; left: 66.6%; width: 10px; transform: translateX(-50%); }
+.cafe2d-mullion.h { left: 0; right: 0; top: 42%; height: 10px; transform: translateY(-50%); }
+.cafe2d-sill {
+  position: absolute;
+  top: calc(9% + 54%);
+  left: calc(37% - 18px);
+  right: calc(5% - 18px);
+  height: 16px;
+  background: linear-gradient(to bottom, #7a5638, #5a3a22);
+  border-radius: 3px;
+  box-shadow: 0 8px 14px rgb(0 0 0 / 0.4);
+}
+/* Daylight through the glass onto the table. */
+.cafe2d-shaft {
+  position: absolute;
+  top: 12%;
+  left: 30%;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(200deg, rgb(255 236 200 / 0.18), transparent 60%);
+  clip-path: polygon(30% 0, 100% 0, 85% 100%, 0 100%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+  transition: opacity 1s ease;
+}
+html[data-time="night"] .cafe2d-shaft { opacity: 0; }
+html[data-weather="rain"] .cafe2d-shaft,
+html[data-weather="storm"] .cafe2d-shaft,
+html[data-weather="fog"] .cafe2d-shaft { opacity: 0.35; }
+
+/* Pendant lamp over the table. */
+.cafe2d-lamp {
+  position: absolute;
+  top: 0;
+  left: 22%;
+  width: 90px;
+  transform: translateX(-50%);
+}
+.cafe2d-lamp::before {
+  /* cord */
+  content: '';
+  display: block;
+  margin: 0 auto;
+  width: 2px;
+  height: 11vh;
+  background: #1a0f08;
+}
+.cafe2d-lamp-shade {
+  width: 90px;
+  height: 42px;
+  border-radius: 45px 45px 6px 6px;
+  background: linear-gradient(to bottom, #2b1a10, #3d2616);
+  box-shadow: 0 2px 0 #1a0f08;
+}
+.cafe2d-lamp-bulb {
+  margin: -6px auto 0;
+  width: 26px;
+  height: 14px;
+  border-radius: 0 0 14px 14px;
+  background: #ffe2a8;
+  box-shadow: 0 0 30px 12px rgb(255 200 120 / 0.55), 0 0 90px 40px rgb(255 180 100 / 0.22);
+  animation: cafe2d-flicker 7s ease-in-out infinite;
+}
+@keyframes cafe2d-flicker {
+  0%, 100% { opacity: 1; }
+  47% { opacity: 1; }
+  48% { opacity: 0.86; }
+  50% { opacity: 1; }
+}
+
+/* The table, its near edge curving out of frame. */
+.cafe2d-table {
+  position: absolute;
+  left: -12%;
+  right: -12%;
+  bottom: -2%;
+  height: 31%;
+  border-radius: 50% 50% 0 0 / 22% 22% 0 0;
+  background:
+    radial-gradient(ellipse 50% 60% at 50% 0%, rgb(255 210 150 / 0.16), transparent 70%),
+    repeating-linear-gradient(178deg, transparent 0 9px, rgb(0 0 0 / 0.06) 9px 11px),
+    linear-gradient(to bottom, var(--wood-a), var(--wood-b));
+  box-shadow: 0 -18px 40px rgb(0 0 0 / 0.45), inset 0 6px 0 rgb(255 220 170 / 0.12);
+}
+
+/* Cup and saucer with steam. */
+.cafe2d-cup {
+  position: absolute;
+  bottom: 13%;
+  right: 16%;
+  width: clamp(90px, 9vw, 130px);
+}
+.cafe2d-steam path {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.5);
+  stroke-width: 3;
+  stroke-linecap: round;
+  animation: cafe2d-steam 3.6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: bottom;
+}
+.cafe2d-steam path:nth-child(2) { animation-delay: 1.2s; }
+.cafe2d-steam path:nth-child(3) { animation-delay: 2.4s; }
+@keyframes cafe2d-steam {
+  0% { opacity: 0; transform: translateY(8px) scaleY(0.7); }
+  30% { opacity: 0.8; }
+  100% { opacity: 0; transform: translateY(-18px) scaleY(1.1); }
+}
+
+/* The menu lying on the table. */
+.cafe2d-menu {
+  position: absolute;
+  bottom: 4%;
+  left: 37%;
+  width: clamp(104px, 9vw, 136px);
+  aspect-ratio: 0.72;
+  transform: translateX(-50%) rotate(-7deg);
+  border-radius: 4px;
+  background: linear-gradient(160deg, #7a2f24 0%, #54201a 100%);
+  box-shadow: 0 14px 22px rgb(0 0 0 / 0.5), inset 0 0 0 1px rgb(246 234 210 / 0.15);
+  color: #f6ead2;
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+.cafe2d-menu:hover,
+.cafe2d-menu:focus-visible {
+  transform: translateX(-50%) rotate(-5deg) translateY(-6px);
+  box-shadow: 0 22px 30px rgb(0 0 0 / 0.55), inset 0 0 0 1px rgb(246 234 210 / 0.25);
+}
+.cafe2d-menu::before {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border: 1px solid rgb(246 234 210 / 0.5);
+  border-radius: 2px;
+}
+
+/* First paint: up from black (CSS, so it works before scripts load). */
+.cafe2d-fade {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  pointer-events: none;
+  animation: cafe2d-fade 1.4s ease 0.15s forwards;
+}
+@keyframes cafe2d-fade { to { opacity: 0; visibility: hidden; } }
+
+/* Small screens: the window across the top, the words under it. */
+@media (max-width: 767px) {
+  .cafe2d-window { top: 11%; left: 5%; right: 5%; height: 30%; border-width: 10px; }
+  .cafe2d-sill { top: calc(11% + 30%); left: calc(5% - 12px); right: calc(5% - 12px); }
+  .cafe2d-lamp { display: none; }
+  .cafe2d-table { height: 22%; }
+  .cafe2d-cup { right: 8%; bottom: 8%; width: 84px; }
+  .cafe2d-menu { bottom: 6%; left: 24%; width: 92px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cafe2d-fade { animation: none; opacity: 0; visibility: hidden; }
+  .cafe2d-steam path, .cafe2d-lamp-bulb { animation: none; }
+  .cafe2d-steam path { opacity: 0.45; }
+}

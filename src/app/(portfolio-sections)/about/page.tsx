@@ -1,10 +1,11 @@
-import { redirect } from "next/navigation";
+import type { Metadata } from 'next';
+import { About } from '@/variant';
 
-export const metadata = {
-  title: "About",
-  description: "Learn about Elwison Denampo, a full-stack developer building production systems.",
+export const metadata: Metadata = {
+  title: 'About',
+  description: 'Learn about Elwison Denampo, a full-stack developer building production systems.',
 };
 
 export default function AboutPage() {
-  redirect("/#about");
+  return <About />;
 }

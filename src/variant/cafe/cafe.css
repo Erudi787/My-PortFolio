@@ -1,0 +1,166 @@
+/* Cafe window. Everything that depends on the scene is driven by the
+   data-season / data-weather / data-time attributes the head script puts on
+   <html>, so the first paint is already correct. */
+
+html {
+  --sky-top: #bfe3f5;
+  --sky-bottom: #f6dfe6;
+}
+html[data-time="day"][data-season="spring"] { --sky-top: #bfe3f5; --sky-bottom: #f8dfe8; }
+html[data-time="day"][data-season="summer"] { --sky-top: #58bdf0; --sky-bottom: #d9f2ff; }
+html[data-time="day"][data-season="autumn"] { --sky-top: #e8b57a; --sky-bottom: #f7dcb4; }
+html[data-time="day"][data-season="winter"] { --sky-top: #b6cde0; --sky-bottom: #e9eff4; }
+html[data-time="night"][data-season="spring"] { --sky-top: #1b1730; --sky-bottom: #4b2f4f; }
+html[data-time="night"][data-season="summer"] { --sky-top: #091530; --sky-bottom: #1f3560; }
+html[data-time="night"][data-season="autumn"] { --sky-top: #1c1324; --sky-bottom: #4d2d2b; }
+html[data-time="night"][data-season="winter"] { --sky-top: #0a1325; --sky-bottom: #28394f; }
+
+.cafe-window {
+  position: relative;
+  height: clamp(220px, 38vh, 400px);
+  overflow: hidden;
+  isolation: isolate;
+  border-bottom: 12px solid hsl(var(--primary) / 0.35);
+  background: linear-gradient(to bottom, var(--sky-top), var(--sky-bottom));
+}
+.cafe-window > * { position: absolute; inset: 0; }
+
+/* Sun and moon */
+.cafe-sun, .cafe-moon {
+  inset: auto;
+  top: 16%;
+  right: 18%;
+  width: clamp(52px, 9vw, 96px);
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  transition: opacity 0.8s ease;
+}
+.cafe-sun  { background: radial-gradient(circle, #fff7d6 0 45%, #ffd36b 70%, transparent 72%); box-shadow: 0 0 60px 20px rgb(255 214 120 / 0.55); }
+.cafe-moon { background: radial-gradient(circle at 35% 35%, #fffdf2 0 40%, #e4e2d0 70%); box-shadow: 0 0 50px 14px rgb(220 225 255 / 0.35); }
+html[data-time="day"] .cafe-moon { opacity: 0; }
+html[data-time="night"] .cafe-sun { opacity: 0; }
+html[data-weather="cloudy"] .cafe-sun, html[data-weather="cloudy"] .cafe-moon { opacity: 0.55; }
+html[data-weather="rain"] .cafe-sun, html[data-weather="rain"] .cafe-moon,
+html[data-weather="fog"] .cafe-sun, html[data-weather="fog"] .cafe-moon,
+html[data-weather="snow"] .cafe-sun, html[data-weather="snow"] .cafe-moon { opacity: 0.2; }
+html[data-weather="storm"] .cafe-sun, html[data-weather="storm"] .cafe-moon { opacity: 0; }
+
+/* Stars, night only and only when the sky is open */
+.cafe-stars {
+  opacity: 0;
+  background-image:
+    radial-gradient(1.5px 1.5px at 12% 22%, #fff 50%, transparent 52%),
+    radial-gradient(1px 1px at 28% 12%, #fff 50%, transparent 52%),
+    radial-gradient(1.5px 1.5px at 44% 30%, #fff 50%, transparent 52%),
+    radial-gradient(1px 1px at 58% 14%, #fff 50%, transparent 52%),
+    radial-gradient(1.5px 1.5px at 71% 26%, #fff 50%, transparent 52%),
+    radial-gradient(1px 1px at 84% 10%, #fff 50%, transparent 52%),
+    radial-gradient(1px 1px at 92% 34%, #fff 50%, transparent 52%),
+    radial-gradient(1px 1px at 5% 40%, #fff 50%, transparent 52%);
+  transition: opacity 0.8s ease;
+}
+html[data-time="night"][data-weather="clear"] .cafe-stars,
+html[data-time="night"][data-weather="meteors"] .cafe-stars { opacity: 0.9; }
+html[data-time="night"][data-weather="snow"] .cafe-stars { opacity: 0.3; }
+
+/* Meteors */
+.cafe-meteor {
+  inset: auto;
+  top: 8%;
+  left: 70%;
+  width: 90px;
+  height: 2px;
+  background: linear-gradient(to right, transparent, #fff);
+  transform: rotate(-35deg);
+  opacity: 0;
+}
+html[data-weather="meteors"] .cafe-meteor { animation: cafe-meteor 5s linear infinite; }
+html[data-weather="meteors"] .cafe-meteor:nth-of-type(2) { animation-delay: 1.8s; top: 20%; left: 45%; }
+html[data-weather="meteors"] .cafe-meteor:nth-of-type(3) { animation-delay: 3.4s; top: 5%; left: 25%; }
+@keyframes cafe-meteor {
+  0% { opacity: 0; transform: translate(0, 0) rotate(-35deg); }
+  4% { opacity: 1; }
+  14% { opacity: 0; transform: translate(-220px, 150px) rotate(-35deg); }
+  100% { opacity: 0; }
+}
+
+/* Clouds */
+.cafe-cloud {
+  inset: auto;
+  width: 34%;
+  height: 26%;
+  border-radius: 9999px;
+  background: #fff;
+  filter: blur(18px);
+  opacity: 0;
+  transition: opacity 0.8s ease;
+  animation: cafe-drift 60s linear infinite;
+}
+.cafe-cloud:nth-of-type(1) { top: 8%;  left: -10%; }
+.cafe-cloud:nth-of-type(2) { top: 22%; left: 40%; animation-duration: 85s; animation-delay: -30s; }
+.cafe-cloud:nth-of-type(3) { top: 4%;  left: 70%; animation-duration: 100s; animation-delay: -55s; }
+html[data-weather="clear"] .cafe-cloud { opacity: 0.22; }
+html[data-weather="cloudy"] .cafe-cloud { opacity: 0.85; }
+html[data-weather="rain"] .cafe-cloud { opacity: 0.9; background: #b8c2cc; }
+html[data-weather="storm"] .cafe-cloud { opacity: 1; background: #5b6572; }
+html[data-weather="fog"] .cafe-cloud { opacity: 0.55; }
+html[data-weather="snow"] .cafe-cloud { opacity: 0.75; background: #dfe6ee; }
+html[data-time="night"] .cafe-cloud { filter: blur(18px) brightness(0.45); }
+@keyframes cafe-drift { from { transform: translateX(0); } to { transform: translateX(140%); } }
+
+/* Hills and fog */
+.cafe-hills { inset: auto 0 0 0; height: 38%; width: 100%; fill: hsl(var(--secondary)); opacity: 0.9; }
+.cafe-fog {
+  background: linear-gradient(to top, rgb(235 240 245 / 0.85), rgb(235 240 245 / 0.2) 70%, transparent);
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+html[data-weather="fog"] .cafe-fog { opacity: 1; }
+html[data-time="night"] .cafe-fog { filter: brightness(0.35); }
+
+/* Weather tokens from globals.css */
+.cafe-dim { background: hsl(0 0% 0% / var(--weather-dim)); }
+.cafe-tint { background: var(--weather-tint); }
+
+/* Glass: frame, sheen, droplets, frost */
+.cafe-glass {
+  pointer-events: none;
+  backdrop-filter: blur(var(--glass-blur));
+  background:
+    linear-gradient(115deg, rgb(255 255 255 / 0.16) 0, rgb(255 255 255 / 0.02) 35%, transparent 55%),
+    linear-gradient(to right, transparent calc(50% - 5px), hsl(var(--primary) / 0.45) calc(50% - 5px), hsl(var(--primary) / 0.45) calc(50% + 5px), transparent calc(50% + 5px)),
+    linear-gradient(to bottom, transparent calc(55% - 4px), hsl(var(--primary) / 0.45) calc(55% - 4px), hsl(var(--primary) / 0.45) calc(55% + 4px), transparent calc(55% + 4px));
+  box-shadow: inset 0 0 0 8px hsl(var(--primary) / 0.45), inset 0 0 40px rgb(0 0 0 / 0.25);
+}
+.cafe-drops {
+  pointer-events: none;
+  opacity: 0;
+  background-image:
+    radial-gradient(3px 5px at 10% 20%, rgb(255 255 255 / 0.7) 40%, transparent 45%),
+    radial-gradient(2px 4px at 30% 60%, rgb(255 255 255 / 0.6) 40%, transparent 45%),
+    radial-gradient(3px 5px at 55% 35%, rgb(255 255 255 / 0.7) 40%, transparent 45%),
+    radial-gradient(2px 4px at 72% 75%, rgb(255 255 255 / 0.6) 40%, transparent 45%),
+    radial-gradient(3px 5px at 88% 25%, rgb(255 255 255 / 0.7) 40%, transparent 45%),
+    radial-gradient(2px 4px at 42% 88%, rgb(255 255 255 / 0.6) 40%, transparent 45%);
+  transition: opacity 0.8s ease;
+}
+html[data-weather="rain"] .cafe-drops, html[data-weather="storm"] .cafe-drops { opacity: 1; }
+.cafe-frost {
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: inset 0 0 50px 24px rgb(235 245 255 / 0.75);
+  transition: opacity 0.8s ease;
+}
+html[data-season="winter"] .cafe-frost { opacity: 0.55; }
+html[data-weather="snow"] .cafe-frost { opacity: 0.8; }
+
+/* Sill under the window */
+.cafe-sill {
+  height: 10px;
+  background: linear-gradient(to bottom, hsl(var(--primary) / 0.5), hsl(var(--primary) / 0.25));
+  box-shadow: 0 6px 14px rgb(0 0 0 / 0.25);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cafe-cloud, .cafe-meteor { animation: none !important; }
+}
