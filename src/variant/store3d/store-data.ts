@@ -82,7 +82,7 @@ export const CASE: [number, number, number] = [0.19, 0.33, 0.025];
 
 /** The VCR's tape slot (world), the TV's screen centre, and where you lean in to watch. */
 export const VCR_SLOT: [number, number, number] = [TV[0] - 0.33, 0.255, TV[2] + 0.262];
-export const SCREEN: [number, number, number] = [TV[0] - 0.08, 1.07, TV[2] + 0.405];
+export const SCREEN: [number, number, number] = [TV[0] - 0.08, 1.07, TV[2] + 0.44];
 export const TV_FRONT: [number, number, number] = [TV[0] - 0.08, 1.07, TV[2] + 1.35];
 
 /** Seconds: turn to the rack, lift, fly, slide in, lean in. */

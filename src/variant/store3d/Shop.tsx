@@ -7,6 +7,8 @@ import { vocab } from '@/variant/vocab';
 import { COUCH, HALF_W, SHOP, TV } from './store-data';
 import { aisleSign, neonText, poster, rug, vcrClock } from './store-textures';
 import { useSurface } from './surfaces';
+import Prop, { MODELS } from '../cafe3d/Prop';
+import { STORE_MODELS } from './props';
 import { ShelfUnit } from './Tapes';
 import { glow, INK, TBox, TCyl, paint } from './paint';
 
@@ -77,15 +79,11 @@ function Counter({ front, top }: { front: THREE.Material; top: THREE.Material })
       <TBox cast p={[x, 0.52, z]} s={[0.9, 1.04, 2.4]} mat={front} />
       <TBox p={[x + 0.455, 0.06, z]} s={[0.02, 0.12, 2.4]} c="#3a281d" />
       <TBox p={[x - 0.03, 1.06, z]} s={[1.05, 0.06, 2.55]} mat={top} />
-      {/* Till */}
-      <group position={[x - 0.05, 1.09, z + 0.55]} rotation={[0, Math.PI / 2, 0]}>
-        <TBox p={[0, 0.07, 0]} s={[0.4, 0.14, 0.34]} c="#e9e2d4" />
-        <TBox p={[0, 0.2, -0.08]} s={[0.3, 0.14, 0.04]} r={[-0.3, 0, 0]} c="#2e2a27" />
-        <mesh position={[0, 0.205, -0.055]} rotation={[-0.3, 0, 0]} material={glow('#5dff9a', 0.9)}>
-          <planeGeometry args={[0.24, 0.09]} />
-        </mesh>
-        <TBox p={[0, 0.145, 0.08]} s={[0.3, 0.012, 0.14]} c="#9aa0aa" />
-      </group>
+      {/* The till: an old mechanical cash register, keys towards the shop floor */}
+      <Prop url={STORE_MODELS.register} height={0.36} position={[x - 0.08, 1.09, z + 0.55]} rotation={[0, Math.PI / 2, 0]} cast={false} />
+      {/* A desk lamp at the back of the counter, leaning over the returns */}
+      <Prop url={STORE_MODELS.deskLamp} height={0.6} position={[x - 0.42, 1.09, z - 0.45]} rotation={[0, Math.PI / 2 + 0.5, 0]} shadows={false} />
+      <pointLight position={[x - 0.2, 1.55, z - 0.4]} color="#ffc27a" intensity={1.6} distance={2.2} decay={1.8} />
       {/* Returns pile */}
       {[0, 1, 2, 3, 4].map((i) => (
         <TBox key={i} p={[x + 0.12 + (i % 2) * 0.01, 1.1 + i * 0.032, z - 0.35]} r={[0, 0.3 * Math.sin(i * 2.1), 0]} s={[0.19, 0.03, 0.105]} c={['#b5615a', '#5f8f88', '#d1a447', '#6f5a73', '#c0703f'][i]} />
@@ -107,19 +105,18 @@ function Counter({ front, top }: { front: THREE.Material; top: THREE.Material })
 }
 
 /** TV corner: couch, low table with the remote and popcorn, TV and the VCR under it. */
-function TvCorner({ clock, velvet, wood }: { clock: THREE.Texture; velvet: THREE.Material; wood: THREE.Material }) {
+function TvCorner({ clock, wood }: { clock: THREE.Texture; wood: THREE.Material }) {
   return (
     <group>
-      <group position={[COUCH[0], 0, COUCH[1]]}>
-        <TBox cast p={[0, 0.2, 0]} s={[1.9, 0.4, 0.85]} mat={velvet} />
-        {[-0.45, 0.45].map((x) => (
-          <TBox key={x} p={[x, 0.46, -0.04]} s={[0.86, 0.14, 0.72]} mat={velvet} />
-        ))}
-        <TBox cast p={[0, 0.74, 0.36]} s={[1.9, 0.62, 0.18]} mat={velvet} />
-        {[-1, 1].map((s) => (
-          <TBox key={s} p={[s * 0.98, 0.42, 0.02]} s={[0.18, 0.38, 0.85]} mat={velvet} />
-        ))}
-        <TBox p={[-0.68, 0.66, 0.2]} s={[0.34, 0.3, 0.12]} r={[-0.3, 0.3, 0.12]} c="#5f8f88" />
+      {/* An old upholstered sofa facing the TV, a cushion thrown on it */}
+      <group position={[COUCH[0], 0, COUCH[1] + 0.05]}>
+        <Prop url={STORE_MODELS.sofa} height={0.82} fit={2.0} rotation={[0, Math.PI, 0]} />
+        <TBox p={[-0.62, 0.6, 0.08]} s={[0.34, 0.3, 0.12]} r={[-0.35, 0.3, 0.12]} c="#5f8f88" />
+      </group>
+      {/* A crate for a side table, the boombox on it */}
+      <group position={[-HALF_W + 0.3, 0, COUCH[1] + 0.1]} rotation={[0, Math.PI / 2, 0]}>
+        <Prop url={STORE_MODELS.crate} height={0.42} fit={0.62} cast={false} />
+        <Prop url={STORE_MODELS.boombox} height={0.26} position={[0, 0.42, 0]} rotation={[0, 0.15, 0]} cast={false} />
       </group>
       {/* Low table */}
       <group position={[TV[0], 0, -6.4]}>
@@ -148,15 +145,8 @@ function TvCorner({ clock, velvet, wood }: { clock: THREE.Texture; velvet: THREE
           <planeGeometry args={[0.1, 0.035]} />
         </mesh>
         <TBox p={[0.3, 0.37, 0.12]} s={[0.19, 0.03, 0.105]} c="#d1a447" />
-        <TBox cast p={[0, 1.05, 0.05]} s={[1.1, 0.85, 0.7]} c="#2e2a27" />
-        <TBox p={[0.45, 1.05, 0.405]} s={[0.12, 0.6, 0.01]} c="#3a3a44" />
-        {[0.9, 0.98, 1.06].map((y) => (
-          <TCyl key={y} p={[0.45, y, 0.415]} r={[Math.PI / 2, 0, 0]} args={[0.022, 0.022, 0.02, 10]} c="#9aa0aa" />
-        ))}
-        {/* The screen, off: dark curved glass with a dull sheen */}
-        <mesh position={[-0.08, 1.07, 0.405]} material={paint('#26302c', null, { rough: 0.18, metal: 0.2 })}>
-          <planeGeometry args={[0.78, 0.6]} />
-        </mesh>
+        {/* The set itself: a scanned old CRT in its cabinet */}
+        <Prop url={STORE_MODELS.tv} height={0.85} position={[0, 0.6, 0.02]} />
         {/* Rabbit ears */}
         {[-1, 1].map((s) => (
           <mesh key={s} position={[s * 0.12, 1.66, 0.0]} rotation={[0, 0, -s * 0.45]} material={paint('#9aa0aa')}>
@@ -184,6 +174,14 @@ function WindowDisplay({ covers }: { covers: THREE.Texture[] }) {
           <boxGeometry args={[0.19, 0.33, 0.025]} />
         </mesh>
       ))}
+      {/* Bargain basket at the end of the riser: a few tapes lying in it, a price card */}
+      <Prop url={STORE_MODELS.basket} height={0.14} fit={0.42} position={[2.0, 0.6, -0.42]} rotation={[0, 0.1, 0]} cast={false} />
+      {['#b5615a', '#5f8f88', '#d1a447', '#6f5a73'].map((col, i) => (
+        <TBox key={col} p={[1.9 + i * 0.065, 0.69 + (i % 2) * 0.01, -0.42 + (i - 1.5) * 0.02]} r={[0.25, 0.2 * (i - 1.5), 0.15]} s={[0.105, 0.03, 0.19]} c={col} />
+      ))}
+      <mesh position={[2.0, 0.82, -0.31]} rotation={[-0.2, 0, 0.06]} material={paint('#efe6d2')}>
+        <planeGeometry args={[0.14, 0.09]} />
+      </mesh>
       {/* Standee: a cut-out shape on a stand */}
       <group position={[2.65, 0, -0.9]} rotation={[0, -0.35, 0]}>
         <mesh position={[0, 0.95, 0]} material={paint('#ffffff', covers[3])}>
@@ -226,7 +224,6 @@ export default function Shop() {
     shelf: useSurface('floor', [0.5, 3], { color: '#d8a878', rotation: Math.PI / 2 }),
     counterFront: useSurface('beam', [3, 1], { color: '#c79a6c', bright: 1.5, rotation: Math.PI / 2 }),
     counterTop: useSurface('floor', [0.5, 2], { color: '#8a5a3c', rotation: Math.PI / 2 }),
-    velvet: useSurface('velvet', [3, 1], { color: '#8f4a32', noMap: true }),
   };
 
   return (
@@ -287,22 +284,21 @@ export default function Shop() {
       <mesh position={[-1.95, 0.45, -0.345]} material={paint(INK)}>
         <planeGeometry args={[0.3, 0.05]} />
       </mesh>
-      <TvCorner clock={T.clock} velvet={M.velvet} wood={M.wood} />
+      <TvCorner clock={T.clock} wood={M.wood} />
+      {/* The clock over the TV, always a little slow */}
+      <Prop url={STORE_MODELS.clock} height={0.36} position={[TV[0], 2.35, -D + 0.01]} shadows={false} />
+      {/* Stock still in its boxes, stacked in the front corner */}
+      <Prop url={STORE_MODELS.box} height={0.34} position={[W - 0.38, 0, -1.4]} rotation={[0, 0.2, 0]} cast={false} />
+      <Prop url={STORE_MODELS.box} height={0.34} position={[W - 0.36, 0.34, -1.42]} rotation={[0, -0.25, 0]} cast={false} />
+      <Prop url={STORE_MODELS.box} height={0.34} position={[W - 0.75, 0, -1.25]} rotation={[0, 1.4, 0]} cast={false} />
       <WindowDisplay covers={T.covers} />
 
       {/* A worn rug under the couch and table so the corner reads as a lounge */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[COUCH[0] + 0.1, 0.008, -6.1]} material={paint('#ffffff', T.rug, { rough: 0.95 })} receiveShadow>
         <planeGeometry args={[2.6, 1.62]} />
       </mesh>
-      {/* Floor plant in the corner past the counter */}
-      <group position={[-W + 0.35, 0, -3.6]}>
-        <TCyl p={[0, 0.22, 0]} args={[0.2, 0.15, 0.44]} c="#5f8f88" />
-        {Array.from({ length: 7 }, (_, i) => (
-          <mesh key={i} position={[Math.cos(i * 0.9) * 0.1, 0.75 + (i % 3) * 0.12, Math.sin(i * 0.9) * 0.1]} rotation={[Math.cos(i * 0.9) * 0.45, 0, Math.sin(i * 0.9) * 0.45]} material={paint('#4f6b3a')}>
-            <coneGeometry args={[0.1, 0.7, 4]} />
-          </mesh>
-        ))}
-      </group>
+      {/* A big potted plant in the corner past the counter */}
+      <Prop url={MODELS.plant} height={1.15} fit={0.7} position={[-W + 0.38, 0, -3.6]} cast={false} />
     </group>
   );
 }

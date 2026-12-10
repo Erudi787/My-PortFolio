@@ -196,10 +196,10 @@ export function TvStatic({ play }: { play: MutableRefObject<Play> }) {
   return (
     <>
       <mesh ref={dark} position={[SCREEN[0], SCREEN[1], SCREEN[2] + 0.002]} visible={false} material={glow('#0b1a2e', 1)}>
-        <planeGeometry args={[0.78, 0.6]} />
+        <planeGeometry args={[0.76, 0.58]} />
       </mesh>
       <mesh ref={mesh} position={[SCREEN[0], SCREEN[1], SCREEN[2] + 0.003]} visible={false}>
-        <planeGeometry args={[0.78, 0.6]} />
+        <planeGeometry args={[0.76, 0.58]} />
         <meshBasicMaterial map={tex} toneMapped={false} color={new THREE.Color(0.85, 0.85, 0.9)} />
       </mesh>
     </>
