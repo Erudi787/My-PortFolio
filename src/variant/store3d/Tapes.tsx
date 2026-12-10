@@ -49,6 +49,8 @@ interface Unit {
   /** 2 = an island with tapes on both faces. */
   sides?: 1 | 2;
   seed: number;
+  /** Generic face-out covers on top (off where project tapes stand instead). */
+  covers?: boolean;
 }
 
 /** Instance transforms and colours for every tape on the unit. */
@@ -92,7 +94,7 @@ function layout({ len, rows, sides = 1, seed }: Unit) {
 }
 
 export function ShelfUnit(unit: Unit) {
-  const { p, rotY = 0, len, height, rows, sides = 1, seed } = unit;
+  const { p, rotY = 0, len, height, rows, sides = 1, seed, covers = true } = unit;
   const { spineTex: map, tapeGeo: geo, covers: pool } = shared();
   const { matrices, colors } = useMemo(() => layout(unit), [len, rows.join(), sides, seed]); // eslint-disable-line react-hooks/exhaustive-deps
   const ref = useRef<THREE.InstancedMesh>(null);
@@ -112,7 +114,7 @@ export function ShelfUnit(unit: Unit) {
   const depth = 0.3;
   const zMid = sides === 2 ? 0 : -0.02;
   const r = rng(seed + 99);
-  const nCovers = Math.max(2, Math.floor(len / 0.7));
+  const nCovers = covers ? Math.max(2, Math.floor(len / 0.7)) : 0;
   const topCovers = Array.from({ length: nCovers }, (_, i) => ({
     x: -len / 2 + (len / nCovers) * (i + 0.5) + (r() - 0.5) * 0.15,
     map: pool[Math.floor(r() * pool.length)],

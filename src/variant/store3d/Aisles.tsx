@@ -1,0 +1,279 @@
+'use client';
+
+import { type MutableRefObject, useEffect, useMemo, useRef, useState } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import * as THREE from 'three';
+import { catalog, type CategoryId, shortTitle } from '@/scene-core/content/catalog';
+import { AISLE_STOPS, type AisleId, CASE, INSPECT_SECONDS } from './store-data';
+import { TBox, toon } from './toon';
+
+// The project tapes, face out at eye level in their genre's aisle. Click one
+// (or pick it from the list on screen) and it comes off the shelf and turns
+// over in your hands so you can read the back; the page shows the back cover.
+
+export interface Browse {
+  /** The project tape in your hands, if any. */
+  inspect: string | null;
+  /** Seconds since it was picked up (or put back, counting down). */
+  t: number;
+}
+
+export const GENRE_COLOR: Record<CategoryId, string> = { client: '#ffd23f', platforms: '#ff5ca8', experiments: '#2ec4d6' };
+const SPACING = 0.31;
+
+/** Tapes in one aisle, in shelf order. */
+export function aisleProjects(id: AisleId) {
+  return catalog.projects.filter((p) => p.category === id);
+}
+
+/** The shelf pose of a project tape: its aisle, index and world position. */
+function slot(id: AisleId, i: number, n: number) {
+  const a = AISLE_STOPS[id];
+  const z = a.z + (i - (n - 1) / 2) * SPACING;
+  return new THREE.Vector3(a.faceX + CASE[2] / 2 + 0.01, a.base + CASE[1] / 2, z);
+}
+/** Facing the aisle (-x), leaning back a touch against what is behind. */
+const SHELF_Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -Math.PI / 2, 0, 'YXZ')).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.12, 0, 0)));
+
+function canvas(w: number, h: number) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return { c, g: c.getContext('2d')! };
+}
+function fit(g: CanvasRenderingContext2D, text: string, max: number, start: number) {
+  let size = start;
+  g.font = `900 ${size}px "Arial Black", Impact, sans-serif`;
+  while (g.measureText(text).width > max && size > 16) {
+    size -= 2;
+    g.font = `900 ${size}px "Arial Black", Impact, sans-serif`;
+  }
+}
+function wrap(g: CanvasRenderingContext2D, text: string, x: number, y: number, max: number, line: number, rows: number) {
+  const words = text.split(' ');
+  let row = '';
+  let n = 0;
+  for (const w of words) {
+    const next = row ? `${row} ${w}` : w;
+    if (g.measureText(next).width > max && row) {
+      g.fillText(row, x, y + n * line);
+      row = w;
+      if (++n >= rows) return;
+    } else row = next;
+  }
+  if (row) g.fillText(row, x, y + n * line);
+}
+
+/** Front cover: the genre colour, the project's screenshot, its title on a sticker. */
+function frontCover(title: string, year: string | undefined, bg: string, image: string | undefined) {
+  const { c, g } = canvas(256, 448);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  const draw = (img?: HTMLImageElement) => {
+    g.fillStyle = bg;
+    g.fillRect(0, 0, 256, 448);
+    g.fillStyle = '#1b1220';
+    g.fillRect(18, 40, 220, 220);
+    if (!image) {
+      // No screenshot: a halftone in the genre colour with the title's initials.
+      g.fillStyle = bg;
+      for (let y = 0; y < 212; y += 12) {
+        for (let x = 0; x < 212; x += 12) {
+          const r = 5 * (1 - (x + y) / 424);
+          g.beginPath();
+          g.arc(28 + x, 50 + y, Math.max(r, 0.6), 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+      const initials = title.split(/[\s-]+/).map((w) => w[0]).join('').slice(0, 3).toUpperCase();
+      g.fillStyle = '#f4efe6';
+      g.font = '900 96px "Arial Black", Impact, sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(initials, 128, 158);
+      g.textAlign = 'start';
+      g.textBaseline = 'alphabetic';
+    }
+    if (img) {
+      // Cover-fit the screenshot into the window.
+      const s = Math.max(212 / img.width, 212 / img.height);
+      const w = img.width * s;
+      const h = img.height * s;
+      g.save();
+      g.beginPath();
+      g.rect(22, 44, 212, 212);
+      g.clip();
+      g.drawImage(img, 22 + (212 - w) / 2, 44 + (212 - h) / 2, w, h);
+      g.restore();
+    }
+    g.save();
+    g.translate(128, 318);
+    g.rotate(-0.05);
+    g.fillStyle = '#1b1220';
+    g.fillRect(-120, -40, 240, 80);
+    g.fillStyle = bg;
+    fit(g, title.toUpperCase(), 220, 40);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(title.toUpperCase(), 0, 2);
+    g.restore();
+    g.fillStyle = '#1b1220';
+    g.font = '800 18px "Arial Black", Impact, sans-serif';
+    g.fillText(year ?? '', 20, 420);
+    g.fillText('VHS', 196, 26);
+    g.strokeStyle = '#1b1220';
+    g.lineWidth = 10;
+    g.strokeRect(5, 5, 246, 438);
+    tex.needsUpdate = true;
+  };
+  draw();
+  if (image) {
+    const img = new Image();
+    img.onload = () => draw(img);
+    img.src = image;
+  }
+  return tex;
+}
+
+/** Back cover: the blurb, a "starring" line of the stack and a barcode. */
+function backCover(title: string, blurb: string, tags: string[], bg: string) {
+  const { c, g } = canvas(256, 448);
+  g.fillStyle = '#1b1220';
+  g.fillRect(0, 0, 256, 448);
+  g.fillStyle = bg;
+  g.fillRect(0, 0, 256, 54);
+  g.fillStyle = '#1b1220';
+  fit(g, title.toUpperCase(), 230, 26);
+  g.fillText(title.toUpperCase(), 14, 38);
+  g.fillStyle = '#f4efe6';
+  g.font = '600 15px Arial, sans-serif';
+  wrap(g, blurb, 14, 86, 228, 19, 11);
+  g.fillStyle = bg;
+  g.font = '800 13px "Arial Black", Impact, sans-serif';
+  g.fillText('STARRING', 14, 318);
+  g.fillStyle = '#f4efe6';
+  g.font = '600 13px Arial, sans-serif';
+  wrap(g, tags.slice(0, 6).join(' · '), 14, 338, 228, 17, 3);
+  g.fillStyle = '#f4efe6';
+  g.fillRect(14, 384, 120, 48);
+  g.fillStyle = '#1b1220';
+  for (let x = 18; x < 130; x += 3 + ((x * 7) % 3)) g.fillRect(x, 388, 1 + ((x * 13) % 3), 40);
+  g.strokeStyle = bg;
+  g.lineWidth = 3;
+  g.strokeRect(164, 390, 76, 38);
+  g.fillStyle = bg;
+  g.font = '900 20px "Arial Black", Impact, sans-serif';
+  g.fillText('PG-13', 170, 417);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+const smooth = (x: number) => {
+  const c = Math.min(Math.max(x, 0), 1);
+  return c * c * (3 - 2 * c);
+};
+
+function ProjectTape({
+  id,
+  aisle,
+  i,
+  n,
+  browse,
+  interactive,
+  onPick,
+}: {
+  id: string;
+  aisle: AisleId;
+  i: number;
+  n: number;
+  browse: MutableRefObject<Browse>;
+  interactive: boolean;
+  onPick: (slug: string) => void;
+}) {
+  const p = catalog.projects.find((x) => x.id === id)!;
+  const color = GENRE_COLOR[aisle];
+  const materials = useMemo(() => {
+    const edge = toon(color);
+    const front = new THREE.MeshToonMaterial({ map: frontCover(shortTitle(p.title), p.when, color, p.image), gradientMap: edge.gradientMap });
+    const back = new THREE.MeshToonMaterial({ map: backCover(shortTitle(p.title), p.blurb, p.tags, color), gradientMap: edge.gradientMap });
+    return [edge, edge, edge, edge, front, back];
+  }, [p, color]);
+  const ref = useRef<THREE.Mesh>(null);
+  const [hover, setHover] = useState(false);
+  const { camera } = useThree();
+  const home = useMemo(() => slot(aisle, i, n), [aisle, i, n]);
+  const hand = useMemo(() => new THREE.Vector3(), []);
+  const handQ = useMemo(() => new THREE.Quaternion(), []);
+  const q = useMemo(() => new THREE.Quaternion(), []);
+  const out = useMemo(() => new THREE.Vector3(), []);
+  const turn = useMemo(() => new THREE.Quaternion(), []);
+  const pull = useRef(0);
+
+  useEffect(() => {
+    if (!hover || !interactive) return;
+    document.body.style.cursor = 'pointer';
+    return () => {
+      document.body.style.cursor = '';
+    };
+  }, [hover, interactive]);
+
+  useFrame((_, dt) => {
+    const m = ref.current;
+    if (!m) return;
+    const b = browse.current;
+    const mine = b.inspect === id;
+    // pull: 0 on the shelf, 1 in your hands showing the back.
+    pull.current += ((mine ? 1 : 0) - pull.current) * Math.min(1, dt / (INSPECT_SECONDS * 0.35));
+    const k = smooth(pull.current);
+    // In your hands: a little below and left of your gaze, back cover to you.
+    const fwd = out.set(0, 0, -1).applyQuaternion(camera.quaternion);
+    const left = new THREE.Vector3(-1, 0, 0).applyQuaternion(camera.quaternion);
+    hand.copy(camera.position).addScaledVector(fwd, 0.55).addScaledVector(left, 0.16).add(new THREE.Vector3(0, -0.05, 0));
+    turn.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI * smooth((pull.current - 0.35) / 0.65));
+    handQ.copy(camera.quaternion).multiply(turn);
+    m.position.lerpVectors(home, hand, k);
+    if (!mine && hover && interactive) m.position.x -= 0.035;
+    q.copy(SHELF_Q).slerp(handQ, k);
+    m.quaternion.copy(q);
+  });
+
+  return (
+    <mesh
+      ref={ref}
+      position={home}
+      quaternion={SHELF_Q}
+      material={materials}
+      onPointerOver={(e) => {
+        if (!interactive) return;
+        e.stopPropagation();
+        setHover(true);
+      }}
+      onPointerOut={() => setHover(false)}
+      onClick={(e) => {
+        if (!interactive) return;
+        e.stopPropagation();
+        onPick(id);
+      }}
+    >
+      <boxGeometry args={CASE} />
+    </mesh>
+  );
+}
+
+/** Every aisle's face-out project tapes, plus the ledge they stand on along the wall. */
+export default function Aisles({ browse, here, onPick }: { browse: MutableRefObject<Browse>; here: AisleId | null; onPick: (slug: string) => void }) {
+  const wall = AISLE_STOPS.client;
+  const wallN = aisleProjects('client').length;
+  return (
+    <group>
+      <TBox p={[wall.faceX + 0.05, wall.base - 0.015, wall.z]} s={[0.14, 0.03, wallN * SPACING + 0.2]} c="#9a5a3a" ink={1.5} />
+      {(['client', 'platforms', 'experiments'] as AisleId[]).map((a) => {
+        const list = aisleProjects(a);
+        return list.map((p, i) => <ProjectTape key={p.id} id={p.id} aisle={a} i={i} n={list.length} browse={browse} interactive={here === a} onPick={onPick} />);
+      })}
+    </group>
+  );
+}

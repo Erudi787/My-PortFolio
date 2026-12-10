@@ -263,8 +263,8 @@ export default function Shop({ night }: { night: boolean }) {
 
       {/* Genre shelving: one aisle per project grouping, a hanging sign over each */}
       <ShelfUnit p={AISLES.wall.p} rotY={AISLES.wall.rotY} len={AISLES.wall.len} height={2.0} rows={WALL_ROWS} seed={1} />
-      <ShelfUnit p={AISLES.islandA.p} rotY={AISLES.islandA.rotY} len={AISLES.islandA.len} height={1.45} rows={ISLAND_ROWS} sides={2} seed={2} />
-      <ShelfUnit p={AISLES.islandB.p} rotY={AISLES.islandB.rotY} len={AISLES.islandB.len} height={1.45} rows={ISLAND_ROWS} sides={2} seed={3} />
+      <ShelfUnit p={AISLES.islandA.p} rotY={AISLES.islandA.rotY} len={AISLES.islandA.len} height={1.45} rows={ISLAND_ROWS} sides={2} seed={2} covers={false} />
+      <ShelfUnit p={AISLES.islandB.p} rotY={AISLES.islandB.rotY} len={AISLES.islandB.len} height={1.45} rows={ISLAND_ROWS} sides={2} seed={3} covers={false} />
       {AISLE_OF.map((a, i) => {
         const x = a === 'wall' ? W - 0.55 : AISLES[a].p[0];
         return <HangingSign key={a} p={[x, 2.45, -2.15]} map={T.signs[i]} w={a === 'wall' ? 0.85 : 1.0} />;

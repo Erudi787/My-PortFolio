@@ -88,3 +88,29 @@ export const TV_FRONT: [number, number, number] = [TV[0] - 0.08, 1.07, TV[2] + 1
 /** Seconds: turn to the rack, lift, fly, slide in, lean in. */
 export const LOAD = { lift: 0.45, fly: 0.85, insert: 1.6, lean: 1.9, done: 2.6 } as const;
 export const LEAVE_SECONDS = 0.9;
+
+// Browsing the genre aisles. Every aisle's shopping face looks toward -x, so a
+// visit means getting up off the couch, walking round to stand a metre in
+// front of the face-out project tapes, and turning to them.
+
+export type AisleId = 'client' | 'platforms' | 'experiments';
+
+export interface Aisle {
+  /** x of the face-out tapes' fronts, and the z they centre on. */
+  faceX: number;
+  z: number;
+  /** Height of the bottom of the face-out tapes. */
+  base: number;
+  /** Where you stand, and the walk there from the couch. */
+  stand: [number, number, number];
+  via: [number, number, number][];
+}
+
+export const AISLE_STOPS: Record<AisleId, Aisle> = {
+  client: { faceX: 3.06, z: -3.7, base: 1.14, stand: [2.12, 1.6, -3.7], via: [[-0.75, 1.5, -5.45], [1.2, 1.6, -5.55], [2.3, 1.6, -4.6]] },
+  platforms: { faceX: 0.1, z: -3.7, base: 1.47, stand: [-0.95, 1.6, -3.7], via: [[-0.75, 1.5, -5.45], [-0.95, 1.6, -4.5]] },
+  experiments: { faceX: 1.75, z: -3.7, base: 1.47, stand: [0.75, 1.6, -3.7], via: [[-0.75, 1.5, -5.45], [0.8, 1.6, -5.5], [0.75, 1.6, -4.5]] },
+};
+export const VISIT_SECONDS = 2.8;
+/** Taking a tape off the shelf to read its back. */
+export const INSPECT_SECONDS = 0.8;

@@ -7,7 +7,7 @@ import { ArrowLeft, ExternalLink, FastForward, Github, Rewind, Square } from 'lu
 import { catalog, CATEGORY_ORDER, shortTitle } from '@/scene-core/content/catalog';
 import { vocab } from '@/variant/vocab';
 import { projectsData } from '../../../lib/data';
-import { PICKS, type SectionId } from './store-data';
+import { type AisleId, PICKS, type SectionId } from './store-data';
 
 // Reading in the video store happens on the TV. Once you have leaned in, the
 // tape's section plays as a page on the CRT: phosphor text, scanlines, the
@@ -153,7 +153,7 @@ function ProjectDetail({ slug, onBack }: { slug: string; onBack: () => void }) {
   );
 }
 
-function ProjectsScreen({ project, onProject }: { project: string | null; onProject: (slug: string | null) => void }) {
+function ProjectsScreen({ project, onProject, onAisle }: { project: string | null; onProject: (slug: string | null) => void; onAisle: (id: AisleId) => void }) {
   if (project) return <ProjectDetail slug={project} onBack={() => onProject(null)} />;
   return (
     <>
@@ -163,7 +163,12 @@ function ProjectsScreen({ project, onProject }: { project: string | null; onProj
         if (!list.length) return null;
         return (
           <section key={cat} className="mb-6">
-            <h3 className={`${OSD} mb-2 text-sm`} style={{ color: PINK }}>{vocab.categories[cat]}</h3>
+            <div className="mb-2 flex items-baseline justify-between gap-3">
+              <h3 className={`${OSD} text-sm`} style={{ color: PINK }}>{vocab.categories[cat]}</h3>
+              <button type="button" onClick={() => onAisle(cat)} className={`${OSD} text-[0.65rem] underline-offset-4 hover:underline focus-visible:outline-2`} style={{ color: CYAN }}>
+                Walk to the aisle →
+              </button>
+            </div>
             <ul className="grid gap-2 sm:grid-cols-2">
               {list.map((p) => (
                 <li key={p.id}>
@@ -242,6 +247,7 @@ export default function Crt({
   onChange,
   onEject,
   onGone,
+  onAisle,
 }: {
   section: SectionId;
   project: string | null;
@@ -250,6 +256,8 @@ export default function Crt({
   onChange: (id: SectionId) => void;
   onEject: () => void;
   onGone: () => void;
+  /** Leave the TV and go and browse a genre aisle. */
+  onAisle: (id: AisleId) => void;
 }) {
   const body = useRef<HTMLDivElement>(null);
   const at = PICKS.findIndex((p) => p.id === section);
@@ -309,7 +317,7 @@ export default function Crt({
             {section === 'about' && <AboutScreen />}
             {section === 'experience' && <ExperienceScreen />}
             {section === 'skills' && <SkillsScreen />}
-            {section === 'projects' && <ProjectsScreen project={project} onProject={onProject} />}
+            {section === 'projects' && <ProjectsScreen project={project} onProject={onProject} onAisle={onAisle} />}
             {section === 'contact' && <ContactScreen />}
           </div>
         </div>
