@@ -5,8 +5,10 @@ import * as THREE from 'three';
 import { type PbrName, usePbr } from '../cafe3d/pbr';
 
 // Real surfaces for the store: worn oak boards, plaster, weathered planking
-// and velvet, from the cafe's CC0 Poly Haven sets (no extra downloads),
-// tinted to the store's palette.
+// and velvet from the cafe's CC0 Poly Haven sets, plus the street's own brick
+// and asphalt, tinted to the store's palette.
+
+const STORE_SETS: PbrName[] = ['brick', 'asphalt'];
 
 export interface SurfaceOpts {
   /** Tint multiplied over the texture's colour. */
@@ -21,7 +23,7 @@ export interface SurfaceOpts {
 }
 
 export function useSurface(kind: PbrName, repeat: [number, number], { color = '#ffffff', bright = 1, rotation = 0, noMap = false, normal = 1 }: SurfaceOpts = {}) {
-  const t = usePbr(kind, repeat, 'cafe', rotation);
+  const t = usePbr(kind, repeat, STORE_SETS.includes(kind) ? 'store' : 'cafe', rotation);
   return useMemo(
     () =>
       new THREE.MeshStandardMaterial({

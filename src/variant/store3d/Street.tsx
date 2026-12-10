@@ -4,13 +4,19 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { TimeOfDay } from '@/scene-core/scene/scene-types';
+import { usePbr } from '../cafe3d/pbr';
 import { DISPLAY, DOOR, FACADE_HEIGHT, HALF_W, SHOP, STREET } from './store-data';
-import { asphalt, iconSign, paving, shopSign, shutter, windows } from './store-textures';
+import { awning, doorCard, iconSign, paving, shopSign, shutter, valance, windows } from './store-textures';
+import { useSurface } from './surfaces';
 import { glow, TBox, TCyl, paint } from './paint';
 
-const WALL = '#e8c9a3';
 const TRIM = '#4a3326';
+/** Cream paint on the shopfront's frames and mouldings. */
+const FRAME = '#e3d6b8';
 const KERB = 0.12;
+/** World metres per repeat of the brick and board textures (see TBox `tile`). */
+const BRICK = 1.1;
+const BOARDS = 1.4;
 
 /** Sky dome: a painted gradient, dusk by day and deep violet by night. */
 function Sky({ time }: { time: TimeOfDay }) {
@@ -47,50 +53,50 @@ function Sky({ time }: { time: TimeOfDay }) {
 }
 
 /** The glass door: hinged on its left edge, it swings into the shop as `open` goes 0 → 1. */
-function Door({ open }: { open: React.RefObject<number> }) {
+function Door({ open, card }: { open: React.RefObject<number>; card: THREE.Texture }) {
   const hinge = useRef<THREE.Group>(null);
   const w = DOOR.x1 - DOOR.x0;
   useFrame(() => {
     if (hinge.current) hinge.current.rotation.y = (open.current ?? 0) * 1.45;
   });
-  const glass = useMemo(() => new THREE.MeshBasicMaterial({ color: '#9fe6f0', transparent: true, opacity: 0.18, depthWrite: false }), []);
+  const glass = useMemo(() => new THREE.MeshBasicMaterial({ color: '#cfe3df', transparent: true, opacity: 0.14, depthWrite: false }), []);
   return (
     <group ref={hinge} position={[DOOR.x0, 0, 0.02]}>
-      {/* frame */}
-      <TBox p={[w / 2, DOOR.height - 0.04, 0]} s={[w, 0.08, 0.06]} c={TRIM} />
-      <TBox p={[w / 2, 0.04, 0]} s={[w, 0.08, 0.06]} c={TRIM} />
-      <TBox p={[0.04, DOOR.height / 2, 0]} s={[0.08, DOOR.height, 0.06]} c={TRIM} />
-      <TBox p={[w - 0.04, DOOR.height / 2, 0]} s={[0.08, DOOR.height, 0.06]} c={TRIM} />
-      <mesh position={[w / 2, DOOR.height / 2, 0]} material={glass}>
-        <planeGeometry args={[w - 0.16, DOOR.height - 0.16]} />
+      {/* frame, and a solid kick panel at the foot */}
+      <TBox p={[w / 2, DOOR.height - 0.04, 0]} s={[w, 0.08, 0.06]} c={FRAME} />
+      <TBox p={[w / 2, 0.2, 0]} s={[w, 0.4, 0.06]} c={FRAME} />
+      <TBox p={[0.04, DOOR.height / 2, 0]} s={[0.08, DOOR.height, 0.06]} c={FRAME} />
+      <TBox p={[w - 0.04, DOOR.height / 2, 0]} s={[0.08, DOOR.height, 0.06]} c={FRAME} />
+      <mesh position={[w / 2, (DOOR.height + 0.4) / 2, 0]} material={glass}>
+        <planeGeometry args={[w - 0.16, DOOR.height - 0.48]} />
       </mesh>
-      {/* push bar and an OPEN plate */}
-      <TBox p={[w - 0.16, 1.05, 0.05]} s={[0.04, 0.5, 0.04]} c="#d9dde6" />
-      <TBox p={[w / 2, 1.55, 0.035]} s={[0.4, 0.14, 0.01]} mat={glow('#b5615a', 1.6)} />
+      {/* brass push plate and the OPEN card on its string */}
+      <TBox p={[w - 0.16, 1.05, 0.04]} s={[0.07, 0.3, 0.01]} c="#b08a4a" surf={{ metal: 0.7, rough: 0.35 }} />
+      <mesh position={[w / 2, 1.62, 0.04]} rotation={[0, 0, 0.03]} material={paint('#ffffff', card)}>
+        <planeGeometry args={[0.36, 0.18]} />
+      </mesh>
     </group>
   );
 }
 
 /** A neighbour's shopfront with its shutter down (or lit and open), and two storeys of flats above. */
-function Neighbour({ x0, x1, seed, lit, icon, sign }: { x0: number; x1: number; seed: number; lit: boolean; icon: 'bowl' | 'cup' | 'star'; sign: string }) {
+function Neighbour({ x0, x1, seed, lit, icon, sign, brick }: { x0: number; x1: number; seed: number; lit: boolean; icon: 'bowl' | 'cup' | 'star'; sign: string; brick: THREE.Material }) {
   const w = x1 - x0;
   const cx = (x0 + x1) / 2;
-  const T = useMemo(
-    () => ({ win: windows(seed, Math.round(w / 1.4), 3, seed % 2 ? '#c9a8a0' : '#a8b4c9'), shut: shutter(seed), sign: iconSign(icon, sign) }),
-    [seed, w, icon, sign],
-  );
+  const T = useMemo(() => ({ win: windows(seed, Math.round(w / 1.4), 3), shut: shutter(seed), sign: iconSign(icon, sign) }), [seed, w, icon, sign]);
+  const win = useMemo(() => new THREE.MeshStandardMaterial({ map: T.win, alphaTest: 0.5, roughness: 0.6 }), [T.win]);
   const h = FACADE_HEIGHT + (seed % 3) * 0.9;
   return (
     <group>
-      <TBox p={[cx, h / 2, -2]} s={[w, h, 4]} c={seed % 2 ? '#d9b8a8' : '#b8c3d9'} />
-      <mesh position={[cx, (SHOP.height + h) / 2, 0.01]} material={paint('#ffffff', T.win)}>
+      <TBox p={[cx, h / 2, -2]} s={[w, h, 4]} mat={brick} tile={BRICK} />
+      <mesh position={[cx, (SHOP.height + h) / 2, 0.01]} material={win}>
         <planeGeometry args={[w - 0.2, h - SHOP.height - 0.2]} />
       </mesh>
       {/* ground floor: shutter or a lit front */}
-      <mesh position={[cx, 1.35, 0.01]} material={lit ? glow('#ffcf8a', 0.9) : paint('#ffffff', T.shut)}>
+      <mesh position={[cx, 1.35, 0.01]} material={lit ? glow('#ffcf8a', 0.9) : paint('#ffffff', T.shut, { metal: 0.4, rough: 0.6 })}>
         <planeGeometry args={[w - 1.2, 2.5]} />
       </mesh>
-      <TBox p={[cx, 2.95, 0.25]} s={[w - 0.8, 0.5, 0.3]} mat={glow('#ffffff', 1.1, T.sign)} />
+      <TBox p={[cx, 2.95, 0.25]} s={[w - 0.8, 0.5, 0.3]} mat={lit ? glow('#ffffff', 0.85, T.sign) : paint('#ffffff', T.sign)} />
       <TBox p={[cx, SHOP.height + 0.05, 0.15]} s={[w, 0.12, 0.3]} c={TRIM} />
     </group>
   );
@@ -101,7 +107,7 @@ function Vending({ x }: { x: number }) {
   return (
     <group position={[x, KERB, 0.45]}>
       <TBox p={[0, 0.95, 0]} s={[0.9, 1.9, 0.7]} c="#9e4a48" />
-      <TBox p={[0, 1.2, 0.351]} s={[0.7, 0.9, 0.01]} mat={glow('#e8f6ff', 1.2)} />
+      <TBox p={[0, 1.2, 0.351]} s={[0.7, 0.9, 0.01]} mat={glow('#e8f6ff', 0.9)} />
       {[0, 1, 2].map((r) =>
         [0, 1, 2, 3].map((k) => <TBox key={`${r}${k}`} p={[-0.24 + k * 0.16, 1.48 - r * 0.28, 0.36]} s={[0.1, 0.2, 0.02]} c={['#d1a447', '#5f8f88', '#c0703f', '#6f5a73'][(r + k) % 4]} />),
       )}
@@ -151,73 +157,167 @@ function Lamp({ x, z, night }: { x: number; z: number; night: boolean }) {
   );
 }
 
+/** A gooseneck lamp over the shop sign: a bent arm from the wall and an enamel shade. */
+function Gooseneck({ x, night }: { x: number; night: boolean }) {
+  const top = SHOP.height + 0.9;
+  const arm = useMemo(
+    () => new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(x, top, 0.36), new THREE.Vector3(x, top + 0.42, 0.42), new THREE.Vector3(x, top + 0.3, 0.82)), 16, 0.012, 6),
+    [x, top],
+  );
+  const metal = paint('#2f4a44', null, { metal: 0.5, rough: 0.45 });
+  return (
+    <group>
+      <mesh geometry={arm} material={metal} />
+      <TBox p={[x, top, 0.36]} s={[0.08, 0.08, 0.02]} c="#2f4a44" surf={{ metal: 0.5, rough: 0.45 }} />
+      <group position={[x, top + 0.26, 0.84]} rotation={[-0.55, 0, 0]}>
+        <mesh material={metal}>
+          <cylinderGeometry args={[0.03, 0.1, 0.12, 14, 1, true]} />
+        </mesh>
+        <mesh position={[0, -0.04, 0]} material={glow('#ffe6b0', night ? 2.4 : 0.7)}>
+          <sphereGeometry args={[0.03, 10, 8]} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
 export default function Street({ time, door }: { time: TimeOfDay; door: React.RefObject<number> }) {
   const night = time === 'night';
-  const T = useMemo(() => ({ sign: shopSign(), road: asphalt(), pave: paving(), flats: windows(11, 5, 3, '#e8c9a3') }), []);
+  const T = useMemo(
+    () => ({ sign: shopSign(), pave: paving(), flats: windows(11, 5, 3), awning: awning(), valance: valance(), card: doorCard() }),
+    [],
+  );
   const W = HALF_W;
   const depth = 0.25;
   const roadZ = STREET.pavement;
   const roadEnd = roadZ + STREET.road;
+  const displayW = DISPLAY.x1 - DISPLAY.x0;
+
+  // Old red brick on the building, a sootier brick next door, the shopfront in
+  // painted boards, asphalt in the road and its grain in the paving slabs.
+  const M = {
+    brick: useSurface('brick', [1, 1], { color: '#f0cdb6' }),
+    brickNext: useSurface('brick', [1, 1], { color: '#c9bcb0' }),
+    timber: useSurface('beam', [1, 1], { color: '#4f7a70', bright: 1.2 }),
+    plaster: useSurface('wall', [1, 1], { color: '#f3dcb4', bright: 1.45 }),
+    road: useSurface('asphalt', [10, 1.9], { color: '#9a9aa0' }),
+  };
+  const grain = usePbr('asphalt', [24, 1.6], 'store');
+  const pave = useMemo(
+    () => new THREE.MeshStandardMaterial({ map: T.pave, normalMap: grain.normalMap, roughnessMap: grain.roughnessMap, color: '#f2ece2' }),
+    [T.pave, grain],
+  );
+  const flats = useMemo(() => new THREE.MeshStandardMaterial({ map: T.flats, alphaTest: 0.5, roughness: 0.6 }), [T.flats]);
+  const canvas = useMemo(() => new THREE.MeshStandardMaterial({ map: T.awning, roughness: 0.9 }), [T.awning]);
+  const frill = useMemo(() => {
+    const map = T.valance.clone();
+    map.repeat.set((displayW + 0.4) / 1.0, 1);
+    map.needsUpdate = true;
+    return new THREE.MeshStandardMaterial({ map, alphaTest: 0.5, roughness: 0.9, side: THREE.DoubleSide });
+  }, [T.valance, displayW]);
+
+  // The front wall: pieces left of the door, over it, between door and window,
+  // under and over the window, and right of it.
+  const front: [[number, number, number], [number, number, number]][] = [
+    [[(-W + DOOR.x0) / 2, SHOP.height / 2, -depth / 2], [DOOR.x0 + W, SHOP.height, depth]],
+    [[(DOOR.x0 + DOOR.x1) / 2, (DOOR.height + SHOP.height) / 2, -depth / 2], [DOOR.x1 - DOOR.x0, SHOP.height - DOOR.height, depth]],
+    [[(DOOR.x1 + DISPLAY.x0) / 2, SHOP.height / 2, -depth / 2], [DISPLAY.x0 - DOOR.x1, SHOP.height, depth]],
+    [[(DISPLAY.x0 + DISPLAY.x1) / 2, DISPLAY.sill / 2, -depth / 2], [displayW, DISPLAY.sill, depth]],
+    [[(DISPLAY.x0 + DISPLAY.x1) / 2, (DISPLAY.head + SHOP.height) / 2, -depth / 2], [displayW, SHOP.height - DISPLAY.head, depth]],
+    [[(DISPLAY.x1 + W) / 2, SHOP.height / 2, -depth / 2], [W - DISPLAY.x1, SHOP.height, depth]],
+  ];
+
+  // The awning hangs from above the window, tilted down 0.42 rad toward the
+  // street; its front edge (where the valance hangs) works out from that.
+  const awningAt: [number, number, number] = [(DISPLAY.x0 + DISPLAY.x1) / 2, DISPLAY.head + 0.3, 0.45];
+  const edgeY = awningAt[1] - 0.5 * Math.sin(0.42);
+  const edgeZ = awningAt[2] + 0.5 * Math.cos(0.42);
 
   return (
     <group>
       <Sky time={time} />
 
-      {/* Ground: pavement, kerb, road, far pavement */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, KERB, roadZ / 2]} material={paint('#ffffff', T.pave)}>
+      {/* Ground: pavement, kerb, road with its dashes, far pavement */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, KERB, roadZ / 2]} material={pave} receiveShadow>
         <planeGeometry args={[40, roadZ]} />
       </mesh>
-      <TBox p={[0, KERB / 2, roadZ]} s={[40, KERB, 0.18]} c="#9a9ca8" />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, roadZ + STREET.road / 2]} material={paint('#ffffff', T.road)}>
+      <TBox p={[0, KERB / 2, roadZ]} s={[40, KERB, 0.18]} c="#a8a39a" />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, roadZ + STREET.road / 2]} material={M.road} receiveShadow>
         <planeGeometry args={[40, STREET.road]} />
       </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, KERB, roadEnd + STREET.farPavement / 2]} material={paint('#ffffff', T.pave)}>
+      {Array.from({ length: 10 }, (_, i) => (
+        <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[-18 + i * 4, 0.004, roadZ + STREET.road / 2]} material={paint('#d8d0b8', null, { rough: 0.9 })}>
+          <planeGeometry args={[1.6, 0.12]} />
+        </mesh>
+      ))}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, KERB, roadEnd + STREET.farPavement / 2]} material={pave}>
         <planeGeometry args={[40, STREET.farPavement]} />
       </mesh>
 
-      {/* The shop's front wall, around the door and the display window */}
-      <TBox cast p={[(-W + DOOR.x0) / 2, SHOP.height / 2, -depth / 2]} s={[DOOR.x0 + W, SHOP.height, depth]} c={WALL} />
-      <TBox cast p={[(DOOR.x0 + DOOR.x1) / 2, (DOOR.height + SHOP.height) / 2, -depth / 2]} s={[DOOR.x1 - DOOR.x0, SHOP.height - DOOR.height, depth]} c={WALL} />
-      <TBox cast p={[(DOOR.x1 + DISPLAY.x0) / 2, SHOP.height / 2, -depth / 2]} s={[DISPLAY.x0 - DOOR.x1, SHOP.height, depth]} c={WALL} />
-      <TBox cast p={[(DISPLAY.x0 + DISPLAY.x1) / 2, DISPLAY.sill / 2, -depth / 2]} s={[DISPLAY.x1 - DISPLAY.x0, DISPLAY.sill, depth]} c={TRIM} />
-      <TBox cast p={[(DISPLAY.x0 + DISPLAY.x1) / 2, (DISPLAY.head + SHOP.height) / 2, -depth / 2]} s={[DISPLAY.x1 - DISPLAY.x0, SHOP.height - DISPLAY.head, depth]} c={WALL} />
-      <TBox cast p={[(DISPLAY.x1 + W) / 2, SHOP.height / 2, -depth / 2]} s={[W - DISPLAY.x1, SHOP.height, depth]} c={WALL} />
-      {/* window and door frames, inked */}
-      <TBox cast p={[(DISPLAY.x0 + DISPLAY.x1) / 2, DISPLAY.head, 0.02]} s={[DISPLAY.x1 - DISPLAY.x0 + 0.1, 0.08, 0.08]} c={TRIM} />
-      <TBox cast p={[(DISPLAY.x0 + DISPLAY.x1) / 2, DISPLAY.sill, 0.02]} s={[DISPLAY.x1 - DISPLAY.x0 + 0.1, 0.08, 0.12]} c={TRIM} />
+      {/* The shopfront in painted boards around the door and the display window, plaster on the inside */}
+      {front.map(([p, sz], i) => (
+        <group key={i}>
+          <TBox cast p={p} s={sz} mat={M.timber} tile={BOARDS} />
+          <TBox p={[p[0], p[1], -depth - 0.01]} s={[sz[0], sz[1], 0.02]} mat={M.plaster} tile={2.5} />
+        </group>
+      ))}
+      {/* Pilasters at the corners and a cream moulding round the window and door */}
+      {[-W + 0.12, W - 0.12].map((x) => (
+        <TBox key={x} p={[x, SHOP.height / 2, 0.03]} s={[0.24, SHOP.height, 0.1]} c={FRAME} />
+      ))}
+      <TBox p={[(DISPLAY.x0 + DISPLAY.x1) / 2, DISPLAY.sill * 0.5, 0.01]} s={[displayW - 0.3, DISPLAY.sill * 0.55, 0.03]} c="#3f6a60" />
+      <TBox cast p={[(DISPLAY.x0 + DISPLAY.x1) / 2, DISPLAY.head, 0.02]} s={[displayW + 0.1, 0.08, 0.08]} c={FRAME} />
+      <TBox cast p={[(DISPLAY.x0 + DISPLAY.x1) / 2, DISPLAY.sill, 0.02]} s={[displayW + 0.1, 0.08, 0.12]} c={FRAME} />
       {[DISPLAY.x0, (DISPLAY.x0 + DISPLAY.x1) / 2, DISPLAY.x1].map((x) => (
-        <TBox cast key={x} p={[x, (DISPLAY.sill + DISPLAY.head) / 2, 0.02]} s={[0.08, DISPLAY.head - DISPLAY.sill, 0.08]} c={TRIM} />
+        <TBox cast key={x} p={[x, (DISPLAY.sill + DISPLAY.head) / 2, 0.02]} s={[0.08, DISPLAY.head - DISPLAY.sill, 0.08]} c={FRAME} />
       ))}
       <mesh position={[(DISPLAY.x0 + DISPLAY.x1) / 2, (DISPLAY.sill + DISPLAY.head) / 2, -0.05]}>
-        <planeGeometry args={[DISPLAY.x1 - DISPLAY.x0, DISPLAY.head - DISPLAY.sill]} />
-        <meshBasicMaterial color="#9fe6f0" transparent opacity={0.12} depthWrite={false} />
+        <planeGeometry args={[displayW, DISPLAY.head - DISPLAY.sill]} />
+        <meshBasicMaterial color="#cfe3df" transparent opacity={0.1} depthWrite={false} />
       </mesh>
-      <TBox cast p={[DOOR.x0 - 0.05, DOOR.height / 2, 0.02]} s={[0.08, DOOR.height, 0.1]} c={TRIM} />
-      <TBox cast p={[DOOR.x1 + 0.05, DOOR.height / 2, 0.02]} s={[0.08, DOOR.height, 0.1]} c={TRIM} />
-      <TBox cast p={[(DOOR.x0 + DOOR.x1) / 2, DOOR.height + 0.04, 0.02]} s={[DOOR.x1 - DOOR.x0 + 0.18, 0.08, 0.1]} c={TRIM} />
-      <Door open={door} />
+      <TBox cast p={[DOOR.x0 - 0.05, DOOR.height / 2, 0.02]} s={[0.08, DOOR.height, 0.1]} c={FRAME} />
+      <TBox cast p={[DOOR.x1 + 0.05, DOOR.height / 2, 0.02]} s={[0.08, DOOR.height, 0.1]} c={FRAME} />
+      <TBox cast p={[(DOOR.x0 + DOOR.x1) / 2, DOOR.height + 0.04, 0.02]} s={[DOOR.x1 - DOOR.x0 + 0.18, 0.08, 0.1]} c={FRAME} />
+      <Door open={door} card={T.card} />
 
-      {/* Awning over the window, the sign above it all */}
-      <group position={[(DISPLAY.x0 + DISPLAY.x1) / 2, DISPLAY.head + 0.3, 0.45]} rotation={[0.42, 0, 0]}>
-        <TBox cast p={[0, 0, 0]} s={[DISPLAY.x1 - DISPLAY.x0 + 0.4, 0.06, 1.0]} c="#b5615a" />
+      {/* Striped canvas awning over the window, its scalloped valance hanging at the front */}
+      <group position={awningAt} rotation={[0.42, 0, 0]}>
+        <TBox cast p={[0, 0, 0]} s={[displayW + 0.4, 0.03, 1.0]} mat={canvas} tile={1.0} />
       </group>
-      <TBox cast p={[0, SHOP.height + 0.45, 0.22]} s={[SHOP.width - 0.4, 0.9, 0.25]} c="#2a1d16" />
-      <mesh position={[0, SHOP.height + 0.45, 0.35]} material={glow('#ffffff', 1.25, T.sign)}>
+      <mesh position={[awningAt[0], edgeY - 0.1, edgeZ]} material={frill}>
+        <planeGeometry args={[displayW + 0.4, 0.2]} />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[awningAt[0] + s * (displayW / 2 + 0.15), awningAt[1] - 0.25, 0.55]} rotation={[-0.75, 0, 0]} material={paint('#2e2a27', null, { metal: 0.6, rough: 0.4 })}>
+          <cylinderGeometry args={[0.01, 0.01, 0.95, 5]} />
+        </mesh>
+      ))}
+
+      {/* The painted sign board along the fascia, gooseneck lamps over it */}
+      <TBox cast p={[0, SHOP.height + 0.45, 0.22]} s={[SHOP.width - 0.4, 0.9, 0.25]} c="#3e2a1c" />
+      <mesh position={[0, SHOP.height + 0.45, 0.35]} material={paint('#ffffff', T.sign, { rough: 0.7 })}>
         <planeGeometry args={[SHOP.width - 0.6, 0.78]} />
       </mesh>
-      {night && <pointLight position={[0, SHOP.height + 0.2, 1.4]} color="#d1a447" intensity={3.5} distance={4} decay={1.8} />}
-      {/* Flats upstairs */}
-      <TBox cast p={[0, (SHOP.height + FACADE_HEIGHT) / 2 + 0.45, -SHOP.depth / 2]} s={[SHOP.width, FACADE_HEIGHT - SHOP.height - 0.9, SHOP.depth]} c={WALL} />
-      <mesh position={[0, (SHOP.height + 0.9 + FACADE_HEIGHT) / 2 + 0.0, 0.01]} material={paint('#ffffff', T.flats)}>
+      <TBox p={[0, SHOP.height + 0.93, 0.25]} s={[SHOP.width - 0.2, 0.06, 0.32]} c={FRAME} />
+      {[-2.2, 0, 2.2].map((x) => (
+        <Gooseneck key={x} x={x} night={night} />
+      ))}
+      {night && <pointLight position={[0, SHOP.height + 0.9, 1.0]} color="#ffd9a0" intensity={4} distance={4.5} decay={1.8} />}
+      {/* At night the shop's light spills out of the window onto the boards and the pavement */}
+      {night && <pointLight position={[(DISPLAY.x0 + DISPLAY.x1) / 2 - 0.8, 1.5, 0.9]} color="#ffc98a" intensity={3.2} distance={5} decay={1.6} />}
+
+      {/* Flats upstairs: brick, the windows laid over it */}
+      <TBox cast p={[0, (SHOP.height + FACADE_HEIGHT) / 2 + 0.45, -SHOP.depth / 2]} s={[SHOP.width, FACADE_HEIGHT - SHOP.height - 0.9, SHOP.depth]} mat={M.brick} tile={BRICK} />
+      <mesh position={[0, (SHOP.height + 0.9 + FACADE_HEIGHT) / 2 + 0.0, 0.01]} material={flats}>
         <planeGeometry args={[SHOP.width - 0.3, FACADE_HEIGHT - SHOP.height - 1.1]} />
       </mesh>
       <TBox cast p={[0, FACADE_HEIGHT + 0.5, -SHOP.depth / 2]} s={[SHOP.width + 0.2, 0.15, SHOP.depth + 0.2]} c={TRIM} />
 
       {/* Neighbours, pavement furniture, a pole and a lamp */}
-      <Neighbour x0={-W - 6} x1={-W} seed={4} lit={false} icon="bowl" sign="#9e4a48" />
-      <Neighbour x0={W} x1={W + 5.5} seed={9} lit icon="cup" sign="#5f8f88" />
-      <Neighbour x0={W + 5.5} x1={W + 11} seed={2} lit={false} icon="star" sign="#6f5a73" />
-      <Neighbour x0={-W - 12} x1={-W - 6} seed={6} lit icon="star" sign="#c0703f" />
+      <Neighbour x0={-W - 6} x1={-W} seed={4} lit={false} icon="bowl" sign="#9e4a48" brick={M.brickNext} />
+      <Neighbour x0={W} x1={W + 5.5} seed={9} lit icon="cup" sign="#5f8f88" brick={M.brick} />
+      <Neighbour x0={W + 5.5} x1={W + 11} seed={2} lit={false} icon="star" sign="#6f5a73" brick={M.brickNext} />
+      <Neighbour x0={-W - 12} x1={-W - 6} seed={6} lit icon="star" sign="#c0703f" brick={M.brick} />
       <Vending x={W + 0.7} />
       <Pole x={-W - 0.5} z={roadZ - 0.25} />
       <Lamp x={W + 3.2} z={roadZ - 0.3} night={night} />

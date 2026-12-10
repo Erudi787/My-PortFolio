@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import { useTexture } from '@react-three/drei';
 
 // CC0 PBR sets from Poly Haven, shrunk to 512px WebP in /public/textures/<dir>
-// (the cafe's sets are in /textures/cafe; the video store reuses them).
-export type PbrName = 'floor' | 'wall' | 'velvet' | 'beam';
+// (the cafe's sets are in /textures/cafe; the video store reuses them and
+// adds its street's brick and asphalt in /textures/store).
+export type PbrName = 'floor' | 'wall' | 'velvet' | 'beam' | 'brick' | 'asphalt';
 
 /**
  * A set's colour, normal and roughness maps, tiled `repeat` times and turned

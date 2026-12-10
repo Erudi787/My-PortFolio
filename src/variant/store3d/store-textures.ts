@@ -156,31 +156,101 @@ function wood(g: CanvasRenderingContext2D, w: number, h: number, seed: number, b
   for (let y = board; y < h - 1; y += board) g.fillRect(0, y - 1, w, 2);
 }
 
-/** The shop sign: the site's label in chunky type over a tape icon, yellow on ink. */
+/**
+ * The shop sign: a long painted board, the name sign-written in gilt with a
+ * drop shadow, a line of small print under it, the paint weathered.
+ */
 export function shopSign() {
-  const { c, g } = canvas(1024, 256);
-  g.fillStyle = '#2a1d16';
-  g.fillRect(0, 0, 1024, 256);
-  g.strokeStyle = '#d1a447';
-  g.lineWidth = 10;
-  g.strokeRect(14, 14, 996, 228);
-  // Tape icon
-  g.fillStyle = '#d1a447';
-  g.fillRect(56, 70, 170, 116);
-  g.fillStyle = '#2a1d16';
-  g.beginPath();
-  g.arc(104, 128, 24, 0, Math.PI * 2);
-  g.arc(178, 128, 24, 0, Math.PI * 2);
-  g.fill();
-  g.fillRect(96, 160, 90, 14);
-  // Name
-  g.fillStyle = '#d1a447';
-  g.font = '900 112px "Arial Black", Impact, sans-serif';
+  const w = 1024;
+  const h = 128;
+  const { c, g } = canvas(w, h);
+  wood(g, w, h, 91, '#5a3b26');
+  const m = 8;
+  g.fillStyle = '#2f4a44';
+  g.fillRect(m, m, w - m * 2, h - m * 2);
+  g.strokeStyle = '#c9a45c';
+  g.lineWidth = 2;
+  g.strokeRect(m + 7, m + 7, w - (m + 7) * 2, h - (m + 7) * 2);
+  g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText(vocab.place.toUpperCase(), 262, 112);
-  g.fillStyle = '#b5615a';
-  g.font = '800 40px "Arial Black", Impact, sans-serif';
-  g.fillText('VIDEO  ·  RENTAL  ·  OPEN LATE', 266, 196);
+  const name = vocab.place.toUpperCase();
+  let size = 60;
+  const font = (px: number) => `700 ${px}px Georgia, "Times New Roman", serif`;
+  g.font = font(size);
+  while (g.measureText(name).width > w * 0.62 && size > 24) {
+    size -= 2;
+    g.font = font(size);
+  }
+  // Drop shade, then the gilt.
+  g.fillStyle = 'rgba(15,10,6,0.7)';
+  g.fillText(name, w / 2 + 3, 54 + 3);
+  const gilt = g.createLinearGradient(0, 54 - size / 2, 0, 54 + size / 2);
+  gilt.addColorStop(0, '#f3dc9a');
+  gilt.addColorStop(0.5, '#c9a045');
+  gilt.addColorStop(1, '#e8c879');
+  g.fillStyle = gilt;
+  g.fillText(name, w / 2, 54);
+  g.fillStyle = '#e8dcc0';
+  g.font = '700 17px Georgia, "Times New Roman", serif';
+  g.fillText('V I D E O   R E N T A L   ·   O P E N   L A T E', w / 2, 100);
+  age(g, w, h, 92, { fade: 0.12, creases: 0, edges: 0.9 });
+  return tex(c);
+}
+
+/** Awning canvas: faded cream and brick-red stripes, weathered. Tiles across. */
+export function awning() {
+  const { c, g } = canvas(256, 256);
+  for (let i = 0; i < 4; i++) {
+    g.fillStyle = i % 2 ? '#e9dcc0' : '#9e4a3c';
+    g.fillRect(i * 64, 0, 64, 256);
+  }
+  age(g, 256, 256, 33, { fade: 0.16, creases: 0, edges: 0.4 });
+  const r = rng(34);
+  // Rain streaks down the canvas.
+  for (let i = 0; i < 30; i++) {
+    g.fillStyle = 'rgba(40,28,20,0.08)';
+    g.fillRect(r() * 256, r() * 200, 1 + r() * 2, 30 + r() * 60);
+  }
+  return tex(c, [1, 1]);
+}
+
+/** The awning's scalloped valance: the same stripes, cut into a wave along the bottom (alpha). */
+export function valance() {
+  const { c, g } = canvas(256, 64);
+  for (let i = 0; i < 4; i++) {
+    g.fillStyle = i % 2 ? '#e9dcc0' : '#9e4a3c';
+    g.fillRect(i * 64, 0, 64, 64);
+  }
+  age(g, 256, 64, 35, { fade: 0.16, creases: 0, edges: 0 });
+  g.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 4; i++) {
+    g.beginPath();
+    g.ellipse(i * 64 + 64, 64, 32, 22, 0, Math.PI, 0);
+    g.lineTo(i * 64 + 96, 64);
+    g.lineTo(i * 64 + 32, 64);
+    g.fill();
+  }
+  g.globalCompositeOperation = 'source-over';
+  return tex(c, [1, 1]);
+}
+
+/** A card hung in the door: OPEN in hand-painted red on yellowed board. */
+export function doorCard() {
+  const { c, g } = canvas(256, 128);
+  g.fillStyle = '#efe4c8';
+  g.fillRect(0, 0, 256, 128);
+  g.strokeStyle = '#9e4a3c';
+  g.lineWidth = 4;
+  g.strokeRect(10, 10, 236, 108);
+  g.fillStyle = '#9e4a3c';
+  g.font = '700 62px Georgia, "Times New Roman", serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText('OPEN', 128, 62);
+  g.font = '700 14px Georgia, "Times New Roman", serif';
+  g.fillStyle = '#4a3326';
+  g.fillText('PLEASE COME IN', 128, 104);
+  age(g, 256, 128, 71, { fade: 0.14, creases: 1, edges: 0.8 });
   return tex(c);
 }
 
@@ -222,17 +292,30 @@ export function poster(seed: number, wear: Aging = {}) {
   return tex(c);
 }
 
-/** Rows of windows on an upper storey: some lit, some dark, some with blinds. */
-export function windows(seed: number, cols: number, rows: number, wall: string) {
+/**
+ * Rows of windows on an upper storey: some lit, some dark, some with blinds.
+ * With no `wall` the gaps stay transparent, so the brick behind shows through.
+ */
+export function windows(seed: number, cols: number, rows: number, wall?: string) {
   const { c, g } = canvas(64 * cols, 96 * rows);
   const r = rng(seed);
-  g.fillStyle = wall;
-  g.fillRect(0, 0, c.width, c.height);
+  if (wall) {
+    g.fillStyle = wall;
+    g.fillRect(0, 0, c.width, c.height);
+  }
   for (let y = 0; y < rows; y++) {
     for (let x = 0; x < cols; x++) {
       const lit = r() > 0.45;
-      g.fillStyle = lit ? (r() > 0.5 ? '#ffcf7a' : '#ffe9b8') : '#22263a';
+      // Painted frame and a stone lintel, then the pane.
+      g.fillStyle = '#d8cbb0';
+      g.fillRect(x * 64 + 8, y * 96 + 8, 48, 7);
+      g.fillStyle = '#e6dcc6';
+      g.fillRect(x * 64 + 10, y * 96 + 14, 44, 60);
+      g.fillStyle = lit ? (r() > 0.5 ? '#ffcf7a' : '#ffe9b8') : '#2b2a2c';
       g.fillRect(x * 64 + 12, y * 96 + 16, 40, 56);
+      g.fillStyle = '#e6dcc6';
+      g.fillRect(x * 64 + 31, y * 96 + 16, 2, 56);
+      g.fillRect(x * 64 + 12, y * 96 + 42, 40, 2);
       if (lit && r() > 0.5) {
         g.fillStyle = 'rgba(0,0,0,0.25)';
         for (let b = 0; b < 4; b++) g.fillRect(x * 64 + 12, y * 96 + 18 + b * 14, 40, 5);
@@ -263,27 +346,20 @@ export function shutter(seed: number) {
   return tex(c);
 }
 
-/** Wet asphalt with lane marks. */
-export function asphalt() {
-  const { c, g } = canvas(512, 512);
-  g.fillStyle = '#2c2d38';
-  g.fillRect(0, 0, 512, 512);
-  const r = rng(3);
-  for (let i = 0; i < 900; i++) {
-    g.fillStyle = r() > 0.5 ? '#34354a' : '#26273a';
-    g.fillRect(r() * 512, r() * 512, 2, 2);
-  }
-  g.fillStyle = '#e9e2c9';
-  for (let x = 0; x < 512; x += 128) g.fillRect(x + 20, 250, 70, 10);
-  return tex(c, [6, 1]);
-}
-
 /** Paving slabs. */
 export function paving() {
   const { c, g } = canvas(256, 256);
-  g.fillStyle = '#7d7f8c';
+  g.fillStyle = '#a39d93';
   g.fillRect(0, 0, 256, 256);
-  g.strokeStyle = '#5f6170';
+  // Slabs a shade apart from each other, as old paving is.
+  const r = rng(57);
+  for (let y = 0; y < 256; y += 64) {
+    for (let x = 0; x < 256; x += 64) {
+      g.fillStyle = `rgba(${r() < 0.5 ? '255,245,225' : '40,30,20'},${0.04 + r() * 0.08})`;
+      g.fillRect(x, y, 64, 64);
+    }
+  }
+  g.strokeStyle = '#6f6a62';
   g.lineWidth = 4;
   for (let i = 0; i <= 256; i += 64) {
     g.beginPath();
