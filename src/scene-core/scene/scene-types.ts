@@ -52,13 +52,18 @@ export function paletteFor(state: SceneState): string {
   return `${state.season}-${state.time === 'day' ? 'morning' : 'night'}`;
 }
 
-// Apply a change and keep the one invalid pairing out: meteors only happen at
-// night. Choosing meteors moves time to night; choosing day while meteors are
-// showing swaps the weather to clear.
+// Apply a change and keep the invalid pairings out. Meteors only happen at
+// night: choosing meteors moves time to night; choosing day while meteors are
+// showing swaps the weather to clear. Snow only falls in winter: choosing snow
+// moves the season to winter; choosing another season while it snows clears it.
 export function applyPatch(state: SceneState, patch: Partial<SceneState>): SceneState {
   const next = { ...state, ...patch };
   if (next.weather === 'meteors' && next.time === 'day') {
     if (patch.weather === 'meteors') next.time = 'night';
+    else next.weather = 'clear';
+  }
+  if (next.weather === 'snow' && next.season !== 'winter') {
+    if (patch.weather === 'snow') next.season = 'winter';
     else next.weather = 'clear';
   }
   return next;
@@ -67,10 +72,7 @@ export function applyPatch(state: SceneState, patch: Partial<SceneState>): Scene
 // Random season and weather for a first visit. `rand` returns [0, 1).
 export function randomScene(rand: () => number, hour: number): SceneState {
   const time = timeFromHour(hour);
-  const weathers = time === 'night' ? WEATHERS : WEATHERS.filter((w) => w !== 'meteors');
-  return {
-    season: SEASONS[Math.floor(rand() * SEASONS.length)],
-    weather: weathers[Math.floor(rand() * weathers.length)],
-    time,
-  };
+  const season = SEASONS[Math.floor(rand() * SEASONS.length)];
+  const weathers = WEATHERS.filter((w) => (w !== 'meteors' || time === 'night') && (w !== 'snow' || season === 'winter'));
+  return { season, weather: weathers[Math.floor(rand() * weathers.length)], time };
 }

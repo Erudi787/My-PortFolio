@@ -77,4 +77,12 @@ style matching warm cafe lighting, full body, no text, about 1024 px tall.
    soft painterly illustration, muted warm palette, plain flat green background,
    full body including the chair."
 
-Save as `public/variants/cafe3d/barista.png` and `public/variants/cafe3d/reader.png`.
+3. **Server** (brings orders to your table; optional): "A cafe server walking,
+   seen from the side, carrying a round dark wooden tray at chest height with both
+   hands, cream shirt and brown canvas apron, warm lamplight, soft painterly
+   illustration, muted warm palette, plain flat green background, full body."
+   The server walks and turns, so a flat cut-out is always turned to face you; if
+   that reads wrong, the 3D figure stays.
+
+Save as `public/variants/cafe3d/barista.png`, `public/variants/cafe3d/reader.png`
+and (optional) `public/variants/cafe3d/server.png`.

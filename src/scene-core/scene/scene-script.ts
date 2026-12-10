@@ -26,7 +26,7 @@ season=stored.season;weather=stored.weather;
 if(stored.time==='day'||stored.time==='night')time=stored.time;
 }else{
 season=pick(S);
-weather=pick(auto==='night'?W:W.filter(function(w){return w!=='meteors'}));
+weather=pick(W.filter(function(w){return(w!=='meteors'||auto==='night')&&(w!=='snow'||season==='winter')}));
 try{localStorage.setItem(KEY,JSON.stringify({season:season,weather:weather}))}catch(e){}
 }
 var q={};
@@ -38,6 +38,9 @@ if(urlTime)time=q.time;
 var t=time||auto;
 if(weather==='meteors'&&t==='day'){
 if(q.weather==='meteors'&&!urlTime)t='night';else weather='clear';
+}
+if(weather==='snow'&&season!=='winter'){
+if(q.weather==='snow'&&!has(S,q.season))season='winter';else weather='clear';
 }
 root.setAttribute('data-season',season);
 root.setAttribute('data-weather',weather);

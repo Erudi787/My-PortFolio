@@ -4,7 +4,6 @@ import { Fragment, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { Sparkles } from '@react-three/drei';
 import { Bloom, EffectComposer, N8AO, Noise, ToneMapping, Vignette } from '@react-three/postprocessing';
 import { BlendFunction, ToneMappingMode } from 'postprocessing';
 import { RotateCcw } from 'lucide-react';
@@ -38,6 +37,7 @@ import {
 import { ArcadePanel, ArcadeScreen } from './ArcadeScreen';
 import { JukeboxModel, JukeboxPlayer } from './Jukebox';
 import MenuBook from './MenuBook';
+import Motes from './Motes';
 import Delivery from './Orders';
 import { SECTIONS, type SectionId } from './pages';
 import Surface, { type Reading } from './Surface';
@@ -68,6 +68,7 @@ interface Journey {
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
+const MOTE_AREA: [number, number, number] = [6, 2.6, 10];
 const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 
 interface RigRefs {
@@ -302,9 +303,8 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
   const [station, setStation] = useState<StationId>('seat');
   const [moving, setMoving] = useState(false);
   const [arcadeOpen, setArcadeOpen] = useState(false);
-  // The jukebox: shown while you stand at it; mounted (and playing) from the first visit on.
+  // The jukebox: playing from the moment the room is up; its panel shows while you stand at it.
   const [jukeboxOpen, setJukeboxOpen] = useState(false);
-  const [jukeboxOn, setJukeboxOn] = useState(false);
   const [jukePlaying, setJukePlaying] = useState(false);
   // Music on: the room and the weather sit underneath it.
   useEffect(() => ambience.duck(jukePlaying ? 0.55 : 1), [jukePlaying]);
@@ -387,10 +387,7 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
       return;
     }
     if (at === 'arcade') setArcadeOpen(true);
-    if (at === 'jukebox') {
-      setJukeboxOn(true);
-      setJukeboxOpen(true);
-    }
+    if (at === 'jukebox') setJukeboxOpen(true);
     if (at === 'seat' && queued.current) {
       const q = queued.current;
       queued.current = null;
@@ -538,7 +535,7 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
             setLoaded(true);
           }} />
         </Suspense>
-        <Sparkles count={tier === 'high' ? 90 : 40} scale={[6, 2.4, 10]} position={[0, 1.5, 0]} size={2.2} speed={0.15} opacity={0.5} color="#ffe3b0" />
+        <Motes count={tier === 'high' ? 110 : 50} area={MOTE_AREA} center={[0, 0, 0]} />
         <EffectComposer multisampling={0} enableNormalPass={false}>
           {tier === 'high' ? <N8AO aoRadius={0.7} distanceFalloff={1} intensity={2.2} quality="performance" halfRes /> : <></>}
           <Bloom intensity={0.55} luminanceThreshold={0.8} luminanceSmoothing={0.25} mipmapBlur />
@@ -606,9 +603,10 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
         onMenu={openMenu}
         onOrder={order}
       />
-      {jukeboxOn && (
+      {loaded && (
         <JukeboxPlayer
           open={jukeboxOpen && station === 'jukebox' && !moving}
+          autoStart={loaded}
           soundOn={soundOn}
           onPlaying={setJukePlaying}
           onLeave={() => {

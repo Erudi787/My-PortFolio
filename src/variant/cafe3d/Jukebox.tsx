@@ -156,12 +156,15 @@ function pick(recent: string[]): Track {
 
 export function JukeboxPlayer({
   open,
+  autoStart,
   soundOn,
   onLeave,
   onPlaying,
 }: {
   /** You are standing at the jukebox: the player is shown. */
   open: boolean;
+  /** You have come in: start a song (on the first tap or key, if the browser needs one). */
+  autoStart: boolean;
   soundOn: boolean;
   onLeave: () => void;
   onPlaying: (playing: boolean) => void;
@@ -176,16 +179,49 @@ export function JukeboxPlayer({
   const [ready, setReady] = useState(false);
   const onPlayingRef = useRef(onPlaying);
   onPlayingRef.current = onPlaying;
-  const openRef = useRef(open);
-  openRef.current = open;
+  const soundRef = useRef(soundOn);
+  soundRef.current = soundOn;
+  // A change of track is in flight: further clicks and end-of-track checks wait
+  // until the new one reports that it is playing (or a few seconds pass).
+  const [switching, setSwitching] = useState(false);
+  const switchingRef = useRef(false);
+  const switchTimer = useRef(0);
+  const settle = () => {
+    switchingRef.current = false;
+    setSwitching(false);
+    window.clearTimeout(switchTimer.current);
+  };
+  const started = useRef(false);
+  const startTimer = useRef(0);
 
   const play = (t: Track) => {
+    if (switchingRef.current || !ctrl.current) return;
+    switchingRef.current = true;
+    setSwitching(true);
+    window.clearTimeout(switchTimer.current);
+    switchTimer.current = window.setTimeout(settle, 6000);
     recent.current = [t.uri, ...recent.current].slice(0, Math.min(6, TRACKS.length - 1));
     ended.current = false;
+    last.current = { position: 0, duration: 0 };
     setTrack(t);
-    ctrl.current?.loadUri(t.uri);
-    ctrl.current?.play();
+    ctrl.current.loadUri(t.uri);
+    ctrl.current.play();
   };
+
+  /** First song of the visit. If the browser refuses to play without a tap, try again on the next one. */
+  const start = () => {
+    const c = ctrl.current;
+    if (started.current || !c || !soundRef.current) return;
+    started.current = true;
+    c.play();
+    window.clearTimeout(startTimer.current);
+    startTimer.current = window.setTimeout(() => {
+      if (!last.current.duration || !playingRef.current) started.current = false;
+    }, 3000);
+  };
+  const startRef = useRef(start);
+  startRef.current = start;
+  const playingRef = useRef(false);
   const playRef = useRef(play);
   playRef.current = play;
 
@@ -204,14 +240,19 @@ export function JukeboxPlayer({
           return;
         }
         ctrl.current = c;
-        c.addListener('ready', () => {
-          setReady(true);
-          if (openRef.current) c.play(); // may be refused without a fresh tap; the play button is there
-        });
+        c.addListener('ready', () => setReady(true));
         c.addListener('playback_update', (e) => {
           const { isPaused, position, duration } = e.data;
           setPlaying(!isPaused);
+          playingRef.current = !isPaused;
           onPlayingRef.current(!isPaused);
+          if (!isPaused) started.current = true;
+          // The new track is under way: the change is done.
+          if (switchingRef.current) {
+            if (!isPaused && position < 5000) settle();
+            last.current = { position, duration };
+            return;
+          }
           // A track has finished: on to another random one.
           const atEnd = duration > 0 && position >= duration - 700;
           const wrapped = isPaused && position === 0 && last.current.duration > 0 && last.current.position >= last.current.duration - 1500;
@@ -225,6 +266,8 @@ export function JukeboxPlayer({
     });
     return () => {
       dead = true;
+      window.clearTimeout(switchTimer.current);
+      window.clearTimeout(startTimer.current);
       ctrl.current?.destroy();
       ctrl.current = null;
       onPlayingRef.current(false);
@@ -236,6 +279,22 @@ export function JukeboxPlayer({
   useEffect(() => {
     if (!soundOn) ctrl.current?.pause();
   }, [soundOn]);
+
+  // Coming in: a song is already on. Browsers only allow sound after the
+  // visitor has tapped or pressed a key on the page; if they have (the way in
+  // from the home page is a click), it starts now, otherwise on the first one.
+  useEffect(() => {
+    if (!autoStart || !ready || !soundOn) return;
+    const active = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive;
+    if (active) startRef.current();
+    const onGesture = () => startRef.current();
+    window.addEventListener('pointerdown', onGesture);
+    window.addEventListener('keydown', onGesture);
+    return () => {
+      window.removeEventListener('pointerdown', onGesture);
+      window.removeEventListener('keydown', onGesture);
+    };
+  }, [autoStart, ready, soundOn]);
 
   // Esc steps away.
   useEffect(() => {
@@ -268,7 +327,7 @@ export function JukeboxPlayer({
             {playing ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
             {playing ? 'Pause' : 'Play'}
           </button>
-          <button type="button" className={btn} disabled={!ready} onClick={() => play(pick(recent.current))}>
+          <button type="button" className={btn} disabled={!ready || switching} onClick={() => play(pick(recent.current))}>
             <Shuffle size={14} aria-hidden="true" />
             Another song
           </button>

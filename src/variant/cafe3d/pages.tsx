@@ -3,7 +3,8 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { type FormEvent, useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Expand } from 'lucide-react';
+import Lightbox from 'yet-another-react-lightbox';
 import { shortTitle } from '@/scene-core/content/catalog';
 import { projectsData } from '../../../lib/data';
 import { isWalk, MENU_ITEMS } from './room-data';
@@ -35,8 +36,21 @@ export function Ornament() {
 }
 
 export function ProjectDetail({ slug, onBack }: { slug: string; onBack: () => void }) {
+  const [viewing, setViewing] = useState<number | null>(null);
   const p = projectsData.find((x) => x.slug === slug);
   if (!p) return null;
+  // Every picture of the project, for the full-size viewer: the main one, then the screens.
+  const shots = [
+    ...(p.imageUrl ? [{ src: p.imageUrl, alt: `${shortTitle(p.title)}, main screen`, caption: undefined as string | undefined }] : []),
+    ...(p.carouselImages ?? []).filter((c) => c.src !== p.imageUrl),
+  ];
+  const view = (src: string) => setViewing(Math.max(0, shots.findIndex((s) => s.src === src)));
+  const zoom = 'group relative block w-full cursor-zoom-in overflow-hidden rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2';
+  const hint = (
+    <span aria-hidden="true" className="pointer-events-none absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-1 text-[11px] text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+      <Expand size={11} /> View
+    </span>
+  );
   return (
     <article>
       <button type="button" onClick={onBack} className="mb-3 inline-flex items-center gap-1 text-sm underline-offset-2 hover:underline">
@@ -45,15 +59,17 @@ export function ProjectDetail({ slug, onBack }: { slug: string; onBack: () => vo
       <h2 className="font-serif text-3xl" style={{ color: INK }}>{shortTitle(p.title)}</h2>
       <p className="mb-4 mt-1 font-mono text-xs" style={{ color: SOFT }}>{[p.year, p.myRole].filter(Boolean).join(' · ')}</p>
       {p.imageUrl && (
-        <Image
-          src={p.imageUrl}
-          alt={`${shortTitle(p.title)}, main screen`}
-          width={1200}
-          height={750}
-          sizes="(min-width: 768px) 42rem, 100vw"
-          className="mb-5 h-auto w-full rounded-sm"
-          style={{ boxShadow: '0 8px 22px rgba(42,26,14,0.28)' }}
-        />
+        <button type="button" onClick={() => view(p.imageUrl!)} aria-label={`View ${shortTitle(p.title)} main screen full size`} className={`${zoom} mb-5`} style={{ boxShadow: '0 8px 22px rgba(42,26,14,0.28)' }}>
+          <Image
+            src={p.imageUrl}
+            alt={`${shortTitle(p.title)}, main screen`}
+            width={1200}
+            height={750}
+            sizes="(min-width: 768px) 42rem, 100vw"
+            className="h-auto w-full"
+          />
+          {hint}
+        </button>
       )}
       <p className="mb-4 whitespace-pre-line">{p.longDescription}</p>
       <h3 className="mb-1 font-serif text-xl font-semibold">What I built</h3>
@@ -82,16 +98,18 @@ export function ProjectDetail({ slug, onBack }: { slug: string; onBack: () => vo
             {p.carouselImages.map((img) => (
               <li key={img.src} className="w-64 shrink-0 snap-start">
                 <figure>
-                  <Image
-                    src={img.src}
-                    alt={img.alt}
-                    width={640}
-                    height={400}
-                    sizes="16rem"
-                    unoptimized={img.src.endsWith('.gif')}
-                    className="h-40 w-full rounded-sm object-cover object-top"
-                    style={{ boxShadow: '0 6px 16px rgba(42,26,14,0.25)' }}
-                  />
+                  <button type="button" onClick={() => view(img.src)} aria-label={`View ${img.alt} full size`} className={zoom} style={{ boxShadow: '0 6px 16px rgba(42,26,14,0.25)' }}>
+                    <Image
+                      src={img.src}
+                      alt={img.alt}
+                      width={640}
+                      height={400}
+                      sizes="16rem"
+                      unoptimized={img.src.endsWith('.gif')}
+                      className="h-40 w-full object-cover object-top"
+                    />
+                    {hint}
+                  </button>
                   {img.caption && <figcaption className="mt-1 text-xs" style={{ color: SOFT }}>{img.caption}</figcaption>}
                 </figure>
               </li>
@@ -119,6 +137,15 @@ export function ProjectDetail({ slug, onBack }: { slug: string; onBack: () => vo
           Full case study
         </Link>
       </div>
+      {viewing !== null && (
+        <Lightbox
+          open
+          close={() => setViewing(null)}
+          index={viewing}
+          slides={shots.map((s) => ({ src: s.src, alt: s.alt, title: s.caption }))}
+          styles={{ root: { zIndex: 120 } }}
+        />
+      )}
     </article>
   );
 }

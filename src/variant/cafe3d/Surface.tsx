@@ -53,7 +53,7 @@ export default function Surface({
     if (!section) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (document.querySelector('[role="dialog"]')) return;
+      if (document.querySelector('[role="dialog"], .yarl__root')) return; // a viewer on top owns Esc
       if (project) onProject(null);
       else onClose();
     };
