@@ -14,7 +14,9 @@ const TAPE = { t: 0.03, h: 0.19, d: 0.105 } as const;
 const BOARD = 0.025;
 const WOOD = '#8a4f33';
 const BACK = '#3a2a1f';
-const COLORS = ['#b5615a', '#5f8f88', '#d1a447', '#6f5a73', '#c0703f', '#4f6b3a', '#a6463a', '#3a6df0', '#2b2236', '#efe6d2', '#d1a447', '#b5615a'];
+const COLORS = ['#b5615a', '#5f8f88', '#d1a447', '#6f5a73', '#c0703f', '#4f6b3a', '#a6463a', '#4a5f86', '#2b2236', '#efe6d2', '#d1a447', '#b5615a'];
+
+const SUN_FADED = new THREE.Color('#e6d8bd');
 
 function rng(seed: number) {
   let a = seed >>> 0;
@@ -66,6 +68,7 @@ function layout({ len, rows, sides = 1, seed }: Unit) {
   const matrices: THREE.Matrix4[] = [];
   const colors: THREE.Color[] = [];
   const half = len / 2 - 0.05;
+  const top = rows[rows.length - 1];
   const faceZ = sides === 2 ? 0.02 + TAPE.d / 2 : -0.18 + 0.02 + TAPE.d / 2;
   for (let side = 0; side < sides; side++) {
     const flip = side === 1 ? Math.PI : 0;
@@ -87,7 +90,10 @@ function layout({ len, rows, sides = 1, seed }: Unit) {
         m.compose(pos, q, one.set(1, tall, 1));
         matrices.push(m.clone());
         const pick = r() < 0.55 ? lean[r() < 0.5 ? 0 : 1] : Math.floor(r() * COLORS.length);
-        colors.push(new THREE.Color(COLORS[pick]).offsetHSL(0, 0, (r() - 0.5) * 0.08));
+        const col = new THREE.Color(COLORS[pick]).offsetHSL(0, 0, (r() - 0.5) * 0.08);
+        // The top shelf has had the sun on it for years.
+        if (y === top) col.lerp(SUN_FADED, 0.3 + r() * 0.1);
+        colors.push(col);
         x += TAPE.t + 0.003 + r() * 0.002;
       }
     }

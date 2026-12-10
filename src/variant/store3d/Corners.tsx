@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CABINET, CABINET_SCREEN, CABINET_SCREEN_POS, COUNTER, type SpotId, TURNTABLE } from './store-data';
-import { attract, memberForm, neonText, poster } from './store-textures';
+import { attract, marquee, memberForm, poster } from './store-textures';
 import { glow, INK, TBox, TCyl, paint } from './paint';
 
 // The rest of the shop you can walk up to from the couch: the turntable on the
@@ -111,7 +111,7 @@ function Clipboard({ interactive, onPick }: { interactive: boolean; onPick: () =
 
 /** The arcade cabinet against the back wall. Its screen shows the game while you play. */
 function Cabinet({ playing, interactive, onPick }: { playing: boolean; interactive: boolean; onPick: () => void }) {
-  const T = useMemo(() => ({ screen: attract(), marquee: neonText('ARCADE', '#5f8f88') }), []);
+  const T = useMemo(() => ({ screen: attract(), marquee: marquee('ARCADE') }), []);
   const blink = useRef<THREE.Mesh>(null);
   const [hover, handlers] = useTarget(interactive, onPick);
   useFrame(({ clock }) => {
@@ -138,7 +138,7 @@ function Cabinet({ playing, interactive, onPick }: { playing: boolean; interacti
       <TBox p={[x, 1.84, z - 0.02]} s={[0.72, 0.2, 0.06]} c={INK} />
       <mesh position={[x, 1.84, z + 0.012]}>
         <planeGeometry args={[0.66, 0.165]} />
-        <meshBasicMaterial map={T.marquee} color={new THREE.Color('#5f8f88').multiplyScalar(2)} transparent blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+        <meshBasicMaterial map={T.marquee} color={new THREE.Color(1, 1, 1).multiplyScalar(1.1)} toneMapped={false} />
       </mesh>
       {/* Control panel: stick and buttons */}
       <TBox p={[x, 1.0, z + 0.1]} s={[0.72, 0.08, 0.26]} r={[0.25, 0, 0]} c="#4a3326" />

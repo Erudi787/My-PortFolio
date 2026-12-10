@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { catalog, type CategoryId, shortTitle } from '@/scene-core/content/catalog';
 import { AISLE_STOPS, type AisleId, CASE, INSPECT_SECONDS } from './store-data';
 import { TBox, paint } from './paint';
+import { age } from './store-textures';
 
 // The project tapes, face out at eye level in their genre's aisle. Click one
 // (or pick it from the list on screen) and it comes off the shelf and turns
@@ -63,6 +64,8 @@ function wrap(g: CanvasRenderingContext2D, text: string, x: number, y: number, m
   }
   if (row) g.fillText(row, x, y + n * line);
 }
+
+const seed = (text: string) => [...text].reduce((a, ch) => (Math.imul(a, 31) + ch.charCodeAt(0)) | 0, 3) >>> 0;
 
 /** Front cover: the genre colour, the project's screenshot, its title on a sticker. */
 function frontCover(title: string, year: string | undefined, bg: string, image: string | undefined) {
@@ -125,6 +128,7 @@ function frontCover(title: string, year: string | undefined, bg: string, image: 
     g.strokeStyle = '#2a1d16';
     g.lineWidth = 10;
     g.strokeRect(5, 5, 246, 438);
+    age(g, 256, 448, seed(title), { fade: 0.1 });
     tex.needsUpdate = true;
   };
   draw();
@@ -165,6 +169,8 @@ function backCover(title: string, blurb: string, tags: string[], bg: string) {
   g.fillStyle = bg;
   g.font = '900 20px "Arial Black", Impact, sans-serif';
   g.fillText('PG-13', 170, 417);
+  // Lighter wear on the back: the blurb has to stay readable.
+  age(g, 256, 448, seed(title) + 1, { fade: 0.05, creases: 0, edges: 0.6 });
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;

@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { vocab } from '@/variant/vocab';
 
 // Canvas-drawn textures for the store and its street: the shop sign, the
-// rug, posters, lit windows, shutters and the road. Flat colour and bold
-// shapes to suit the toon shading; no real titles, brands or faces.
+// rug, posters, lit windows, shutters and the road. Print, paper and paint
+// get the `age` pass so nothing looks fresh off the press; no real titles,
+// brands or faces.
 
 function canvas(w: number, h: number) {
   const c = document.createElement('canvas');
@@ -30,6 +31,129 @@ function rng(seed: number) {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+export interface Aging {
+  /** How washed-out the print is (0 = fresh, 0.3 = left in a sunny window for years). */
+  fade?: number;
+  /** Fold lines across the sheet. */
+  creases?: number;
+  /** Edge wear and grime, 0..1.5. */
+  edges?: number;
+  /** Strips of old sticky tape on the corners (posters on a wall). */
+  tape?: boolean;
+}
+
+/**
+ * Wear a freshly drawn canvas in place: a warm yellowing, sun fade from the top,
+ * paper grain, grime and rubbed-off nicks at the edges, fold creases and scuffs.
+ */
+export function age(g: CanvasRenderingContext2D, w: number, h: number, seed: number, { fade = 0.14, creases = 1, edges = 1, tape = false }: Aging = {}) {
+  const r = rng(seed * 7919 + 13);
+  const k = Math.min(w, h) / 256; // detail scale: the same wear on big and small sheets
+  g.save();
+  g.textAlign = 'start';
+  // Years of light: yellow the whites, lift the darks, the top a little more.
+  g.globalCompositeOperation = 'multiply';
+  g.fillStyle = '#f2e1c0';
+  g.fillRect(0, 0, w, h);
+  g.globalCompositeOperation = 'source-over';
+  g.fillStyle = `rgba(236,222,196,${fade})`;
+  g.fillRect(0, 0, w, h);
+  const sun = g.createLinearGradient(0, 0, 0, h);
+  sun.addColorStop(0, `rgba(240,228,205,${fade})`);
+  sun.addColorStop(0.55, 'rgba(240,228,205,0)');
+  g.fillStyle = sun;
+  g.fillRect(0, 0, w, h);
+  // Paper grain.
+  const n = Math.round((w * h) / 28);
+  for (let i = 0; i < n; i++) {
+    g.fillStyle = r() < 0.5 ? 'rgba(255,248,230,0.07)' : 'rgba(60,40,25,0.07)';
+    g.fillRect(r() * w, r() * h, 1 + r() * 1.5, 1 + r() * 1.5);
+  }
+  // Grime gathering toward the edges.
+  if (edges > 0) {
+    const v = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.32, w / 2, h / 2, Math.max(w, h) * 0.72);
+    v.addColorStop(0, 'rgba(60,40,20,0)');
+    v.addColorStop(1, `rgba(60,40,20,${0.3 * edges})`);
+    g.fillStyle = v;
+    g.fillRect(0, 0, w, h);
+    // Nicks where the print has rubbed off the edges.
+    const nicks = Math.round(((w + h) / 32) * edges);
+    for (let i = 0; i < nicks; i++) {
+      g.fillStyle = `rgba(240,229,206,${0.25 + r() * 0.4})`;
+      const side = Math.floor(r() * 4);
+      const t = r();
+      const a = (1 + r() * r() * 7) * k;
+      const b = (0.5 + r() * 1.2) * k;
+      if (side === 0) g.fillRect(t * w, 0, a * 2, b * 2);
+      else if (side === 1) g.fillRect(w - b * 2, t * h, b * 2, a * 2);
+      else if (side === 2) g.fillRect(t * w, h - b * 2, a * 2, b * 2);
+      else g.fillRect(0, t * h, b * 2, a * 2);
+    }
+  }
+  // Fold creases: a bright ridge with a shadow beside it, a little wobbly.
+  for (let i = 0; i < creases; i++) {
+    const across = r() < 0.5;
+    const at = (0.3 + r() * 0.4) * (across ? h : w);
+    for (const [col, off] of [['rgba(255,250,235,0.32)', 0], ['rgba(40,25,15,0.22)', 1.5 * k]] as const) {
+      g.strokeStyle = col;
+      g.lineWidth = 1.4 * k;
+      g.beginPath();
+      const steps = 6;
+      for (let s2 = 0; s2 <= steps; s2++) {
+        const u = (s2 / steps) * (across ? w : h);
+        const j = at + off + (r() - 0.5) * 2 * k;
+        if (across) g.lineTo(u, j);
+        else g.lineTo(j, u);
+      }
+      g.stroke();
+    }
+  }
+  // Scuffs.
+  g.strokeStyle = 'rgba(250,240,220,0.2)';
+  for (let i = 0; i < 4; i++) {
+    g.lineWidth = (0.8 + r() * 1.2) * k;
+    const x = r() * w;
+    const y = r() * h;
+    const l = (10 + r() * 30) * k;
+    const a = r() * Math.PI;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+    g.stroke();
+  }
+  // Old tape holding it to the wall.
+  if (tape) {
+    g.fillStyle = 'rgba(236,222,180,0.6)';
+    for (const [x, y, a] of [[0, 0, -0.7], [w, 0, 0.7], [w, h, -0.7], [0, h, 0.7]] as const) {
+      if (r() < 0.2) continue; // one has come away
+      g.save();
+      g.translate(x, y);
+      g.rotate(a);
+      g.fillRect(-w * 0.1, -h * 0.022, w * 0.2, h * 0.044);
+      g.restore();
+    }
+  }
+  g.restore();
+}
+
+/** Old timber: boards with seams and a wavy grain, for painted signs. */
+function wood(g: CanvasRenderingContext2D, w: number, h: number, seed: number, base = '#6e4a30') {
+  const r = rng(seed);
+  g.fillStyle = base;
+  g.fillRect(0, 0, w, h);
+  const board = h / Math.max(1, Math.round(h / 90));
+  for (let y = 0; y < h; y += 2) {
+    g.strokeStyle = r() < 0.5 ? 'rgba(30,18,10,0.16)' : 'rgba(255,220,170,0.07)';
+    g.lineWidth = 1 + r();
+    g.beginPath();
+    const ph = r() * 6;
+    for (let x = 0; x <= w; x += 16) g.lineTo(x, y + Math.sin(x / 60 + ph) * 2);
+    g.stroke();
+  }
+  g.fillStyle = 'rgba(25,14,8,0.55)';
+  for (let y = board; y < h - 1; y += board) g.fillRect(0, y - 1, w, 2);
 }
 
 /** The shop sign: the site's label in chunky type over a tape icon, yellow on ink. */
@@ -61,7 +185,7 @@ export function shopSign() {
 }
 
 /** A poster: bold shapes on a colour field, a title band with no words. */
-export function poster(seed: number) {
+export function poster(seed: number, wear: Aging = {}) {
   const { c, g } = canvas(256, 384);
   const r = rng(seed);
   const fields = ['#b5615a', '#5f8f88', '#d1a447', '#6f5a73', '#c0703f', '#4f6b3a'];
@@ -94,6 +218,7 @@ export function poster(seed: number) {
   g.strokeStyle = '#2a1d16';
   g.lineWidth = 10;
   g.strokeRect(5, 5, 246, 374);
+  age(g, 256, 384, seed, { fade: 0.18, ...wear });
   return tex(c);
 }
 
@@ -222,6 +347,26 @@ export function spine() {
   g.fillRect(0, 214, 64, 42);
   g.fillStyle = '#d8d8d8';
   g.fillRect(20, 226, 24, 16);
+  // The rental sticker, and a price dot half peeled off.
+  g.fillStyle = '#f4f4f4';
+  g.beginPath();
+  g.arc(32, 168, 15, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = '#5a5a5a';
+  g.lineWidth = 2;
+  g.stroke();
+  g.fillStyle = '#5a5a5a';
+  g.fillRect(24, 165, 16, 5);
+  g.fillStyle = '#e2e2e2';
+  g.beginPath();
+  g.arc(48, 20, 7, 0.4, Math.PI * 1.6);
+  g.fill();
+  // Scuffs from years in and out of the shelf: grey, so the tint still works.
+  const r = rng(9);
+  g.fillStyle = 'rgba(255,255,255,0.22)';
+  for (let i = 0; i < 40; i++) g.fillRect(r() < 0.5 ? r() * 4 : 60 + r() * 4, r() * 256, 1 + r() * 2, 2 + r() * 8);
+  g.fillStyle = 'rgba(0,0,0,0.08)';
+  for (let i = 0; i < 300; i++) g.fillRect(r() * 64, r() * 256, 1, 1);
   return tex(c);
 }
 
@@ -273,51 +418,138 @@ export function sectionCover(title: string, bg: string, seed: number) {
   g.strokeStyle = '#2a1d16';
   g.lineWidth = 10;
   g.strokeRect(5, 5, 246, 438);
+  age(g, 256, 448, seed, { fade: 0.12 });
   return tex(c);
 }
 
-/** A hanging aisle sign: chunky label on a sticker colour with an ink border. */
-export function aisleSign(text: string, bg: string, fg = '#2a1d16') {
-  const { c, g } = canvas(512, 160);
+/**
+ * A hand-painted board: a panel of colour on old timber, the lettering brushed
+ * on in a sign-writer's serif with a pinstripe round it, the paint chipped.
+ */
+export function aisleSign(text: string, bg: string, fg = '#2a1d16', w = 512, h = 160) {
+  const { c, g } = canvas(w, h);
+  const seed = [...text].reduce((a, ch) => (Math.imul(a, 31) + ch.charCodeAt(0)) | 0, 7) >>> 0;
+  const r = rng(seed);
+  wood(g, w, h, seed);
+  const m = Math.round(h * 0.09);
   g.fillStyle = bg;
-  g.fillRect(0, 0, 512, 160);
+  g.fillRect(m, m, w - m * 2, h - m * 2);
+  // Pinstripe inside the panel.
+  g.strokeStyle = fg;
+  g.globalAlpha = 0.7;
+  g.lineWidth = Math.max(2, h * 0.016);
+  const p = m + h * 0.07;
+  g.strokeRect(p, p, w - p * 2, h - p * 2);
+  g.globalAlpha = 1;
+  // Lettering: one pass, then a thinner second pass a hair off, like a brush.
+  let size = h * 0.46;
+  const font = (px: number) => `700 ${px}px Georgia, "Times New Roman", serif`;
+  g.font = font(size);
+  while (g.measureText(text.toUpperCase()).width > w - p * 2 - h * 0.25 && size > 16) {
+    size -= 2;
+    g.font = font(size);
+  }
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = fg;
+  g.fillText(text.toUpperCase(), w / 2, h / 2 + h * 0.03);
+  g.globalAlpha = 0.25;
+  g.fillText(text.toUpperCase(), w / 2 + 1.2, h / 2 + h * 0.03 - 0.8);
+  g.globalAlpha = 1;
+  // Chips where the paint has flaked back to the wood.
+  for (let i = 0; i < Math.round(w / 14); i++) {
+    const nearEdge = r() < 0.7;
+    const x = nearEdge ? (r() < 0.5 ? m + r() * h * 0.15 : w - m - r() * h * 0.15) : m + r() * (w - m * 2);
+    const y = nearEdge && r() < 0.5 ? (r() < 0.5 ? m + r() * 6 : h - m - r() * 6) : m + r() * (h - m * 2);
+    const s2 = 2 + r() * h * 0.035;
+    g.fillStyle = r() < 0.5 ? '#6e4a30' : '#5a3a24';
+    g.beginPath();
+    g.moveTo(x, y);
+    for (let a = 0; a < 5; a++) g.lineTo(x + Math.cos(a * 1.3) * s2 * (0.5 + r()), y + Math.sin(a * 1.3) * s2 * (0.5 + r()));
+    g.fill();
+  }
+  age(g, w, h, seed, { fade: 0.1, creases: 0, edges: 0.7 });
+  return tex(c);
+}
+
+/**
+ * Neon lettering on black (drawn with additive blending, so black drops out).
+ * `only` / `skip` pick out one letter, so a tired tube can flicker on its own
+ * texture laid exactly over the rest.
+ */
+export function neonText(text: string, color: string, { only, skip }: { only?: number; skip?: number } = {}) {
+  const { c, g } = canvas(512, 192);
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, 512, 192);
+  let size = 130;
+  const font = (px: number) => `400 ${px}px Georgia, "Times New Roman", serif`;
+  g.font = font(size);
+  while (g.measureText(text).width > 440 && size > 40) {
+    size -= 4;
+    g.font = font(size);
+  }
+  g.textBaseline = 'middle';
+  const x0 = 256 - g.measureText(text).width / 2;
+  [...text].forEach((ch, i) => {
+    if ((only !== undefined && i !== only) || i === skip) return;
+    const x = x0 + g.measureText(text.slice(0, i)).width;
+    g.shadowColor = color;
+    g.shadowBlur = 22;
+    g.strokeStyle = color;
+    g.lineWidth = 9;
+    g.strokeText(ch, x, 100);
+    g.shadowBlur = 0;
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = 3;
+    g.strokeText(ch, x, 100);
+  });
+  return tex(c);
+}
+
+/** A back-lit arcade marquee: a printed sunburst and the word in chunky type. */
+export function marquee(text: string) {
+  const { c, g } = canvas(512, 128);
+  const sky = g.createLinearGradient(0, 0, 0, 128);
+  sky.addColorStop(0, '#e9c98a');
+  sky.addColorStop(1, '#c0703f');
+  g.fillStyle = sky;
+  g.fillRect(0, 0, 512, 128);
+  g.fillStyle = 'rgba(255,240,205,0.35)';
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2;
+    g.beginPath();
+    g.moveTo(256, 150);
+    g.lineTo(256 + Math.cos(a) * 600, 150 + Math.sin(a) * 600);
+    g.lineTo(256 + Math.cos(a + 0.12) * 600, 150 + Math.sin(a + 0.12) * 600);
+    g.fill();
+  }
+  g.font = '900 78px "Arial Black", Impact, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.lineJoin = 'round';
   g.strokeStyle = '#2a1d16';
   g.lineWidth = 12;
-  g.strokeRect(6, 6, 500, 148);
-  g.fillStyle = fg;
-  let size = 76;
-  g.font = `900 ${size}px "Arial Black", Impact, sans-serif`;
-  while (g.measureText(text.toUpperCase()).width > 450 && size > 30) {
-    size -= 2;
-    g.font = `900 ${size}px "Arial Black", Impact, sans-serif`;
-  }
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillText(text.toUpperCase(), 256, 84);
+  g.strokeText(text, 256, 68);
+  g.fillStyle = '#fbf0d6';
+  g.fillText(text, 256, 68);
+  age(g, 512, 128, 61, { fade: 0.08, creases: 0, edges: 0.8 });
   return tex(c);
 }
 
-/** Neon lettering on black (drawn with additive blending, so black drops out). */
-export function neonText(text: string, color: string) {
-  const { c, g } = canvas(1024, 256);
-  g.fillStyle = '#000';
-  g.fillRect(0, 0, 1024, 256);
-  let size = 120;
-  g.font = `900 ${size}px "Arial Black", Impact, sans-serif`;
-  while (g.measureText(text).width > 900 && size > 40) {
-    size -= 4;
-    g.font = `900 ${size}px "Arial Black", Impact, sans-serif`;
-  }
+/** A little maker's badge for the TV: chrome script on a dark plate. No real make. */
+export function tvBadge() {
+  const { c, g } = canvas(256, 64);
+  g.fillStyle = '#26221f';
+  g.fillRect(0, 0, 256, 64);
+  const chrome = g.createLinearGradient(0, 10, 0, 54);
+  chrome.addColorStop(0, '#f2f2ee');
+  chrome.addColorStop(0.5, '#8d8a84');
+  chrome.addColorStop(1, '#d8d6d0');
+  g.fillStyle = chrome;
+  g.font = 'italic 700 40px Georgia, "Times New Roman", serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.shadowColor = color;
-  g.shadowBlur = 30;
-  g.strokeStyle = color;
-  g.lineWidth = 10;
-  g.strokeText(text, 512, 132);
-  g.shadowBlur = 0;
-  g.fillStyle = '#ffffff';
-  g.fillText(text, 512, 132);
+  g.fillText('Solid State', 128, 34);
   return tex(c);
 }
 
@@ -382,6 +614,7 @@ export function memberForm() {
     g.lineTo(174, y);
     g.stroke();
   }
+  age(g, 192, 256, 23, { fade: 0.08, creases: 1, edges: 0.6 });
   return tex(c);
 }
 

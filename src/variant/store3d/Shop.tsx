@@ -1,11 +1,12 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CATEGORY_ORDER } from '@/scene-core/content/catalog';
 import { vocab } from '@/variant/vocab';
-import { COUCH, HALF_W, SHOP, TV } from './store-data';
-import { aisleSign, neonText, poster, rug, vcrClock } from './store-textures';
+import { COUCH, DISPLAY, HALF_W, SHOP, TV } from './store-data';
+import { aisleSign, neonText, poster, rug, tvBadge, vcrClock } from './store-textures';
 import { useSurface } from './surfaces';
 import Prop, { MODELS } from '../cafe3d/Prop';
 import { STORE_MODELS } from './props';
@@ -56,16 +57,63 @@ function HangingSign({ p, map, w = 1.0 }: { p: [number, number, number]; map: TH
   );
 }
 
-/** Neon lettering: additive, so the black of the texture drops away and the glyphs bloom. */
-function Neon({ p, r, map, w, color }: { p: [number, number, number]; r?: [number, number, number]; map: THREE.Texture; w: number; color: string }) {
-  const mat = useMemo(
-    () => new THREE.MeshBasicMaterial({ map, color: new THREE.Color(color).multiplyScalar(2.2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
-    [map, color],
-  );
+/** A painted sign board screwed to the wall: a slab of timber with the painted face on it. */
+function Board({ p, map, w, h }: { p: [number, number, number]; map: THREE.Texture; w: number; h: number }) {
   return (
-    <mesh position={p} rotation={r} material={mat}>
-      <planeGeometry args={[w, w / 4]} />
-    </mesh>
+    <group position={p}>
+      <TBox p={[0, 0, 0]} s={[w + 0.02, h + 0.02, 0.03]} c="#4a3326" />
+      <mesh position={[0, 0, 0.0155]} material={paint('#ffffff', map, { rough: 0.85 })}>
+        <planeGeometry args={[w, h]} />
+      </mesh>
+    </group>
+  );
+}
+
+const NEON = '#ff7a52';
+
+/**
+ * The shop's one neon: a small, tired OPEN hung on chains in the display window,
+ * facing the street. Additive, so the black of the texture drops away; the last
+ * letter's tube is going and stutters every few seconds.
+ */
+function OpenSign() {
+  const T = useMemo(() => ({ steady: neonText('OPEN', NEON, { skip: 3 }), tired: neonText('OPEN', NEON, { only: 3 }) }), []);
+  const mats = useMemo(() => {
+    const make = (map: THREE.Texture, k: number) =>
+      new THREE.MeshBasicMaterial({ map, color: new THREE.Color(NEON).multiplyScalar(k), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    return { steady: make(T.steady, 1.9), tired: make(T.tired, 1.6) };
+  }, [T]);
+  const tired = useRef(mats.tired);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    const stutter = t % 5.3 > 4.7 && Math.sin(t * 47) > 0;
+    tired.current.opacity = stutter ? 0.12 : 0.9 + 0.1 * Math.sin(t * 13);
+  });
+  const w = 0.62;
+  const h = w * 0.375;
+  const x = (DISPLAY.x0 + (DISPLAY.x0 + DISPLAY.x1) / 2) / 2;
+  const y = 1.95;
+  return (
+    <group position={[x, y, -0.12]}>
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[s * w * 0.35, (DISPLAY.head - y) / 2 + h / 4, 0]} material={paint('#6b6258', null, { metal: 0.6, rough: 0.5 })}>
+          <cylinderGeometry args={[0.004, 0.004, DISPLAY.head - y - h / 2, 4]} />
+        </mesh>
+      ))}
+      <TBox p={[0, -h / 2 - 0.01, -0.02]} s={[w * 0.8, 0.02, 0.03]} c="#2e2a27" />
+      <mesh position={[0, 0, 0]} material={mats.steady}>
+        <planeGeometry args={[w, h]} />
+      </mesh>
+      <mesh position={[0, 0, 0.001]} material={mats.tired}>
+        <planeGeometry args={[w, h]} />
+      </mesh>
+      <mesh position={[0, 0, 0]} rotation={[0, Math.PI, 0]} material={mats.steady}>
+        <planeGeometry args={[w, h]} />
+      </mesh>
+      <mesh position={[0, 0, -0.001]} rotation={[0, Math.PI, 0]} material={mats.tired}>
+        <planeGeometry args={[w, h]} />
+      </mesh>
+    </group>
   );
 }
 
@@ -105,7 +153,7 @@ function Counter({ front, top }: { front: THREE.Material; top: THREE.Material })
 }
 
 /** TV corner: couch, low table with the remote and popcorn, TV and the VCR under it. */
-function TvCorner({ clock, wood }: { clock: THREE.Texture; wood: THREE.Material }) {
+function TvCorner({ clock, wood, badge }: { clock: THREE.Texture; wood: THREE.Material; badge: THREE.Texture }) {
   return (
     <group>
       {/* An old upholstered sofa facing the TV, a cushion thrown on it */}
@@ -147,6 +195,10 @@ function TvCorner({ clock, wood }: { clock: THREE.Texture; wood: THREE.Material 
         <TBox p={[0.3, 0.37, 0.12]} s={[0.19, 0.03, 0.105]} c="#d1a447" />
         {/* The set itself: a scanned old CRT in its cabinet */}
         <Prop url={STORE_MODELS.tv} height={0.85} position={[0, 0.6, 0.02]} />
+        {/* Our own maker's badge over the scan's */}
+        <mesh position={[0.41, 1.36, 0.44]} material={paint('#ffffff', badge, { metal: 0.3, rough: 0.45 })}>
+          <planeGeometry args={[0.22, 0.055]} />
+        </mesh>
         {/* Rabbit ears */}
         {[-1, 1].map((s) => (
           <mesh key={s} position={[s * 0.12, 1.66, 0.0]} rotation={[0, 0, -s * 0.45]} material={paint('#9aa0aa')}>
@@ -200,11 +252,12 @@ export default function Shop() {
   const T = useMemo(
     () => ({
       rug: rug(),
-      posters: [1, 2, 3, 4, 5, 6, 7, 8].map((s) => poster(s)),
+      posters: [1, 2, 3, 4, 5, 6, 7, 8].map((s) => poster(s, { tape: true, creases: 2 })),
       covers: [11, 12, 13, 14, 15, 16, 17, 18].map((s) => poster(s)),
       signs: CATEGORY_ORDER.map((c, i) => aisleSign(vocab.categories[c], SIGN_COLORS[i])),
       newIn: aisleSign('New Releases', '#b5615a', '#fff6e0'),
-      neon: neonText('BE KIND · REWIND', '#b5615a'),
+      rewind: aisleSign('Be kind · Rewind', '#3f5f5a', '#efe0bf', 1024, 224),
+      badge: tvBadge(),
       clock: vcrClock(),
     }),
     [],
@@ -272,19 +325,17 @@ export default function Shop() {
         return <HangingSign key={a} p={[x, 2.45, -2.15]} map={T.signs[i]} w={a === 'wall' ? 0.85 : 1.0} />;
       })}
 
-      {/* Back wall: new releases under the neon */}
+      {/* Back wall: new releases under the shop's old painted motto */}
       <ShelfUnit p={[1.9, 0, -D + 0.22]} len={2.6} height={2.0} rows={WALL_ROWS} seed={4} wood={M.shelf} />
-      <mesh position={[1.9, 2.5, -D + 0.04]} material={paint('#ffffff', T.newIn)}>
-        <planeGeometry args={[1.2, 0.375]} />
-      </mesh>
-      <Neon p={[1.9, 2.92, -D + 0.03]} map={T.neon} w={2.2} color="#b5615a" />
+      <Board p={[1.9, 2.42, -D + 0.035]} map={T.newIn} w={1.2} h={0.375} />
+      <Board p={[1.9, 2.86, -D + 0.035]} map={T.rewind} w={2.0} h={0.4375} />
 
       <Counter front={M.counterFront} top={M.counterTop} />
       <TBox p={[-1.95, 0.3, -0.55]} s={[0.45, 0.6, 0.4]} c="#d1a447" />
       <mesh position={[-1.95, 0.45, -0.345]} material={paint(INK)}>
         <planeGeometry args={[0.3, 0.05]} />
       </mesh>
-      <TvCorner clock={T.clock} wood={M.wood} />
+      <TvCorner clock={T.clock} wood={M.wood} badge={T.badge} />
       {/* The clock over the TV, always a little slow */}
       <Prop url={STORE_MODELS.clock} height={0.36} position={[TV[0], 2.35, -D + 0.01]} shadows={false} />
       {/* Stock still in its boxes, stacked in the front corner */}
@@ -292,6 +343,7 @@ export default function Shop() {
       <Prop url={STORE_MODELS.box} height={0.34} position={[W - 0.36, 0.34, -1.42]} rotation={[0, -0.25, 0]} cast={false} />
       <Prop url={STORE_MODELS.box} height={0.34} position={[W - 0.75, 0, -1.25]} rotation={[0, 1.4, 0]} cast={false} />
       <WindowDisplay covers={T.covers} />
+      <OpenSign />
 
       {/* A worn rug under the couch and table so the corner reads as a lounge */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[COUCH[0] + 0.1, 0.008, -6.1]} material={paint('#ffffff', T.rug, { rough: 0.95 })} receiveShadow>
