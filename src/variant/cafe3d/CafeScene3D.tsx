@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -9,15 +9,30 @@ import { Bloom, EffectComposer, N8AO, Noise, ToneMapping, Vignette } from '@reac
 import { BlendFunction, ToneMappingMode } from 'postprocessing';
 import { RotateCcw } from 'lucide-react';
 import { detectTier, type Tier } from '@/scene-core/three/capability';
+import ArcadeCabinet from '@/scene-core/arcade/ArcadeCabinet';
 import { ambience } from '@/scene-core/audio/AmbienceEngine';
 import SoundToggle from '@/scene-core/audio/SoundToggle';
 import { catalog } from '@/scene-core/content/catalog';
 import { vocab } from '@/variant/vocab';
-import { DOOR_LOOK, DOOR_OPEN_AT, DOOR_OPEN_FOR, HOLD_SECONDS, JOURNEY_SECONDS, LOOK_BEATS, PATH, START, WALK_SECONDS } from './room-data';
+import {
+  DOOR_LOOK,
+  DOOR_OPEN_AT,
+  DOOR_OPEN_FOR,
+  HOLD_SECONDS,
+  JOURNEY_SECONDS,
+  LOOK_BEATS,
+  MOVE_SECONDS,
+  PATH,
+  START,
+  STATIONS,
+  type StationId,
+  WALK_SECONDS,
+} from './room-data';
 import MenuBook, { type BookState, CLOSED_BOOK, SECTIONS } from './MenuBook';
 import Outside from './Outside';
 import { preloadModels } from './Prop';
 import Room from './Room';
+import TableMenu from './TableMenu';
 
 // Start fetching the props as soon as this chunk loads.
 preloadModels();
@@ -32,6 +47,9 @@ interface Journey {
   /** One-shot beats, kept here so Replay can reset them. */
   chimed: boolean;
   arrived: boolean;
+  /** Once seated: where you are, and a walk to another station if one is under way. */
+  station: StationId;
+  move: { from: StationId; to: StationId; t: number } | null;
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -49,7 +67,7 @@ const smooth = (x: number) => {
   return c * c * (3 - 2 * c);
 };
 
-function Rig({ refs, onArrive }: { refs: RigRefs; onArrive: () => void }) {
+function Rig({ refs, onArrive, onStation }: { refs: RigRefs; onArrive: () => void; onStation: (at: StationId) => void }) {
   const { journey, door, fade, title } = refs;
   const { camera } = useThree();
   // Window-level pointer: the overlays above the canvas would otherwise swallow it.
@@ -69,6 +87,20 @@ function Rig({ refs, onArrive }: { refs: RigRefs; onArrive: () => void }) {
   const look = useMemo(() => new THREE.Vector3(), []);
   const v = useMemo(() => new THREE.Vector3(), []);
   const yaw = useRef(0);
+  // Seat → station and back, through the station's waypoints.
+  const routes = useMemo(() => {
+    const out = new Map<string, THREE.CatmullRomCurve3>();
+    const seat = STATIONS.seat.pos;
+    for (const [id, st] of Object.entries(STATIONS) as [StationId, (typeof STATIONS)[StationId]][]) {
+      if (id === 'seat') continue;
+      const pts = [seat, ...st.via, st.pos].map((p) => new THREE.Vector3(...p));
+      out.set(`seat>${id}`, new THREE.CatmullRomCurve3(pts));
+      out.set(`${id}>seat`, new THREE.CatmullRomCurve3([...pts].reverse()));
+    }
+    return out;
+  }, []);
+  const lookA = useMemo(() => new THREE.Vector3(), []);
+  const lookB = useMemo(() => new THREE.Vector3(), []);
 
   useFrame((state, dt) => {
     const j = journey.current;
@@ -95,33 +127,56 @@ function Rig({ refs, onArrive }: { refs: RigRefs; onArrive: () => void }) {
     const cam = camera as THREE.PerspectiveCamera;
     let fov: number;
     let bobAmp = 0;
-    if (j.t < HOLD_SECONDS) {
-      // Doorstep: a slow push toward the door, eyes on the light spilling out.
+    let bobT = j.t;
+    if (!j.done && j.t < HOLD_SECONDS) {
+      // At the door: a small lean in while it opens.
       const h = smooth(j.t / HOLD_SECONDS);
       camera.position.lerpVectors(start, v.set(...PATH[0]), h);
       look.copy(doorLook);
       fov = 70;
-    } else {
+    } else if (!j.done) {
       const e = ease(Math.min((j.t - HOLD_SECONDS) / WALK_SECONDS, 1));
       camera.position.copy(walk.getPoint(e));
       look.copy(gaze.getPoint(e));
       fov = 70 - 14 * e;
-      bobAmp = (1 - e) * (j.done ? 0 : 1);
+      bobAmp = 1 - e;
+    } else if (j.move) {
+      // Up from the chair and over to a station (or back to the seat).
+      const m = j.move;
+      m.t += Math.min(dt, 0.1);
+      const k = Math.min(m.t / MOVE_SECONDS, 1);
+      const e = ease(k);
+      const a = STATIONS[m.from];
+      const b = STATIONS[m.to];
+      camera.position.copy(routes.get(`${m.from}>${m.to}`)!.getPoint(e));
+      look.lerpVectors(lookA.set(...a.look), lookB.set(...b.look), smooth(k * 1.35));
+      fov = a.fov + (b.fov - a.fov) * e;
+      bobAmp = Math.sin(k * Math.PI) * 0.8;
+      bobT = m.t;
+      if (k >= 1) {
+        j.station = m.to;
+        j.move = null;
+        onStation(m.to);
+      }
+    } else {
+      const st = STATIONS[j.station];
+      camera.position.set(...st.pos);
+      look.set(...st.look);
+      fov = st.fov;
     }
-    camera.position.y += Math.sin(j.t * 6) * 0.018 * bobAmp;
-    // Seated: a slow breath.
-    if (j.done) camera.position.y += Math.sin(state.clock.elapsedTime * 0.9) * 0.006;
+    camera.position.y += Math.sin(bobT * 6) * 0.018 * bobAmp;
+    // Settled: a slow breath.
+    if (j.done && !j.move) camera.position.y += Math.sin(state.clock.elapsedTime * 0.9) * 0.006;
     if (Math.abs(cam.fov - fov) > 0.01) {
       cam.fov = fov;
       cam.updateProjectionMatrix();
     }
 
-    // Pointer parallax once the journey is over.
-    const par = j.done ? 1 : 0;
+    // Seated (not walking anywhere): pointer parallax, and the pointer turns the head.
+    const par = j.done && !j.move && j.station === 'seat' ? 1 : 0;
     camera.position.x += pointer.x * 0.3 * par;
     camera.position.y += pointer.y * 0.1 * par;
     look.y += pointer.y * 0.4 * par;
-    // After arriving, the pointer turns the head: move to an edge to look at the walls.
     yaw.current += (-pointer.x * 1.15 * par - yaw.current) * (1 - Math.pow(0.02, dt));
     v.copy(look).sub(camera.position).applyAxisAngle(UP, yaw.current);
     look.copy(camera.position).add(v);
@@ -129,8 +184,8 @@ function Rig({ refs, onArrive }: { refs: RigRefs; onArrive: () => void }) {
 
     // Fade up from black, and the title card over the doorstep beat.
     if (!j.done) {
-      if (fade.current) fade.current.style.opacity = String(1 - smooth(j.t / 1.4));
-      if (title.current) title.current.style.opacity = String(smooth((j.t - 0.5) / 0.8) * (1 - smooth((j.t - 2.6) / 0.8)));
+      if (fade.current) fade.current.style.opacity = String(1 - smooth(j.t / 0.9));
+      if (title.current) title.current.style.opacity = String(smooth((j.t - 0.3) / 0.6) * (1 - smooth((j.t - 2.3) / 0.7)));
     } else if (title.current) {
       title.current.style.opacity = '0';
     }
@@ -154,6 +209,8 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
     ready: false,
     chimed: false,
     arrived: false,
+    station: 'seat',
+    move: null,
   });
   const door = useRef(0);
   const fade = useRef<HTMLDivElement | null>(null);
@@ -164,6 +221,12 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
   const [book, setBook] = useState<BookState>(CLOSED_BOOK);
   const reading = book.open;
   const [leaving, setLeaving] = useState(false);
+  // Away from the seat (walking, or at the arcade).
+  const [station, setStation] = useState<StationId>('seat');
+  const [moving, setMoving] = useState(false);
+  const [arcadeOpen, setArcadeOpen] = useState(false);
+  /** A page asked for while away from the seat: opened once you sit back down. */
+  const queued = useRef<BookState | null>(null);
   const [tier, setTier] = useState<Tier>('low');
   useEffect(() => setTier(detectTier()), []);
 
@@ -189,18 +252,63 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
     window.setTimeout(() => onExit?.(), 1500);
   };
 
+  const walkTo = (to: StationId) => {
+    const j = journey.current;
+    if (!j.done || j.move || j.station === to) return;
+    setBook(CLOSED_BOOK);
+    j.move = { from: j.station, to, t: 0 };
+    setMoving(true);
+  };
+  const onStation = (at: StationId) => {
+    setMoving(false);
+    setStation(at);
+    // A page was chosen on the way over: turn straight back instead of playing.
+    if (at !== 'seat' && queued.current) {
+      walkTo('seat');
+      return;
+    }
+    if (at === 'arcade') setArcadeOpen(true);
+    if (at === 'seat' && queued.current) {
+      setBook(queued.current);
+      queued.current = null;
+    }
+  };
+  // The nav and the menu both come here: at the seat the book opens straight
+  // away; elsewhere you walk back first and it opens when you sit.
+  const openBook = (next: BookState) => {
+    const j = journey.current;
+    if (j.station === 'seat' && !j.move) {
+      setBook(next);
+      return;
+    }
+    queued.current = next;
+    if (j.station !== 'seat' && !j.move) {
+      setArcadeOpen(false);
+      walkTo('seat');
+    }
+  };
+  const goArcade = () => {
+    if (journey.current.station === 'arcade' && !journey.current.move) setArcadeOpen(true);
+    else walkTo('arcade');
+  };
+
   // Replay: back out to the doorstep and walk in again.
   const replay = () => {
     setBook(CLOSED_BOOK);
     setArrived(false);
+    setArcadeOpen(false);
+    setMoving(false);
+    setStation('seat');
+    queued.current = null;
     if (fade.current) {
       fade.current.style.transition = 'none';
       fade.current.style.opacity = '1';
     }
-    Object.assign(journey.current, { t: 0, done: false, skip: false, chimed: false, arrived: false });
+    Object.assign(journey.current, { t: 0, done: false, skip: false, chimed: false, arrived: false, station: 'seat', move: null });
   };
 
-  const seated = arrived && !leaving;
+  const inRoom = arrived && !leaving;
+  const seated = inRoom && station === 'seat' && !moving;
   const navBtn = 'rounded-full px-3 py-1.5 text-sm text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-white';
 
   const [host, setHost] = useState<HTMLElement | null>(null);
@@ -208,8 +316,9 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
   if (!host) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[60] bg-black" data-cafe3d={arrived ? 'arrived' : loaded ? 'walking' : 'loading'}>
-      <div className="absolute inset-0" style={{ filter: reading ? 'blur(3px) brightness(0.72)' : 'none', transition: 'filter 0.6s ease' }}>
+    <div className="fixed inset-0 z-[60] bg-black" data-cafe3d={arrived ? 'arrived' : loaded ? 'walking' : 'loading'} data-station={moving ? 'moving' : station}>
+      {/* Reading: the room softens once the menu is up in your hands */}
+      <div className="absolute inset-0" style={{ filter: reading ? 'blur(3px) brightness(0.72)' : 'none', transition: `filter 0.6s ease ${reading ? '0.35s' : '0s'}` }}>
       <Canvas
         camera={{ fov: 70, near: 0.1, far: 220, position: START }}
         dpr={tier === 'high' ? [1, 1.5] : [1, 1.25]}
@@ -220,7 +329,8 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
           gl.toneMapping = THREE.NoToneMapping;
         }}
       >
-        <Rig refs={{ journey, door, fade, title }} onArrive={() => setArrived(true)} />
+        <Rig refs={{ journey, door, fade, title }} onArrive={() => setArrived(true)} onStation={onStation} />
+        <TableMenu held={book.open} active={seated} onPick={() => setBook({ ...book, open: true })} />
         <Outside />
         <Suspense fallback={null}>
           <Room tier={tier} doorRef={door} onReady={() => {
@@ -253,6 +363,15 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
         className="pointer-events-none absolute inset-0 bg-black"
         style={{ opacity: 1, transition: instant ? 'opacity 0.8s ease' : 'none' }}
       />
+      {/* While the room loads: a quiet line on black instead of a half-built room */}
+      <p
+        role="status"
+        className="pointer-events-none absolute inset-x-0 bottom-[18%] text-center font-serif text-sm italic tracking-wide text-amber-50/60"
+        style={{ opacity: loaded ? 0 : 1, transition: 'opacity 0.5s ease', animation: loaded ? 'none' : 'cafe-breathe 2.4s ease-in-out infinite' }}
+      >
+        {loaded ? '' : 'Opening up…'}
+        <style>{'@keyframes cafe-breathe{0%,100%{opacity:.35}50%{opacity:1}}'}</style>
+      </p>
       <div
         ref={title}
         aria-hidden="true"
@@ -285,22 +404,31 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
         <p className="font-serif text-[0.65rem] uppercase tracking-[0.25em] sm:text-xs sm:tracking-[0.35em] text-amber-100/80">{vocab.place} · Table for one</p>
         <h1 className="mt-3 font-serif text-5xl leading-[1.05] text-white sm:text-7xl">{catalog.about.name}</h1>
         <p className="mt-3 text-lg text-white/85">{catalog.about.headline}</p>
-        <p className="mt-6 font-serif text-base italic text-amber-50/80">Open the menu on the table<span className="hidden md:inline">, or pick a page above</span>.</p>
+        <p className="mt-6 font-serif text-base italic text-amber-50/80">Pick up the menu on the table<span className="hidden md:inline">, or choose a page above</span>.</p>
       </div>
 
-      <MenuBook visible={seated} book={book} onBook={setBook} />
+      <MenuBook visible={seated} book={book} onBook={setBook} onArcade={goArcade} />
+      <ArcadeCabinet
+        trigger={false}
+        open={arcadeOpen}
+        onOpenChange={(o) => {
+          setArcadeOpen(o);
+          if (!o) walkTo('seat');
+        }}
+      />
 
-      {/* Top bar once seated: plain links that open the book at a page */}
+      {/* Top bar once inside: plain links that open the book at a page (walking
+          back to the seat first if you are over at the arcade) */}
       <header
-        inert={!seated}
+        inert={!inRoom}
         className="absolute inset-x-0 top-0 flex h-14 items-center gap-2 px-3 sm:px-5"
         style={{
           background: 'linear-gradient(180deg, rgba(10,6,4,0.75), rgba(10,6,4,0))',
-          opacity: seated ? 1 : 0,
+          opacity: inRoom ? 1 : 0,
           transition: 'opacity 0.9s ease',
         }}
       >
-        <button type="button" onClick={() => setBook(CLOSED_BOOK)} className="mr-auto rounded px-1 text-left text-white focus-visible:outline-2 focus-visible:outline-white">
+        <button type="button" onClick={() => openBook(CLOSED_BOOK)} className="mr-auto rounded px-1 text-left text-white focus-visible:outline-2 focus-visible:outline-white">
           <span className="block whitespace-nowrap font-serif text-base leading-tight sm:text-lg">{catalog.about.name}</span>
           <span className="hidden text-[0.65rem] sm:block uppercase tracking-[0.3em] text-white/60">{vocab.place}</span>
         </button>
@@ -308,16 +436,29 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
           {SECTIONS.map((s) => {
             const here = book.open && book.page === s.id;
             return (
+              <Fragment key={s.id}>
+              {s.id === 'contact' && (
+                <button
+                  type="button"
+                  aria-current={station === 'arcade' && !moving ? 'page' : undefined}
+                  onClick={goArcade}
+                  className={navBtn}
+                  style={station === 'arcade' && !moving ? { background: 'rgba(255,255,255,0.14)', color: '#fff' } : undefined}
+                >
+                  Arcade
+                </button>
+              )}
               <button
                 key={s.id}
                 type="button"
                 aria-current={here ? 'page' : undefined}
-                onClick={() => setBook({ open: true, page: s.id, project: null })}
+                onClick={() => openBook({ open: true, page: s.id, project: null })}
                 className={s.id === 'contact' ? 'ml-1 rounded-full border border-amber-100/60 px-4 py-1.5 text-sm text-amber-50 hover:bg-amber-50/10 focus-visible:outline-2 focus-visible:outline-white' : navBtn}
                 style={here ? { background: 'rgba(255,255,255,0.14)', color: '#fff' } : undefined}
               >
                 {s.label}
               </button>
+              </Fragment>
             );
           })}
         </nav>

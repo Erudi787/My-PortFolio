@@ -14,29 +14,44 @@ const PacmanGame = dynamic(() => import('@/components/PacmanGame'), {
 
 // Trigger + modal dialog. Variants style the trigger via `className`/`children`
 // (the cafe's corner arcade, the video store's cabinet by the door).
+// Pass `open` + `onOpenChange` to control it from outside (the 3D cafe walks
+// you to the cabinet first); `trigger={false}` drops the built-in button.
 export default function ArcadeCabinet({
   className = '',
   children = 'Play arcade',
+  open: controlled,
+  onOpenChange,
+  trigger = true,
 }: {
   className?: string;
   children?: React.ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  trigger?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [own, setOwn] = useState(false);
+  const open = controlled ?? own;
+  const setOpen = (next: boolean) => {
+    if (controlled === undefined) setOwn(next);
+    onOpenChange?.(next);
+  };
   const dialogRef = useRef<HTMLDivElement>(null);
   const soundOn = useSoundOn();
   useFocusTrap(dialogRef, open, () => setOpen(false));
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-haspopup="dialog"
-        className={`inline-flex items-center gap-2 rounded-full border border-primary px-4 py-2 text-primary hover:bg-primary/10 ${className}`}
-      >
-        <Gamepad2 className="h-4 w-4" aria-hidden="true" />
-        {children}
-      </button>
+      {trigger && (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-haspopup="dialog"
+          className={`inline-flex items-center gap-2 rounded-full border border-primary px-4 py-2 text-primary hover:bg-primary/10 ${className}`}
+        >
+          <Gamepad2 className="h-4 w-4" aria-hidden="true" />
+          {children}
+        </button>
+      )}
 
       {open && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4" onClick={() => setOpen(false)}>

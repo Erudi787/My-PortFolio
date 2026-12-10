@@ -20,15 +20,15 @@ export const MENU_ITEMS: MenuItem[] = [
   { id: 'arcade', label: 'Arcade', blurb: 'A round of Pac-Man', href: 'arcade' },
 ];
 
-// Camera journey. Beat 1: a pause on the doorstep in the weather while the door
-// opens. Beat 2: through the door and down the aisle, glancing at the boards and
-// the shelves. Beat 3: sit at the window table.
-export const START: [number, number, number] = [0, 1.6, 11.8];
+// Camera journey. Beat 1: right at the door (black until the room has loaded),
+// which opens as the view fades up. Beat 2: through the door, past the counter
+// and the pastry case. Beat 3: sit at the window table.
+export const START: [number, number, number] = [0, 1.6, 7.7];
 export const DOOR_LOOK: [number, number, number] = [0, 1.5, 5.5];
 export const PATH: [number, number, number][] = [
-  [0, 1.6, 9.6],
-  [0, 1.62, 6.2],
-  [-0.3, 1.6, 3.6],
+  [0, 1.6, 7.0],
+  [0, 1.62, 4.9],
+  [-0.3, 1.6, 3.0],
   [-0.9, 1.5, 0.8],
   [-1.5, 1.35, -1.2],
   [-2.0, 1.2, -1.95],
@@ -44,11 +44,39 @@ export const LOOK_BEATS: [number, number, number][] = [
   [-0.4, 1.6, -5.2],
   SEAT_LOOK,
 ];
-export const HOLD_SECONDS = 3.2;
-export const WALK_SECONDS = 6.5;
+/** Where the folded menu lies on your table (you pick it up from here). */
+export const MENU_REST: [number, number, number] = [SEAT_TABLE[0] - 0.05, 0.772, SEAT_TABLE[1] - 0.18];
+
+// Stations you can walk to once seated. Each has where you stand, where you
+// look, the lens, and the waypoints out from the seat (walked in reverse to come back).
+export type StationId = 'seat' | 'arcade';
+export interface Station {
+  pos: [number, number, number];
+  look: [number, number, number];
+  fov: number;
+  /** Waypoints from the seat to here, not counting either end. */
+  via: [number, number, number][];
+}
+export const STATIONS: Record<StationId, Station> = {
+  seat: { pos: [-2.0, 1.2, -1.95], look: SEAT_LOOK, fov: 56, via: [] },
+  // In front of the cabinet on the left wall, eyes on its screen.
+  arcade: {
+    pos: [-1.72, 1.45, -0.9],
+    look: [-2.76, 1.2, -0.9],
+    fov: 50,
+    via: [
+      [-1.85, 1.5, -1.75],
+      [-1.55, 1.58, -1.25],
+    ],
+  },
+};
+export const MOVE_SECONDS = 2.6;
+
+export const HOLD_SECONDS = 1.9;
+export const WALK_SECONDS = 6.0;
 export const JOURNEY_SECONDS = HOLD_SECONDS + WALK_SECONDS;
-export const DOOR_OPEN_AT = 1.2;
-export const DOOR_OPEN_FOR = 1.6;
+export const DOOR_OPEN_AT = 0.45;
+export const DOOR_OPEN_FOR = 1.3;
 
 export function mulberry32(seed: number) {
   let a = seed;

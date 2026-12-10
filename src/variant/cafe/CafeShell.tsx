@@ -4,7 +4,6 @@ import FloatingBackToTop from '@/components/FloatingBackToTop';
 import AmbienceController from '@/scene-core/audio/AmbienceController';
 import SceneScript from '@/scene-core/scene/SceneScript';
 import CafeBar from './CafeBar';
-import CafeGate from './CafeGate';
 import CafeWindow from './CafeWindow';
 
 // Cafe shell: the scene state owns the palette (no next-themes), the window
@@ -15,8 +14,6 @@ export default function CafeShell({ children, modal }: { children: React.ReactNo
     <>
       <SceneScript ownsTheme />
       <AmbienceController />
-      {/* Before the skip link, so the first Tab after the gate closes reaches it. */}
-      <CafeGate />
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2 focus:bg-primary focus:text-primary-foreground focus:rounded-md focus:outline-none"

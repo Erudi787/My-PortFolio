@@ -14,7 +14,7 @@ import { Barista, Reader } from './People';
 import Prop, { MODELS } from './Prop';
 import { usePbr } from './pbr';
 import { mulberry32, ROOM, SEAT_TABLE } from './room-data';
-import { beanBag, chalkboard, cloth, menuBoard, plaster, print, spine, woodDark, woodWarm } from './textures';
+import { arcadeScreen, beanBag, chalkboard, cloth, menuBoard, plaster, print, spine, woodDark, woodWarm } from './textures';
 
 const CREAM = '#efe4cc';
 const FLOOR_REPEAT: [number, number] = [2, 6];
@@ -183,19 +183,63 @@ function Doorstep({ doorRef, z }: { doorRef: React.MutableRefObject<number>; z: 
     if (left.current) left.current.rotation.y = -a;
     if (right.current) right.current.rotation.y = a;
   });
-  const leaf = (
+  // The visit starts right at this door, so it carries a little detail:
+  // glass lit warm from inside, brass pull bars and a hanging "Open" sign.
+  const openSign = useMemo(() => {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 128;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#f3e6c8';
+    g.fillRect(0, 0, 256, 128);
+    g.strokeStyle = '#7a2f24';
+    g.lineWidth = 6;
+    g.strokeRect(10, 10, 236, 108);
+    g.fillStyle = '#7a2f24';
+    g.font = 'italic 600 62px Georgia, serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('Open', 128, 68);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }, []);
+  const leaf = (sign: boolean) => (
     <>
       <Box p={[0.6, 1.25, 0]} s={[1.2, 2.5, 0.07]} c="#4a2e1c" r={0.55} cast />
       <mesh position={[0.6, 1.5, 0.04]}>
         <planeGeometry args={[0.8, 1.2]} />
-        <meshStandardMaterial color="#b9d2e0" transparent opacity={0.35} roughness={0.1} />
+        <meshStandardMaterial color="#e9b977" emissive="#ffb766" emissiveIntensity={0.55} roughness={0.08} metalness={0.1} />
       </mesh>
+      {/* Glazing bar and kick plate */}
+      <Box p={[0.6, 1.5, 0.05]} s={[0.04, 1.2, 0.02]} c="#3a2416" r={0.5} />
+      <Box p={[0.6, 0.18, 0.045]} s={[1.0, 0.22, 0.01]} c="#b08a4a" r={0.3} m={0.8} />
+      {/* Brass pull bar near the meeting edge */}
+      <mesh position={[1.05, 1.1, 0.11]}>
+        <cylinderGeometry args={[0.016, 0.016, 0.55, 10]} />
+        <meshStandardMaterial color="#c9a25a" metalness={0.9} roughness={0.25} />
+      </mesh>
+      {[0.85, 1.35].map((y) => (
+        <Box key={y} p={[1.05, y, 0.075]} s={[0.025, 0.025, 0.07]} c="#c9a25a" r={0.25} m={0.9} />
+      ))}
+      {sign && (
+        <group position={[0.6, 1.62, 0.07]} rotation={[0, 0, -0.04]}>
+          <mesh position={[0, 0.2, 0]}>
+            <boxGeometry args={[0.005, 0.18, 0.005]} />
+            <meshStandardMaterial color="#2a1a0e" />
+          </mesh>
+          <mesh>
+            <planeGeometry args={[0.44, 0.22]} />
+            <meshStandardMaterial map={openSign} roughness={0.7} />
+          </mesh>
+        </group>
+      )}
     </>
   );
   return (
     <group>
-      <group ref={left} position={[-1.2, 0, z + 0.2]}>{leaf}</group>
-      <group ref={right} position={[1.2, 0, z + 0.2]} scale={[-1, 1, 1]}>{leaf}</group>
+      <group ref={left} position={[-1.2, 0, z + 0.2]}>{leaf(true)}</group>
+      <group ref={right} position={[1.2, 0, z + 0.2]} scale={[-1, 1, 1]}>{leaf(false)}</group>
       {/* Street and facade */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.002, z + 22]}>
         <planeGeometry args={[90, 44]} />
@@ -300,6 +344,7 @@ export default function Room({ tier, doorRef, onReady }: { tier: Tier; doorRef: 
       warm: woodWarm(),
       spine: spine(),
       rug: cloth('#8a4b3a'),
+      arcadeScreen: arcadeScreen(),
       menu: menuBoard('Coffee', [
         ['Espresso', '120'],
         ['Americano', '130'],
@@ -573,7 +618,12 @@ export default function Room({ tier, doorRef, onReady }: { tier: Tier; doorRef: 
         <Box p={[0, 0.9, 0]} s={[0.7, 1.8, 0.7]} c="#1b1f3a" r={0.4} cast />
         <mesh position={[0, 1.15, 0.36]}>
           <planeGeometry args={[0.55, 0.4]} />
-          <meshBasicMaterial color="#ffd84d" toneMapped={false} />
+          <meshBasicMaterial map={T.arcadeScreen} toneMapped={false} />
+        </mesh>
+        {/* Marquee */}
+        <mesh position={[0, 1.66, 0.36]}>
+          <planeGeometry args={[0.6, 0.16]} />
+          <meshBasicMaterial color="#ffcf4a" toneMapped={false} />
         </mesh>
         <Box p={[0, 0.72, 0.4]} s={[0.6, 0.12, 0.3]} c="#2b2f55" r={0.4} />
         <mesh position={[-0.1, 0.8, 0.45]}>

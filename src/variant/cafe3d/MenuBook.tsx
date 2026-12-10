@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, X } from 'lucide-react';
-import ArcadeCabinet from '@/scene-core/arcade/ArcadeCabinet';
 import { CATEGORY_ORDER, catalog, shortTitle } from '@/scene-core/content/catalog';
 import { vocab } from '@/variant/vocab';
 import { projectsData } from '../../../lib/data';
@@ -338,10 +337,21 @@ function TitlePage({ index, label, blurb }: { index: number; label: string; blur
 
 const CLOSED_STYLE = { opacity: 0, transform: 'translateY(24px)', pointerEvents: 'none' as const };
 
-// The menu on the table: closed it is a cover, opened it is a two-page spread.
+// The menu you pick up off the table: opened, it is a two-page spread.
 // The cover swings open on its spine to the contents; each section opens on a
 // title page (left) facing its text (right), with Previous / Next at the foot.
-export default function MenuBook({ visible, book, onBook }: { visible: boolean; book: BookState; onBook: (next: BookState) => void }) {
+export default function MenuBook({
+  visible,
+  book,
+  onBook,
+  onArcade,
+}: {
+  visible: boolean;
+  book: BookState;
+  onBook: (next: BookState) => void;
+  /** The arcade is not a page: you get up and walk over to the cabinet. */
+  onArcade: () => void;
+}) {
   const { open, page, project } = book;
   const [shown, setShown] = useState(false);
   const [coverOpen, setCoverOpen] = useState(false);
@@ -350,7 +360,8 @@ export default function MenuBook({ visible, book, onBook }: { visible: boolean; 
   const pageRef = useRef<HTMLDivElement>(null);
   const wasOpen = useRef(open);
 
-  // Opening: the spread rises off the table, then the cover swings over the spine.
+  // Opening: the 3D menu lifts off the table first (≈0.5 s), then the spread
+  // takes over from it and the cover swings over the spine.
   useEffect(() => {
     if (!open) {
       setShown(false);
@@ -362,13 +373,16 @@ export default function MenuBook({ visible, book, onBook }: { visible: boolean; 
     }
     wasOpen.current = true;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let raf = requestAnimationFrame(() => {
+    const lift = reduce ? 0 : 480;
+    let raf = 0;
+    const reveal = window.setTimeout(() => {
       setShown(true);
       raf = requestAnimationFrame(() => setCoverOpen(true));
-    });
-    const gone = window.setTimeout(() => setCoverGone(true), reduce ? 0 : 1300);
+    }, lift);
+    const gone = window.setTimeout(() => setCoverGone(true), reduce ? 0 : lift + 1300);
     pageRef.current?.focus({ preventScroll: true });
     return () => {
+      window.clearTimeout(reveal);
       cancelAnimationFrame(raf);
       window.clearTimeout(gone);
     };
@@ -411,22 +425,16 @@ export default function MenuBook({ visible, book, onBook }: { visible: boolean; 
     >
       <style>{keyframes}</style>
       {!open ? (
+        // The menu itself lies on the table in the 3D room (tap it there);
+        // this is the same action for keyboards, screen readers and small screens.
         <button
           ref={openBtn}
           type="button"
           onClick={() => onBook({ ...book, open: true })}
           aria-expanded={false}
-          className="pointer-events-auto group relative rounded-sm px-10 py-7 text-center shadow-2xl transition-transform hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-offset-4"
-          style={{
-            background: COVER,
-            color: '#f6ead2',
-            boxShadow: '0 24px 60px rgba(0,0,0,0.6), inset 0 0 0 2px rgba(246,234,210,0.35)',
-            transform: 'rotate(-1.5deg)',
-          }}
+          className="pointer-events-auto rounded-full border border-amber-100/40 bg-black/45 px-5 py-2 font-serif text-sm italic text-amber-50 shadow-lg backdrop-blur transition-colors hover:border-amber-100/80 hover:bg-black/60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
         >
-          <span className="block font-serif text-xs uppercase tracking-[0.3em] opacity-80">{vocab.place}</span>
-          <span className="mt-1 block font-serif text-4xl">Menu</span>
-          <span className="mt-3 block text-sm opacity-80 group-hover:opacity-100">Tap to open</span>
+          Pick up the menu
         </button>
       ) : (
         <section
@@ -474,7 +482,9 @@ export default function MenuBook({ visible, book, onBook }: { visible: boolean; 
                     return (
                       <li key={item.id}>
                         {item.href === 'arcade' ? (
-                          <ArcadeCabinet className={cls}>{inner}</ArcadeCabinet>
+                          <button type="button" className={cls} onClick={onArcade}>
+                            {inner}
+                          </button>
                         ) : (
                           <button type="button" className={cls} onClick={() => go(item.id as PageId)}>
                             {inner}

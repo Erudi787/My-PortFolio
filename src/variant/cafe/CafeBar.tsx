@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import SoundToggle from '@/scene-core/audio/SoundToggle';
-import { replayGate } from '@/scene-core/gate/IntroGate';
 import SceneControls from '@/scene-core/scene/SceneControls';
 import { vocab } from '../vocab';
 
@@ -47,15 +46,6 @@ export default function CafeBar() {
             </summary>
             <div className="absolute left-3 right-3 top-full mt-1 space-y-4 rounded-2xl border border-border bg-card p-4 shadow-xl sm:left-auto sm:right-4 sm:w-[26rem]">
               <SceneControls />
-              <div>
-                <button
-                  type="button"
-                  onClick={replayGate}
-                  className="rounded-full border border-border px-3 py-1.5 text-sm hover:border-primary"
-                >
-                  Replay entrance
-                </button>
-              </div>
             </div>
           </details>
           <SoundToggle />
