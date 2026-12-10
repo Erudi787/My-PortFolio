@@ -77,8 +77,9 @@ export const siteVersions: SiteVersion[] = [
     tag: 'v4',
     name: 'Seasons and Pac-Man',
     from: '2026-06-16',
+    to: '2026-12-11',
     summary:
-      'The current design: a seasonal theme system, bracketed section labels and a playable Pac-Man on the hero.',
+      'A seasonal theme system, bracketed section labels and a playable Pac-Man on the hero.',
     highlights: [
       'Spring, summer, autumn, winter and a meteor-shower night, each in a morning and a night mode, with falling petals, fireflies, leaves and snow.',
       'A Pac-Man game on the hero, rebuilt in September on canvas so it plays on touch and desktop, with synthesized sound.',
@@ -86,6 +87,21 @@ export const siteVersions: SiteVersion[] = [
       'New case studies: the Rena Malik podcast, The Hard Truth funnel, the Silent-Failure Monitor and kotoba.',
     ],
     commit: 'd575130',
+  },
+  {
+    version: 5,
+    tag: 'v5',
+    name: 'The cafe',
+    from: '2026-12-11',
+    summary:
+      'The current design: a cafe you walk into in 3D, or sit down in as a 2D table by the window, where each section is an order brought to your table.',
+    highlights: [
+      'A three.js cafe with a walk-in from the doorstep, a menu book to navigate, and your first order made at the bar while you watch.',
+      'Each section is served on something different: the bill, a card, a tasting board, a chalkboard and a napkin.',
+      'A jukebox playing a YouTube playlist in random order, live weather and seasons out of the window, and Pac-Man on the arcade cabinet.',
+      'A matching 2D cafe with animated orders for browsers without WebGL, and for search engines.',
+    ],
+    commit: '29d4cb2',
   },
 ];
 
