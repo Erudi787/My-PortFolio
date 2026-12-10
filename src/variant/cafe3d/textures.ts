@@ -153,3 +153,119 @@ export const chalkboard = (lines: string[], title: string) =>
       g.fillRect(52, 132 + i * 40, 300 + r() * 60, 1);
     });
   }, undefined);
+
+/** The big drinks board over the back-bar: two columns of items with prices. */
+export const menuBoard = (title: string, items: [string, string][]) =>
+  make(`menu-${title}`, 1024, 420, (g, r) => {
+    g.fillStyle = '#1f2625';
+    g.fillRect(0, 0, 1024, 420);
+    for (let i = 0; i < 70; i++) {
+      g.fillStyle = `rgba(255,255,255,${0.01 + r() * 0.02})`;
+      g.fillRect(r() * 1024, r() * 420, 80 + r() * 200, 20 + r() * 50);
+    }
+    g.fillStyle = 'rgba(245,240,225,0.95)';
+    g.font = 'italic 58px Georgia, serif';
+    g.textAlign = 'center';
+    g.fillText(title, 512, 74);
+    g.fillRect(380, 92, 264, 2);
+    g.font = '30px Georgia, serif';
+    const half = Math.ceil(items.length / 2);
+    items.forEach(([name, price], i) => {
+      const col = i < half ? 0 : 1;
+      const row = i % half;
+      const x0 = 70 + col * 490;
+      const y = 152 + row * 52;
+      g.textAlign = 'left';
+      g.fillText(name, x0, y);
+      g.textAlign = 'right';
+      g.fillText(price, x0 + 400, y);
+      g.fillStyle = 'rgba(245,240,225,0.35)';
+      for (let d = x0 + g.measureText(name).width + 14; d < x0 + 340; d += 12) g.fillRect(d, y - 6, 3, 3);
+      g.fillStyle = 'rgba(245,240,225,0.95)';
+    });
+  }, undefined);
+
+/** Kraft-paper coffee bag with a stamped label. */
+export const beanBag = (label: string) =>
+  make(`bag-${label}`, 128, 160, (g, r) => {
+    g.fillStyle = '#b58a5a';
+    g.fillRect(0, 0, 128, 160);
+    speckle(g, r, 128, 160, 500, 0.08);
+    g.fillStyle = '#f1e6cf';
+    g.fillRect(22, 56, 84, 58);
+    g.strokeStyle = '#3b2415';
+    g.lineWidth = 2;
+    g.strokeRect(26, 60, 76, 50);
+    g.fillStyle = '#3b2415';
+    g.font = 'bold 15px Georgia, serif';
+    g.textAlign = 'center';
+    g.fillText(label, 64, 82);
+    g.font = '11px Georgia, serif';
+    g.fillText('COFFEE', 64, 100);
+  }, undefined);
+
+/** Framed prints for the walls: a cup illustration, or a simple map of the islands. */
+export const print = (kind: 'cup' | 'map' | 'beans') =>
+  make(`print-${kind}`, 256, 320, (g, r) => {
+    g.fillStyle = kind === 'map' ? '#e9dfc6' : '#efe4cc';
+    g.fillRect(0, 0, 256, 320);
+    speckle(g, r, 256, 320, 700, 0.04);
+    g.strokeStyle = '#5a3a22';
+    g.fillStyle = '#5a3a22';
+    g.lineWidth = 4;
+    if (kind === 'cup') {
+      g.beginPath();
+      g.moveTo(70, 150);
+      g.lineTo(186, 150);
+      g.lineTo(172, 240);
+      g.quadraticCurveTo(128, 262, 84, 240);
+      g.closePath();
+      g.stroke();
+      g.beginPath();
+      g.arc(196, 182, 20, -1.2, 1.2);
+      g.stroke();
+      for (let i = 0; i < 3; i++) {
+        g.beginPath();
+        g.moveTo(100 + i * 28, 130);
+        g.bezierCurveTo(90 + i * 28, 110, 115 + i * 28, 95, 104 + i * 28, 70);
+        g.stroke();
+      }
+      g.font = 'italic 22px Georgia, serif';
+      g.textAlign = 'center';
+      g.fillText('slow mornings', 128, 296);
+    } else if (kind === 'map') {
+      g.fillStyle = '#9db8a0';
+      [[70, 90, 40, 70], [130, 140, 22, 95], [170, 120, 18, 40], [96, 220, 30, 28]].forEach(([x, y, rx, ry]) => {
+        g.beginPath();
+        g.ellipse(x, y, rx, ry, 0.5, 0, Math.PI * 2);
+        g.fill();
+      });
+      g.fillStyle = '#7a2f24';
+      g.beginPath();
+      g.arc(134, 150, 6, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#5a3a22';
+      g.font = 'italic 22px Georgia, serif';
+      g.textAlign = 'center';
+      g.fillText('Cebu', 134, 296);
+    } else {
+      for (let i = 0; i < 14; i++) {
+        const x = 50 + r() * 156;
+        const y = 50 + r() * 190;
+        g.fillStyle = `hsl(25 ${40 + r() * 20}% ${20 + r() * 12}%)`;
+        g.beginPath();
+        g.ellipse(x, y, 16, 11, r() * 3, 0, Math.PI * 2);
+        g.fill();
+        g.strokeStyle = 'rgba(0,0,0,0.35)';
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(x - 10, y);
+        g.lineTo(x + 10, y);
+        g.stroke();
+      }
+      g.fillStyle = '#5a3a22';
+      g.font = 'italic 22px Georgia, serif';
+      g.textAlign = 'center';
+      g.fillText('single origin', 128, 296);
+    }
+  }, undefined);

@@ -11,10 +11,15 @@ export const MODELS = {
   table: '/models/cafe/round_wooden_table_01.glb',
   lamp: '/models/cafe/hanging_industrial_lamp.glb',
   lounge: '/models/cafe/mid_century_lounge_chair.glb',
-  barChair: '/models/cafe/bar_chair_round_01.glb',
   kettle: '/models/cafe/vintage_electric_kettle.glb',
   sideTable: '/models/cafe/side_table_01.glb',
   plant: '/models/cafe/potted_plant_04.glb',
+  carrotCake: '/models/cafe/carrot_cake.glb',
+  chocoCake: '/models/cafe/strawberry_chocolate_cake.glb',
+  croissant: '/models/cafe/croissant.glb',
+  buns: '/models/cafe/hamburger_buns.glb',
+  squareTable: '/models/cafe/small_wooden_table_01.glb',
+  paintedChair: '/models/cafe/painted_wooden_chair_02.glb',
 } as const;
 
 type Props = {

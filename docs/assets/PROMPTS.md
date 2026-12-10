@@ -60,3 +60,21 @@ corner. One extra:
 The three.js scenes are mostly procedural low-poly geometry. If hero props are
 generated, ask for a single object, three-quarter view, flat colours, plain white
 background, then rebuild it as geometry; images are for reference, not textures.
+
+### Cafe 3D people (painted cut-outs)
+
+The 3D cafe has two placeholder figures: a barista behind the counter and a regular
+reading at a table. To replace them, generate each as a single figure on a **plain
+flat #00FF00 background** (cut out to a transparent PNG afterwards), soft painterly
+style matching warm cafe lighting, full body, no text, about 1024 px tall.
+
+1. **Barista:** "A friendly barista in a cream shirt and brown canvas apron, standing
+   three-quarter view, both hands working an espresso machine just out of frame,
+   warm lamplight from above, soft painterly illustration, muted warm palette, plain
+   flat green background, full body."
+2. **Reader:** "A person seated side-on at a small cafe table, reading a paperback,
+   a cup of coffee beside them, relaxed posture, sage-green sweater, warm lamplight,
+   soft painterly illustration, muted warm palette, plain flat green background,
+   full body including the chair."
+
+Save as `public/variants/cafe3d/barista.png` and `public/variants/cafe3d/reader.png`.

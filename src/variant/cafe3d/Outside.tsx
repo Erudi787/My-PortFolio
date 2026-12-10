@@ -20,8 +20,8 @@ const lerpColor = (c: THREE.Color, hex: string, grey: number, dim: number, k: nu
 function dropletSpot(r: () => number): [number, number, number] {
   for (;;) {
     const x = (r() - 0.5) * 36;
-    const z = -29 + r() * 53; // world -37 .. 16
-    const insideRoom = Math.abs(x) < 4.4 && z > -0.5 && z < 17.5;
+    const z = -29 + r() * 47; // world -34.5 .. 12.5
+    const insideRoom = Math.abs(x) < ROOM.width / 2 + 0.2 && z > -0.4 && z < ROOM.depth + 0.3;
     if (!insideRoom) return [x, r() * 14, z];
   }
 }

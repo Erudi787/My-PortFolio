@@ -67,6 +67,46 @@ class AmbienceEngine {
     });
   }
 
+  /** Steam wand: a soft band-passed noise swell. */
+  hiss() {
+    if (!this.audible() || !this.ctx || !this.master) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer(ctx, false);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 3800;
+    bp.Q.value = 0.8;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.035, t + 0.25);
+    g.gain.setValueAtTime(0.035, t + 1.6);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 2.4);
+    src.connect(bp).connect(g).connect(this.master);
+    src.start(t);
+    src.stop(t + 2.5);
+  }
+
+  /** Cup set down on a saucer: two short, bright partials. */
+  clink() {
+    if (!this.audible() || !this.ctx || !this.master) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    [2350, 3720].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t + i * 0.012);
+      g.gain.exponentialRampToValueAtTime(i === 0 ? 0.07 : 0.035, t + i * 0.012 + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+      osc.connect(g).connect(this.master!);
+      osc.start(t);
+      osc.stop(t + 0.4);
+    });
+  }
+
   private audible(): boolean {
     return (
       this.unlocked &&
