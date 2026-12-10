@@ -367,3 +367,54 @@ export function vcrClock() {
   g.fillText('12:00', 64, 26);
   return tex(c);
 }
+
+/** The arcade cabinet's screen between games: a dotted maze and a blinking prompt. */
+export function attract() {
+  const { c, g } = canvas(256, 290);
+  g.fillStyle = '#05061a';
+  g.fillRect(0, 0, 256, 290);
+  g.strokeStyle = '#3b5bff';
+  g.lineWidth = 6;
+  const r = rng(77);
+  for (let i = 0; i < 9; i++) {
+    const x = 20 + Math.floor(r() * 6) * 36;
+    const y = 30 + Math.floor(r() * 6) * 36;
+    g.strokeRect(x, y, 24 + Math.floor(r() * 2) * 36, 12);
+  }
+  g.strokeRect(8, 8, 240, 220);
+  g.fillStyle = '#ffd6a0';
+  for (let x = 22; x < 240; x += 18) {
+    for (let y = 22; y < 220; y += 18) {
+      if (r() > 0.45) {
+        g.fillRect(x, y, 3, 3);
+      }
+    }
+  }
+  g.fillStyle = '#ffd23f';
+  g.font = '900 22px "Courier New", monospace';
+  g.textAlign = 'center';
+  g.fillText('PRESS START', 128, 262);
+  return tex(c);
+}
+
+/** The membership clipboard on the counter: a printed form with ruled lines. */
+export function memberForm() {
+  const { c, g } = canvas(192, 256);
+  g.fillStyle = '#fbf6ea';
+  g.fillRect(0, 0, 192, 256);
+  g.fillStyle = '#ff5ca8';
+  g.fillRect(0, 0, 192, 44);
+  g.fillStyle = '#1b1220';
+  g.font = '900 20px "Arial Black", Impact, sans-serif';
+  g.textAlign = 'center';
+  g.fillText('MEMBERSHIP', 96, 30);
+  g.strokeStyle = '#1b1220';
+  g.lineWidth = 2;
+  for (let y = 80; y < 240; y += 30) {
+    g.beginPath();
+    g.moveTo(18, y);
+    g.lineTo(174, y);
+    g.stroke();
+  }
+  return tex(c);
+}

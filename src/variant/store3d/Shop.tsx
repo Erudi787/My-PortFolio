@@ -69,7 +69,7 @@ function Neon({ p, r, map, w, color }: { p: [number, number, number]; r?: [numbe
   );
 }
 
-/** The counter by the door: till, returns pile, bell, a little monitor and a plant. */
+/** The counter by the door: till, returns pile, bell and a little security monitor (the turntable is in Corners). */
 function Counter() {
   const x = -HALF_W + 0.75;
   const z = -1.9;
@@ -96,20 +96,13 @@ function Counter() {
       <mesh position={[x + 0.25, 1.13, z + 0.05]} material={toon('#ffd23f')}>
         <sphereGeometry args={[0.045, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
       </mesh>
-      {/* Little security monitor */}
-      <group position={[x - 0.2, 1.09, z - 0.95]} rotation={[0, Math.PI / 2 - 0.3, 0]}>
+      {/* Little security monitor at the door end */}
+      <group position={[x - 0.2, 1.09, z + 1.0]} rotation={[0, Math.PI / 2 + 0.3, 0]}>
         <TBox p={[0, 0.13, 0]} s={[0.3, 0.26, 0.26]} c="#3a3a44" ink={2} />
         <mesh position={[0, 0.14, 0.131]} material={glow('#8fdcff', 0.8)}>
           <planeGeometry args={[0.22, 0.17]} />
         </mesh>
       </group>
-      {/* Plant at the far end */}
-      <TCyl p={[x - 0.15, 1.17, z - 1.1]} args={[0.08, 0.06, 0.16]} c="#ff7a3d" ink={1.5} />
-      {[0, 1, 2, 3, 4].map((i) => (
-        <mesh key={i} position={[x - 0.15 + Math.cos(i * 1.3) * 0.06, 1.36, z - 1.1 + Math.sin(i * 1.3) * 0.06]} rotation={[Math.cos(i * 1.3) * 0.5, 0, Math.sin(i * 1.3) * 0.5]} material={toon('#1e9e6a')}>
-          <coneGeometry args={[0.05, 0.26, 4]} />
-        </mesh>
-      ))}
     </group>
   );
 }

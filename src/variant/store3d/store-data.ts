@@ -114,3 +114,49 @@ export const AISLE_STOPS: Record<AisleId, Aisle> = {
 export const VISIT_SECONDS = 2.8;
 /** Taking a tape off the shelf to read its back. */
 export const INSPECT_SECONDS = 0.8;
+
+// Around the shop: the turntable at the far end of the counter, the till
+// (where you fill in a membership card), and the arcade cabinet against the
+// back wall to the right of the TV. Same walk as the aisles: up off the couch,
+// round, and turn to face it.
+
+export type SpotId = 'records' | 'counter' | 'arcade';
+export type StopId = AisleId | SpotId;
+
+export interface Spot {
+  /** Where you stand, the walk there from the couch, and what you look at. */
+  stand: [number, number, number];
+  via: [number, number, number][];
+  face: [number, number, number];
+}
+
+/** The counter: centre x and z of its body, and the height of its top. */
+export const COUNTER = { x: -HALF_W + 0.75, z: -1.9, top: 1.09 } as const;
+/**
+ * The turntable sits on the counter's far end, facing the shop floor (the near
+ * end is behind the open door from where you would stand).
+ */
+export const TURNTABLE: [number, number, number] = [COUNTER.x + 0.05, COUNTER.top, -2.8];
+/** The arcade cabinet: foot of its front face, against the back wall. */
+export const CABINET: [number, number, number] = [-0.35, 0, -SHOP.depth + 0.62];
+/** The cabinet's screen: centre (world) and size, portrait like the game. */
+export const CABINET_SCREEN = { y: 1.4, w: 0.46, h: 0.52 } as const;
+export const CABINET_SCREEN_POS: [number, number, number] = [CABINET[0], CABINET_SCREEN.y, CABINET[2] + 0.006];
+
+export const SPOTS: Record<SpotId, Spot> = {
+  records: {
+    stand: [-1.6, 1.6, -2.8],
+    via: [[-0.75, 1.5, -5.45], [-1.0, 1.6, -3.7]],
+    face: [TURNTABLE[0], TURNTABLE[1] + 0.02, TURNTABLE[2]],
+  },
+  counter: {
+    stand: [-1.6, 1.6, -2.0],
+    via: [[-0.75, 1.5, -5.45], [-0.95, 1.6, -3.3]],
+    face: [COUNTER.x + 0.1, COUNTER.top + 0.05, -1.75],
+  },
+  arcade: {
+    stand: [CABINET[0], 1.5, CABINET[2] + 0.95],
+    via: [[-0.9, 1.5, -5.6]],
+    face: [CABINET[0], CABINET_SCREEN.y - 0.05, CABINET[2]],
+  },
+};

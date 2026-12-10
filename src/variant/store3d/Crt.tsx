@@ -7,7 +7,7 @@ import { ArrowLeft, ExternalLink, FastForward, Github, Rewind, Square } from 'lu
 import { catalog, CATEGORY_ORDER, shortTitle } from '@/scene-core/content/catalog';
 import { vocab } from '@/variant/vocab';
 import { projectsData } from '../../../lib/data';
-import { type AisleId, PICKS, type SectionId } from './store-data';
+import { type AisleId, PICKS, type SectionId, type StopId } from './store-data';
 
 // Reading in the video store happens on the TV. Once you have leaned in, the
 // tape's section plays as a page on the CRT: phosphor text, scanlines, the
@@ -198,13 +198,16 @@ function ProjectsScreen({ project, onProject, onAisle }: { project: string | nul
   );
 }
 
-function ContactScreen() {
+function ContactScreen({ onCounter }: { onCounter: () => void }) {
   const row = 'flex items-center justify-between gap-3 border-b py-3 hover:opacity-80 focus-visible:outline-2';
   const line = { borderColor: 'rgba(216,241,255,0.2)' };
   return (
     <>
       <Heading kicker="After the credits">{vocab.sections.contact}</Heading>
       <p className="mb-4 leading-relaxed">Open to full-time roles and freelance work. The quickest way to reach me is email.</p>
+      <button type="button" onClick={onCounter} className={`${OSD} mb-4 text-xs underline-offset-4 hover:underline focus-visible:outline-2`} style={{ color: CYAN }}>
+        Or fill in a membership card at the counter →
+      </button>
       <ul>
         <li>
           <a href="mailto:elwisondenampo@gmail.com" className={row} style={line}>
@@ -247,7 +250,7 @@ export default function Crt({
   onChange,
   onEject,
   onGone,
-  onAisle,
+  onGo,
 }: {
   section: SectionId;
   project: string | null;
@@ -256,8 +259,8 @@ export default function Crt({
   onChange: (id: SectionId) => void;
   onEject: () => void;
   onGone: () => void;
-  /** Leave the TV and go and browse a genre aisle. */
-  onAisle: (id: AisleId) => void;
+  /** Leave the TV and walk somewhere: a genre aisle, or the counter. */
+  onGo: (id: StopId) => void;
 }) {
   const body = useRef<HTMLDivElement>(null);
   const at = PICKS.findIndex((p) => p.id === section);
@@ -317,8 +320,8 @@ export default function Crt({
             {section === 'about' && <AboutScreen />}
             {section === 'experience' && <ExperienceScreen />}
             {section === 'skills' && <SkillsScreen />}
-            {section === 'projects' && <ProjectsScreen project={project} onProject={onProject} onAisle={onAisle} />}
-            {section === 'contact' && <ContactScreen />}
+            {section === 'projects' && <ProjectsScreen project={project} onProject={onProject} onAisle={onGo} />}
+            {section === 'contact' && <ContactScreen onCounter={() => onGo('counter')} />}
           </div>
         </div>
 

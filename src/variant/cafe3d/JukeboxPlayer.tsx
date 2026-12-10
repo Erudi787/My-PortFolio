@@ -77,6 +77,7 @@ export function JukeboxPlayer({
   onLeave,
   onPlaying,
   dock = 'left',
+  name = 'Jukebox',
 }: {
   /** You are standing at the jukebox: the full player is shown. */
   open: boolean;
@@ -86,8 +87,15 @@ export function JukeboxPlayer({
   indoors: boolean;
   soundOn: boolean;
   onLeave: () => void;
-  /** Which bottom corner the docked card sits in on wider screens (right while the menu book is open, clear of its contents). */
-  dock?: 'left' | 'right';
+  /**
+   * Where the docked card sits on wider screens: a bottom corner (right while
+   * the menu book is open, clear of its contents), or top left under the
+   * header (the video store, whose menus run along the bottom). With `top`,
+   * the button that brings a put-away player back sits top left as well.
+   */
+  dock?: 'left' | 'right' | 'top';
+  /** What the music comes from, for headings and button labels ("Turntable" in the video store). */
+  name?: string;
   onPlaying: (playing: boolean) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
@@ -285,20 +293,20 @@ export function JukeboxPlayer({
       {/* One player, always in the same element so it keeps playing: the full
           jukebox when you stand at it, a docked corner card when you walk away. */}
       <section
-        aria-label="Jukebox"
+        aria-label={name}
         aria-hidden={!shown}
         inert={!shown}
         className={
           open
             ? 'absolute bottom-3 left-1/2 w-[min(26rem,calc(100vw-1.5rem))] -translate-x-1/2 rounded-2xl border border-amber-100/25 bg-[rgba(30,14,8,0.88)] p-4 text-amber-50 shadow-2xl backdrop-blur-lg sm:bottom-6 md:left-auto md:right-6 md:translate-x-0'
             : // Phones: top right, clear of the menu at the bottom.
-              `absolute right-3 top-16 w-[200px] sm:top-auto overflow-hidden rounded-xl border border-amber-100/25 bg-[rgba(30,14,8,0.9)] text-amber-50 shadow-2xl backdrop-blur-lg sm:bottom-5 ${dock === 'right' ? 'sm:right-5' : 'sm:right-auto sm:left-5'}`
+              `absolute right-3 top-16 w-[200px] overflow-hidden rounded-xl border border-amber-100/25 bg-[rgba(30,14,8,0.9)] text-amber-50 shadow-2xl backdrop-blur-lg ${dock === 'top' ? 'sm:right-auto sm:left-5 sm:top-20' : `sm:top-auto sm:bottom-5 ${dock === 'right' ? 'sm:right-5' : 'sm:right-auto sm:left-5'}`}`
         }
         style={{ visibility: shown ? 'visible' : 'hidden' }}
       >
         {open && (
           <>
-            <p className="font-serif text-xs uppercase tracking-[0.3em] text-amber-100/70">Jukebox</p>
+            <p className="font-serif text-xs uppercase tracking-[0.3em] text-amber-100/70">{name}</p>
             <p className="mt-1 truncate font-serif text-xl" aria-live="polite">{track?.title}</p>
             <p className="truncate text-sm text-amber-50/70">{track?.artist}</p>
             <div className="mb-3 mt-3 flex flex-wrap items-center gap-2">
@@ -335,13 +343,13 @@ export function JukeboxPlayer({
               <p className="truncate text-xs">{track?.title}</p>
               <p className="truncate text-[11px] text-amber-50/60">{track?.artist}</p>
             </div>
-            <button type="button" aria-label={playing ? 'Pause the jukebox' : 'Play the jukebox'} disabled={!ready} onClick={toggle} className={iconBtn}>
+            <button type="button" aria-label={playing ? `Pause the ${name.toLowerCase()}` : `Play the ${name.toLowerCase()}`} disabled={!ready} onClick={toggle} className={iconBtn}>
               {playing ? <Pause size={13} aria-hidden="true" /> : <Play size={13} aria-hidden="true" />}
             </button>
             <button type="button" aria-label="Another song" disabled={!ready || switching} onClick={another} className={iconBtn}>
               <Shuffle size={13} aria-hidden="true" />
             </button>
-            <button type="button" aria-label="Hide the jukebox (stops the music)" onClick={() => setTucked(true)} className={iconBtn}>
+            <button type="button" aria-label={`Hide the ${name.toLowerCase()} (stops the music)`} onClick={() => setTucked(true)} className={iconBtn}>
               <EyeOff size={13} aria-hidden="true" />
             </button>
           </div>
@@ -359,10 +367,10 @@ export function JukeboxPlayer({
               player.current?.playVideo();
             }
           }}
-          className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/50 px-3 py-1.5 text-xs text-white/85 backdrop-blur hover:bg-black/70 focus-visible:outline-2 focus-visible:outline-white sm:bottom-5 sm:left-5"
+          className={`absolute inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/50 px-3 py-1.5 text-xs text-white/85 backdrop-blur hover:bg-black/70 focus-visible:outline-2 focus-visible:outline-white ${dock === 'top' ? 'left-3 top-16 sm:left-5' : 'bottom-3 left-3 sm:bottom-5 sm:left-5'}`}
         >
           <Music2 size={13} aria-hidden="true" className="text-amber-200" />
-          Jukebox
+          {name}
         </button>
       )}
       {docked && <span className="sr-only" aria-live="polite">{playing && track ? `Now playing ${track.title} by ${track.artist}` : ''}</span>}
