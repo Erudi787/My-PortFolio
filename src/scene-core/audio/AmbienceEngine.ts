@@ -5,6 +5,10 @@
 //
 // The context is only created after unlock() (called from a user gesture) and
 // is suspended while the tab is hidden or under prefers-reduced-motion.
+//
+// Weather (rain, wind, thunder) runs through an "outside" bus. Indoors it is
+// heard through the glass: low-passed and quieter, so it sits under music.
+// duck() lowers the whole ambience while something else is playing.
 import type { Weather } from '../scene/scene-types';
 
 type LayerName = 'room' | 'rain' | 'wind';
@@ -22,9 +26,17 @@ const MIX: Record<Weather, Record<LayerName, number>> = {
 
 const FADE_S = 1.2;
 
+// Weather heard from inside: a low-pass at roughly what a window lets through,
+// and a lower level.
+const OUTSIDE = { open: { cutoff: 12000, level: 1 }, indoors: { cutoff: 1100, level: 0.42 } };
+
 class AmbienceEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  private outside: { gain: GainNode; lp: BiquadFilterNode } | null = null;
+  private duckGain: GainNode | null = null;
+  private indoors = false;
+  private duckLevel = 1;
   private layers: Partial<Record<LayerName, GainNode>> = {};
   private unlocked = false;
   private enabled = true;
@@ -46,6 +58,27 @@ class AmbienceEngine {
   setWeather(weather: Weather) {
     this.weather = weather;
     this.apply();
+  }
+
+  /** Inside (weather muffled through the glass) or out on the doorstep. */
+  setIndoors(on: boolean) {
+    this.indoors = on;
+    this.applyOutside(1.5);
+  }
+
+  /** Lower the ambience under music (1 = full, e.g. 0.55 while a song plays). */
+  duck(level: number) {
+    this.duckLevel = level;
+    if (!this.ctx || !this.duckGain) return;
+    this.duckGain.gain.setTargetAtTime(level, this.ctx.currentTime, 0.6);
+  }
+
+  private applyOutside(seconds: number) {
+    if (!this.ctx || !this.outside) return;
+    const o = this.indoors ? OUTSIDE.indoors : OUTSIDE.open;
+    const t = this.ctx.currentTime;
+    this.outside.lp.frequency.setTargetAtTime(o.cutoff, t, seconds / 3);
+    this.outside.gain.gain.setTargetAtTime(o.level, t, seconds / 3);
   }
 
   /** Door chime. Plays only while sound is audible. */
@@ -158,10 +191,23 @@ class AmbienceEngine {
     const ctx = new Ctor();
     const master = ctx.createGain();
     master.gain.value = 0;
-    master.connect(ctx.destination);
+    const duck = ctx.createGain();
+    duck.gain.value = this.duckLevel;
+    master.connect(duck).connect(ctx.destination);
+    // Weather goes through the window first.
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.Q.value = 0.5;
+    const og = ctx.createGain();
+    const o = this.indoors ? OUTSIDE.indoors : OUTSIDE.open;
+    lp.frequency.value = o.cutoff;
+    og.gain.value = o.level;
+    lp.connect(og).connect(master);
     this.ctx = ctx;
     this.master = master;
-    this.buildLayers(ctx, master);
+    this.duckGain = duck;
+    this.outside = { gain: og, lp };
+    this.buildLayers(ctx, master, lp);
     return ctx;
   }
 
@@ -190,7 +236,7 @@ class AmbienceEngine {
     return src;
   }
 
-  private buildLayers(ctx: AudioContext, master: GainNode) {
+  private buildLayers(ctx: AudioContext, master: GainNode, outside: AudioNode) {
     // Room tone: low, warm hum.
     const room = ctx.createGain();
     room.gain.value = 0;
@@ -208,7 +254,7 @@ class AmbienceEngine {
     const rainLp = ctx.createBiquadFilter();
     rainLp.type = 'lowpass';
     rainLp.frequency.value = 7000;
-    this.loop(ctx, false).connect(rainHp).connect(rainLp).connect(rain).connect(master);
+    this.loop(ctx, false).connect(rainHp).connect(rainLp).connect(rain).connect(outside);
 
     // Wind: band-passed brown noise, level swells slowly via an LFO.
     const wind = ctx.createGain();
@@ -225,7 +271,7 @@ class AmbienceEngine {
     lfoDepth.gain.value = 0.4;
     lfo.connect(lfoDepth).connect(swell.gain);
     lfo.start();
-    this.loop(ctx, true).connect(windBp).connect(swell).connect(wind).connect(master);
+    this.loop(ctx, true).connect(windBp).connect(swell).connect(wind).connect(outside);
 
     this.layers = { room, rain, wind };
   }
@@ -262,7 +308,7 @@ class AmbienceEngine {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(0.9, t + 0.08);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 2.6);
-    src.connect(lp).connect(g).connect(this.master);
+    src.connect(lp).connect(g).connect(this.outside?.lp ?? this.master);
     src.start(t);
     src.stop(t + 2.7);
   }

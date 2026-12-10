@@ -18,7 +18,12 @@ export const MENU_ITEMS: MenuItem[] = [
   { id: 'skills', label: 'Skills', blurb: 'What I build with', href: '/skills' },
   { id: 'contact', label: 'Contact', blurb: 'Get in touch', href: '/contact' },
   { id: 'arcade', label: 'Arcade', blurb: 'A round of Pac-Man', href: 'arcade' },
+  { id: 'jukebox', label: 'Jukebox', blurb: 'Put a song on', href: 'jukebox' },
 ];
+
+/** Menu lines that are a short walk, not an order. */
+export type WalkId = 'arcade' | 'jukebox';
+export const isWalk = (href: string): href is WalkId => href === 'arcade' || href === 'jukebox';
 
 // Camera journey. Beat 1: right at the door (black until the room has loaded),
 // which opens as the view fades up. Beat 2: through the door, past the counter
@@ -61,7 +66,7 @@ export const SERVE_GONE = 5.0;
 
 // Stations you can walk to once seated. Each has where you stand, where you
 // look, the lens, and the waypoints out from the seat (walked in reverse to come back).
-export type StationId = 'seat' | 'arcade' | 'counter';
+export type StationId = 'seat' | 'arcade' | 'counter' | 'jukebox';
 export interface Station {
   pos: [number, number, number];
   look: [number, number, number];
@@ -82,6 +87,17 @@ export const STATIONS: Record<StationId, Station> = {
     via: [
       [-1.85, 1.5, -1.75],
       [-1.55, 1.58, -1.25],
+    ],
+  },
+  // In front of the jukebox, just along the wall from the arcade.
+  jukebox: {
+    pos: [-1.2, 1.4, 0.45],
+    look: [-3.0, 0.85, 0.05],
+    fov: 56,
+    seconds: 3.0,
+    via: [
+      [-1.85, 1.5, -1.65],
+      [-1.5, 1.56, -0.7],
     ],
   },
   // At the bar, facing the espresso machine and the barista behind it.
@@ -105,6 +121,8 @@ export const ARCADE = { x: -ROOM.width / 2 + 0.4, z: -0.9 } as const;
 export const ARCADE_SCREEN = { y: 1.17, w: 0.46, h: 0.52, depth: 0.36 } as const;
 /** World centre of the screen; it faces +x, into the room. */
 export const ARCADE_SCREEN_POS: [number, number, number] = [ARCADE.x + ARCADE_SCREEN.depth + 0.004, ARCADE_SCREEN.y, ARCADE.z];
+/** The jukebox, on the same wall: its front faces +x. */
+export const JUKEBOX = { x: -ROOM.width / 2 + 0.3, z: 0.15 } as const;
 /** Lens while playing; the rig leans in until the screen fills the view. */
 export const ARCADE_PLAY_FOV = 45;
 

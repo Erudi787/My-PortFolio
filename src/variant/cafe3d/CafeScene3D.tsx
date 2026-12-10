@@ -33,8 +33,10 @@ import {
   STATIONS,
   type StationId,
   WALK_SECONDS,
+  type WalkId,
 } from './room-data';
 import { ArcadePanel, ArcadeScreen } from './ArcadeScreen';
+import { JukeboxModel, JukeboxPlayer } from './Jukebox';
 import MenuBook from './MenuBook';
 import Delivery from './Orders';
 import { SECTIONS, type SectionId } from './pages';
@@ -119,6 +121,7 @@ function Rig({ refs, onArrive, onStation }: { refs: RigRefs; onArrive: () => voi
   const screen = useMemo(() => new THREE.Vector3(...ARCADE_SCREEN_POS), []);
   const leanPos = useMemo(() => new THREE.Vector3(), []);
   const leanV = useRef(0);
+  const inside = useRef<boolean | null>(null);
 
   useFrame((state, dt) => {
     const j = journey.current;
@@ -140,6 +143,13 @@ function Rig({ refs, onArrive, onStation }: { refs: RigRefs; onArrive: () => voi
     if (!j.chimed && j.t >= DOOR_OPEN_AT && !j.skip) {
       j.chimed = true;
       ambience.chime();
+    }
+
+    // Through the door: from here the weather is heard through the glass.
+    const indoors = j.done || j.t > HOLD_SECONDS + 1.2;
+    if (inside.current !== indoors) {
+      inside.current = indoors;
+      ambience.setIndoors(indoors);
     }
 
     const cam = camera as THREE.PerspectiveCamera;
@@ -292,10 +302,23 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
   const [station, setStation] = useState<StationId>('seat');
   const [moving, setMoving] = useState(false);
   const [arcadeOpen, setArcadeOpen] = useState(false);
+  // The jukebox: shown while you stand at it; mounted (and playing) from the first visit on.
+  const [jukeboxOpen, setJukeboxOpen] = useState(false);
+  const [jukeboxOn, setJukeboxOn] = useState(false);
+  const [jukePlaying, setJukePlaying] = useState(false);
+  // Music on: the room and the weather sit underneath it.
+  useEffect(() => ambience.duck(jukePlaying ? 0.55 : 1), [jukePlaying]);
+  useEffect(
+    () => () => {
+      ambience.duck(1);
+      ambience.setIndoors(false);
+    },
+    [],
+  );
   const arcadeControls = useRef<PacmanControls | null>(null);
   const soundOn = useSoundOn();
   /** Asked for while away from the seat: done once you sit back down. */
-  const queued = useRef<{ kind: 'menu' } | { kind: 'section'; id: SectionId } | { kind: 'seat' } | null>(null);
+  const queued = useRef<{ kind: 'menu' } | { kind: 'section'; id: SectionId } | { kind: 'seat' } | { kind: 'walk'; id: WalkId } | null>(null);
   const [tier, setTier] = useState<Tier>('low');
   useEffect(() => setTier(detectTier()), []);
 
@@ -325,6 +348,8 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
     const j = journey.current;
     if (!j.done || j.move || j.station === to) return;
     if (j.station !== 'seat' && to !== 'seat') return; // routes run through the seat
+    setArcadeOpen(false);
+    setJukeboxOpen(false);
     setMenuOpen(false);
     setReading(null);
     j.move = { from: j.station, to, t: 0 };
@@ -362,11 +387,16 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
       return;
     }
     if (at === 'arcade') setArcadeOpen(true);
+    if (at === 'jukebox') {
+      setJukeboxOn(true);
+      setJukeboxOpen(true);
+    }
     if (at === 'seat' && queued.current) {
       const q = queued.current;
       queued.current = null;
       if (q.kind === 'menu') setMenuOpen(true);
       if (q.kind === 'section') order(q.id);
+      if (q.kind === 'walk') walkTo(q.id);
     }
   };
   /** At the seat now? If not, remember what was asked and walk back first. */
@@ -376,6 +406,7 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
     queued.current = intent;
     if (j.station !== 'seat' && !j.move) {
       setArcadeOpen(false);
+      setJukeboxOpen(false);
       walkTo('seat');
     }
     return false;
@@ -427,10 +458,21 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
     setMenuOpen(false);
     setReading(null);
   };
-  const goArcade = () => {
+  // The arcade and the jukebox: a short walk from the seat (back via the seat
+  // if you are standing at the other one).
+  const goTo = (id: WalkId) => {
     if (walkUp.current) return;
-    if (journey.current.station === 'arcade' && !journey.current.move) setArcadeOpen(true);
-    else walkTo('arcade');
+    const j = journey.current;
+    if (j.move) return;
+    if (j.station === id) {
+      if (id === 'arcade') setArcadeOpen(true);
+      else setJukeboxOpen(true);
+    } else if (j.station !== 'seat') {
+      queued.current = { kind: 'walk', id };
+      walkTo('seat');
+    } else {
+      walkTo(id);
+    }
   };
 
   // Replay: back out to the doorstep and walk in again.
@@ -449,6 +491,7 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
     setVisited(new Set());
     setArrived(false);
     setArcadeOpen(false);
+    setJukeboxOpen(false);
     setMoving(false);
     setStation('seat');
     queued.current = null;
@@ -487,6 +530,7 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
         <TableMenu held={menuOpen} active={idle} onPick={openMenu} />
         <Delivery ordering={ordering} served={served} pickup={pickup} carrying={carrying} onSet={() => ambience.clink()} onPlaced={onPlaced} onDone={onDelivered} />
         <Outside />
+        <JukeboxModel playing={jukePlaying} />
         <ArcadeScreen playing={arcadeOpen && station === 'arcade' && !moving} muted={!soundOn} controls={arcadeControls} />
         <Suspense fallback={null}>
           <Room tier={tier} doorRef={door} brewRef={brew} onReady={() => {
@@ -554,7 +598,7 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
         <p className="mt-6 font-serif text-base italic text-amber-50/80">Pick up the menu on the table<span className="hidden md:inline">, or choose a page above</span>.</p>
       </div>
 
-      <MenuBook visible={seated && !ordering && !reading} open={menuOpen} onOpenChange={setMenuOpen} onOrder={order} onArcade={goArcade} visited={visited} />
+      <MenuBook visible={seated && !ordering && !reading} open={menuOpen} onOpenChange={setMenuOpen} onOrder={order} onWalk={goTo} visited={visited} />
       <Surface
         reading={seated ? reading : null}
         onProject={(slug) => setReading((r) => (r ? { ...r, project: slug } : r))}
@@ -562,6 +606,17 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
         onMenu={openMenu}
         onOrder={order}
       />
+      {jukeboxOn && (
+        <JukeboxPlayer
+          open={jukeboxOpen && station === 'jukebox' && !moving}
+          soundOn={soundOn}
+          onPlaying={setJukePlaying}
+          onLeave={() => {
+            setJukeboxOpen(false);
+            walkTo('seat');
+          }}
+        />
+      )}
       <ArcadePanel
         playing={arcadeOpen}
         controls={arcadeControls}
@@ -595,11 +650,22 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
                 <button
                   type="button"
                   aria-current={station === 'arcade' && !moving ? 'page' : undefined}
-                  onClick={goArcade}
+                  onClick={() => goTo('arcade')}
                   className={navBtn}
                   style={station === 'arcade' && !moving ? { background: 'rgba(255,255,255,0.14)', color: '#fff' } : undefined}
                 >
                   Arcade
+                </button>
+              )}
+              {s.id === 'contact' && (
+                <button
+                  type="button"
+                  aria-current={station === 'jukebox' && !moving ? 'page' : undefined}
+                  onClick={() => goTo('jukebox')}
+                  className={navBtn}
+                  style={station === 'jukebox' && !moving ? { background: 'rgba(255,255,255,0.14)', color: '#fff' } : undefined}
+                >
+                  Jukebox
                 </button>
               )}
               <button

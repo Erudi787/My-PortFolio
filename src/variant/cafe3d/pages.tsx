@@ -6,7 +6,7 @@ import { type FormEvent, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { shortTitle } from '@/scene-core/content/catalog';
 import { projectsData } from '../../../lib/data';
-import { MENU_ITEMS } from './room-data';
+import { isWalk, MENU_ITEMS } from './room-data';
 
 // Shared pieces for the menu and the surfaces your orders arrive on: section
 // list, paper palette, ornament, project detail and the contact form.
@@ -14,8 +14,8 @@ import { MENU_ITEMS } from './room-data';
 export type SectionId = 'about' | 'experience' | 'projects' | 'skills' | 'contact';
 export type PageId = 'home' | SectionId;
 
-/** The readable sections, in menu order (the arcade is a cabinet, not a page). */
-export const SECTIONS = MENU_ITEMS.filter((m) => m.href !== 'arcade').map((m) => ({ ...m, id: m.id as SectionId }));
+/** The readable sections, in menu order (the arcade and jukebox are things you walk to). */
+export const SECTIONS = MENU_ITEMS.filter((m) => !isWalk(m.href)).map((m) => ({ ...m, id: m.id as SectionId }));
 
 export const INK = '#2a1a0e';
 export const SOFT = '#5a3a22';

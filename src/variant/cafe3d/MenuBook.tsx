@@ -5,7 +5,7 @@ import { X } from 'lucide-react';
 import { catalog } from '@/scene-core/content/catalog';
 import { vocab } from '@/variant/vocab';
 import { COVER, INK, Ornament, PAPER, RULE, SOFT, type SectionId } from './pages';
-import { MENU_ITEMS } from './room-data';
+import { isWalk, MENU_ITEMS, type WalkId } from './room-data';
 
 const CLOSED_STYLE = { opacity: 0, transform: 'translateY(24px)', pointerEvents: 'none' as const };
 
@@ -17,14 +17,14 @@ export default function MenuBook({
   open,
   onOpenChange,
   onOrder,
-  onArcade,
+  onWalk,
   visited,
 }: {
   visible: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onOrder: (id: SectionId) => void;
-  onArcade: () => void;
+  onWalk: (id: WalkId) => void;
   /** Sections already served this visit (marked in the contents). */
   visited: ReadonlySet<SectionId>;
 }) {
@@ -143,16 +143,16 @@ export default function MenuBook({
             <p className="mb-4 text-center text-xs italic" style={{ color: SOFT }}>Order a page and it is brought to your table.</p>
             <ul className="m-0 min-h-0 flex-1 list-none space-y-1 overflow-y-auto p-0">
               {MENU_ITEMS.map((item, i) => {
-                const isArcade = item.href === 'arcade';
-                const seen = !isArcade && visited.has(item.id as SectionId);
+                const walk = isWalk(item.href);
+                const seen = !walk && visited.has(item.id as SectionId);
                 let note = '';
-                if (isArcade) note = 'walk over';
+                if (walk) note = 'walk over';
                 else if (seen) note = 'on your table';
                 return (
                   <li key={item.id}>
                     <button
                       type="button"
-                      onClick={() => (isArcade ? onArcade() : onOrder(item.id as SectionId))}
+                      onClick={() => (isWalk(item.href) ? onWalk(item.href as WalkId) : onOrder(item.id as SectionId))}
                       className="flex w-full items-baseline gap-3 rounded-sm px-2 py-2.5 text-left transition-colors hover:bg-[rgba(122,86,56,0.14)] focus-visible:outline-2"
                     >
                       <span className="w-6 shrink-0 font-mono text-xs" style={{ color: RULE }}>{String(i + 1).padStart(2, '0')}</span>
