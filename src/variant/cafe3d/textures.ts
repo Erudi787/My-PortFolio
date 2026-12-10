@@ -316,3 +316,38 @@ export function arcadeScreen() {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+
+/** Small printed paper for things that arrive at the table (a card, a receipt, a napkin note). */
+export function paperSlip(kind: 'card' | 'receipt' | 'napkin', title: string) {
+  const tall = kind === 'receipt';
+  const c = document.createElement('canvas');
+  c.width = tall ? 128 : 192;
+  c.height = tall ? 384 : 160;
+  const g = c.getContext('2d')!;
+  g.fillStyle = kind === 'napkin' ? '#fbf7ef' : kind === 'receipt' ? '#fdfbf5' : '#f3e6c8';
+  g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = '#2a1a0e';
+  g.textAlign = 'center';
+  if (tall) {
+    g.font = '600 13px monospace';
+    g.fillText('WINDOW SEAT', 64, 26);
+    g.fillText(title.toUpperCase(), 64, 44);
+    g.fillStyle = 'rgba(42,26,14,0.55)';
+    for (let y = 70; y < 340; y += 16) {
+      const w = 40 + ((y * 37) % 50);
+      g.fillRect(12, y, w, 4);
+      g.fillRect(100, y, 16, 4);
+    }
+  } else {
+    if (kind === 'card') {
+      g.strokeStyle = '#7a5638';
+      g.lineWidth = 3;
+      g.strokeRect(8, 8, c.width - 16, c.height - 16);
+    }
+    g.font = kind === 'napkin' ? 'italic 26px Georgia, serif' : '600 28px Georgia, serif';
+    g.fillText(title, c.width / 2, c.height / 2 + 10);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}

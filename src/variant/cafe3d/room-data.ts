@@ -47,6 +47,17 @@ export const LOOK_BEATS: [number, number, number][] = [
 /** Where the folded menu lies on your table (you pick it up from here). */
 export const MENU_REST: [number, number, number] = [SEAT_TABLE[0] - 0.05, 0.772, SEAT_TABLE[1] - 0.18];
 
+// Orders: the server comes in from the counter side (off frame to the right of
+// the seated view), stands beside your table and sets the order down here.
+export const TABLE_TOP = 0.765;
+export const SERVE_SPOT: [number, number, number] = [SEAT_TABLE[0] + 0.2, TABLE_TOP, SEAT_TABLE[1] - 0.24];
+export const SERVER_FROM: [number, number] = [0.4, -2.5];
+export const SERVER_STAND: [number, number] = [-1.3, -3.95];
+/** Delivery timeline (seconds): walk in, set it down, walk out. */
+export const SERVE_ARRIVE = 1.3;
+export const SERVE_PLACED = 1.9;
+export const SERVE_GONE = 3.4;
+
 // Stations you can walk to once seated. Each has where you stand, where you
 // look, the lens, and the waypoints out from the seat (walked in reverse to come back).
 export type StationId = 'seat' | 'arcade';

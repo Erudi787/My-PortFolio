@@ -23,12 +23,16 @@ import {
   LOOK_BEATS,
   MOVE_SECONDS,
   PATH,
+  SERVE_SPOT,
   START,
   STATIONS,
   type StationId,
   WALK_SECONDS,
 } from './room-data';
-import MenuBook, { type BookState, CLOSED_BOOK, SECTIONS } from './MenuBook';
+import MenuBook from './MenuBook';
+import Delivery from './Orders';
+import { SECTIONS, type SectionId } from './pages';
+import Surface, { type Reading } from './Surface';
 import Outside from './Outside';
 import { preloadModels } from './Prop';
 import Room from './Room';
@@ -50,6 +54,8 @@ interface Journey {
   /** Once seated: where you are, and a walk to another station if one is under way. */
   station: StationId;
   move: { from: StationId; to: StationId; t: number } | null;
+  /** 1 while an order is coming or being read: the eyes drop to the table. */
+  dip: number;
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -100,6 +106,8 @@ function Rig({ refs, onArrive, onStation }: { refs: RigRefs; onArrive: () => voi
     return out;
   }, []);
   const lookA = useMemo(() => new THREE.Vector3(), []);
+  const dipLook = useMemo(() => new THREE.Vector3(...SERVE_SPOT), []);
+  const dipV = useRef(0);
   const lookB = useMemo(() => new THREE.Vector3(), []);
 
   useFrame((state, dt) => {
@@ -163,6 +171,12 @@ function Rig({ refs, onArrive, onStation }: { refs: RigRefs; onArrive: () => voi
       camera.position.set(...st.pos);
       look.set(...st.look);
       fov = st.fov;
+      // An order on its way, or being read: look down at the table.
+      if (j.station === 'seat') {
+        dipV.current += (j.dip - dipV.current) * (1 - Math.pow(0.04, dt));
+        look.lerp(dipLook, dipV.current * 0.72);
+        fov -= 6 * dipV.current;
+      }
     }
     camera.position.y += Math.sin(bobT * 6) * 0.018 * bobAmp;
     // Settled: a slow breath.
@@ -173,7 +187,7 @@ function Rig({ refs, onArrive, onStation }: { refs: RigRefs; onArrive: () => voi
     }
 
     // Seated (not walking anywhere): pointer parallax, and the pointer turns the head.
-    const par = j.done && !j.move && j.station === 'seat' ? 1 : 0;
+    const par = j.done && !j.move && j.station === 'seat' ? 1 - dipV.current : 0;
     camera.position.x += pointer.x * 0.3 * par;
     camera.position.y += pointer.y * 0.1 * par;
     look.y += pointer.y * 0.4 * par;
@@ -211,6 +225,7 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
     arrived: false,
     station: 'seat',
     move: null,
+    dip: 0,
   });
   const door = useRef(0);
   const fade = useRef<HTMLDivElement | null>(null);
@@ -218,15 +233,28 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
   const farewell = useRef<HTMLDivElement | null>(null);
   const [arrived, setArrived] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  const [book, setBook] = useState<BookState>(CLOSED_BOOK);
-  const reading = book.open;
+  // The menu in your hands; the section you are reading; the order on its way;
+  // what sits on the table; and the sections already served this visit.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [reading, setReading] = useState<Reading | null>(null);
+  const [ordering, setOrdering] = useState<SectionId | null>(null);
+  const [served, setServed] = useState<SectionId | null>(null);
+  const [visited, setVisited] = useState<ReadonlySet<SectionId>>(() => new Set());
+  const readTimer = useRef(0);
+  /** A new order placed while the server is still out: brought next. */
+  const pending = useRef<SectionId | null>(null);
+  const hasOrder = !!(ordering || reading);
+  useEffect(() => {
+    journey.current.dip = hasOrder ? 1 : 0;
+  }, [hasOrder]);
+  useEffect(() => () => window.clearTimeout(readTimer.current), []);
   const [leaving, setLeaving] = useState(false);
   // Away from the seat (walking, or at the arcade).
   const [station, setStation] = useState<StationId>('seat');
   const [moving, setMoving] = useState(false);
   const [arcadeOpen, setArcadeOpen] = useState(false);
-  /** A page asked for while away from the seat: opened once you sit back down. */
-  const queued = useRef<BookState | null>(null);
+  /** Asked for while away from the seat: done once you sit back down. */
+  const queued = useRef<{ kind: 'menu' } | { kind: 'section'; id: SectionId } | { kind: 'seat' } | null>(null);
   const [tier, setTier] = useState<Tier>('low');
   useEffect(() => setTier(detectTier()), []);
 
@@ -255,7 +283,8 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
   const walkTo = (to: StationId) => {
     const j = journey.current;
     if (!j.done || j.move || j.station === to) return;
-    setBook(CLOSED_BOOK);
+    setMenuOpen(false);
+    setReading(null);
     j.move = { from: j.station, to, t: 0 };
     setMoving(true);
   };
@@ -269,23 +298,66 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
     }
     if (at === 'arcade') setArcadeOpen(true);
     if (at === 'seat' && queued.current) {
-      setBook(queued.current);
+      const q = queued.current;
       queued.current = null;
+      if (q.kind === 'menu') setMenuOpen(true);
+      if (q.kind === 'section') order(q.id);
     }
   };
-  // The nav and the menu both come here: at the seat the book opens straight
-  // away; elsewhere you walk back first and it opens when you sit.
-  const openBook = (next: BookState) => {
+  /** At the seat now? If not, remember what was asked and walk back first. */
+  const atSeat = (intent: NonNullable<typeof queued.current>) => {
     const j = journey.current;
-    if (j.station === 'seat' && !j.move) {
-      setBook(next);
-      return;
-    }
-    queued.current = next;
+    if (j.station === 'seat' && !j.move) return true;
+    queued.current = intent;
     if (j.station !== 'seat' && !j.move) {
       setArcadeOpen(false);
       walkTo('seat');
     }
+    return false;
+  };
+  const read = (id: SectionId, delay: number) => {
+    window.clearTimeout(readTimer.current);
+    readTimer.current = window.setTimeout(() => setReading({ section: id, project: null }), delay);
+  };
+  // Choosing a section is an order. New ones are brought to the table; ones
+  // you have already had this visit are simply there again.
+  const order = (id: SectionId) => {
+    if (!atSeat({ kind: 'section', id })) return;
+    setMenuOpen(false);
+    setReading(null);
+    window.clearTimeout(readTimer.current);
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (visited.has(id) || reduce) {
+      pending.current = null;
+      setServed(id);
+      setVisited((v) => new Set(v).add(id));
+      read(id, reduce ? 0 : 450);
+    } else if (ordering) {
+      pending.current = id; // the server is still out; this one comes next
+    } else {
+      setOrdering(id);
+    }
+  };
+  const onPlaced = (id: SectionId) => {
+    ambience.clink();
+    setServed(id);
+    setVisited((v) => new Set(v).add(id));
+    if (!pending.current) read(id, 350);
+  };
+  const onDelivered = () => {
+    const next = pending.current;
+    pending.current = null;
+    setOrdering(next);
+  };
+  const openMenu = () => {
+    if (!atSeat({ kind: 'menu' })) return;
+    setReading(null);
+    setMenuOpen(true);
+  };
+  const settle = () => {
+    if (!atSeat({ kind: 'seat' })) return;
+    setMenuOpen(false);
+    setReading(null);
   };
   const goArcade = () => {
     if (journey.current.station === 'arcade' && !journey.current.move) setArcadeOpen(true);
@@ -294,7 +366,13 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
 
   // Replay: back out to the doorstep and walk in again.
   const replay = () => {
-    setBook(CLOSED_BOOK);
+    window.clearTimeout(readTimer.current);
+    setMenuOpen(false);
+    setReading(null);
+    setOrdering(null);
+    pending.current = null;
+    setServed(null);
+    setVisited(new Set());
     setArrived(false);
     setArcadeOpen(false);
     setMoving(false);
@@ -304,11 +382,13 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
       fade.current.style.transition = 'none';
       fade.current.style.opacity = '1';
     }
-    Object.assign(journey.current, { t: 0, done: false, skip: false, chimed: false, arrived: false, station: 'seat', move: null });
+    Object.assign(journey.current, { t: 0, done: false, skip: false, chimed: false, arrived: false, station: 'seat', move: null, dip: 0 });
   };
 
   const inRoom = arrived && !leaving;
   const seated = inRoom && station === 'seat' && !moving;
+  // Free at the table: nothing in your hands and nothing on its way.
+  const idle = seated && !menuOpen && !reading && !ordering;
   const navBtn = 'rounded-full px-3 py-1.5 text-sm text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-white';
 
   const [host, setHost] = useState<HTMLElement | null>(null);
@@ -318,7 +398,7 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
   return createPortal(
     <div className="fixed inset-0 z-[60] bg-black" data-cafe3d={arrived ? 'arrived' : loaded ? 'walking' : 'loading'} data-station={moving ? 'moving' : station}>
       {/* Reading: the room softens once the menu is up in your hands */}
-      <div className="absolute inset-0" style={{ filter: reading ? 'blur(3px) brightness(0.72)' : 'none', transition: `filter 0.6s ease ${reading ? '0.35s' : '0s'}` }}>
+      <div className="absolute inset-0" style={{ filter: menuOpen || reading ? 'blur(3px) brightness(0.72)' : 'none', transition: `filter 0.6s ease ${menuOpen ? '0.35s' : '0s'}` }}>
       <Canvas
         camera={{ fov: 70, near: 0.1, far: 220, position: START }}
         dpr={tier === 'high' ? [1, 1.5] : [1, 1.25]}
@@ -330,7 +410,8 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
         }}
       >
         <Rig refs={{ journey, door, fade, title }} onArrive={() => setArrived(true)} onStation={onStation} />
-        <TableMenu held={book.open} active={seated} onPick={() => setBook({ ...book, open: true })} />
+        <TableMenu held={menuOpen} active={idle} onPick={openMenu} />
+        <Delivery ordering={ordering} served={served} onPlaced={onPlaced} onDone={onDelivered} />
         <Outside />
         <Suspense fallback={null}>
           <Room tier={tier} doorRef={door} onReady={() => {
@@ -392,11 +473,11 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
 
       {/* Seated: who you came to see, over the window view */}
       <div
-        aria-hidden={!seated || reading}
+        aria-hidden={!idle}
         className="pointer-events-none absolute left-0 top-[22%] max-w-xl px-6 sm:px-12"
         style={{
-          opacity: seated && !reading ? 1 : 0,
-          transform: seated && !reading ? 'none' : 'translateY(12px)',
+          opacity: idle ? 1 : 0,
+          transform: idle ? 'none' : 'translateY(12px)',
           transition: 'opacity 1s ease 0.2s, transform 1s ease 0.2s',
           textShadow: '0 2px 24px rgba(0,0,0,0.75)',
         }}
@@ -407,7 +488,14 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
         <p className="mt-6 font-serif text-base italic text-amber-50/80">Pick up the menu on the table<span className="hidden md:inline">, or choose a page above</span>.</p>
       </div>
 
-      <MenuBook visible={seated} book={book} onBook={setBook} onArcade={goArcade} />
+      <MenuBook visible={seated && !ordering && !reading} open={menuOpen} onOpenChange={setMenuOpen} onOrder={order} onArcade={goArcade} visited={visited} />
+      <Surface
+        reading={seated ? reading : null}
+        onProject={(slug) => setReading((r) => (r ? { ...r, project: slug } : r))}
+        onClose={() => setReading(null)}
+        onMenu={openMenu}
+        onOrder={order}
+      />
       <ArcadeCabinet
         trigger={false}
         open={arcadeOpen}
@@ -428,13 +516,13 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
           transition: 'opacity 0.9s ease',
         }}
       >
-        <button type="button" onClick={() => openBook(CLOSED_BOOK)} className="mr-auto rounded px-1 text-left text-white focus-visible:outline-2 focus-visible:outline-white">
+        <button type="button" onClick={settle} className="mr-auto rounded px-1 text-left text-white focus-visible:outline-2 focus-visible:outline-white">
           <span className="block whitespace-nowrap font-serif text-base leading-tight sm:text-lg">{catalog.about.name}</span>
           <span className="hidden text-[0.65rem] sm:block uppercase tracking-[0.3em] text-white/60">{vocab.place}</span>
         </button>
         <nav aria-label="Sections" className="hidden items-center md:flex">
           {SECTIONS.map((s) => {
-            const here = book.open && book.page === s.id;
+            const here = reading?.section === s.id;
             return (
               <Fragment key={s.id}>
               {s.id === 'contact' && (
@@ -452,7 +540,7 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
                 key={s.id}
                 type="button"
                 aria-current={here ? 'page' : undefined}
-                onClick={() => openBook({ open: true, page: s.id, project: null })}
+                onClick={() => order(s.id)}
                 className={s.id === 'contact' ? 'ml-1 rounded-full border border-amber-100/60 px-4 py-1.5 text-sm text-amber-50 hover:bg-amber-50/10 focus-visible:outline-2 focus-visible:outline-white' : navBtn}
                 style={here ? { background: 'rgba(255,255,255,0.14)', color: '#fff' } : undefined}
               >
