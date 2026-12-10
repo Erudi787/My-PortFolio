@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -486,6 +486,8 @@ export default function StoreScene3D({ onExit, exitLabel = 'Leave' }: { onExit?:
           }}
           onBack={settled}
         />
+        {/* Everything waits for its textures; Ready marks the walk-in able to start once they are in */}
+        <Suspense fallback={null}>
         <Street time={state.time} door={door} />
         <Shop />
         <PickRack play={play} interactive={idle} onPick={pick} />
@@ -500,6 +502,7 @@ export default function StoreScene3D({ onExit, exitLabel = 'Leave' }: { onExit?:
           }}
         />
         <Lights shadows={tier === 'high'} dust={tier === 'high' ? 110 : 50} />
+        </Suspense>
         <EffectComposer multisampling={0} enableNormalPass={false}>
           {tier === 'high' ? <N8AO aoRadius={0.7} distanceFalloff={1} intensity={2.2} quality="performance" halfRes /> : <></>}
           <Bloom intensity={0.5} luminanceThreshold={0.85} luminanceSmoothing={0.25} mipmapBlur />

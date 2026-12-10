@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { vocab } from '@/variant/vocab';
 
 // Canvas-drawn textures for the store and its street: the shop sign, the
-// carpet, posters, lit windows, shutters and the road. Flat colour and bold
+// rug, posters, lit windows, shutters and the road. Flat colour and bold
 // shapes to suit the toon shading; no real titles, brands or faces.
 
 function canvas(w: number, h: number) {
@@ -58,40 +58,6 @@ export function shopSign() {
   g.font = '800 40px "Arial Black", Impact, sans-serif';
   g.fillText('VIDEO  ·  RENTAL  ·  OPEN LATE', 266, 196);
   return tex(c);
-}
-
-/** Loud geometric carpet. */
-export function carpet() {
-  const { c, g } = canvas(512, 512);
-  g.fillStyle = '#2b1f4a';
-  g.fillRect(0, 0, 512, 512);
-  const r = rng(7);
-  const colors = ['#b5615a', '#5f8f88', '#d1a447', '#6f5a73'];
-  for (let i = 0; i < 70; i++) {
-    g.save();
-    g.translate(r() * 512, r() * 512);
-    g.rotate(r() * Math.PI);
-    g.fillStyle = colors[i % colors.length];
-    g.globalAlpha = 0.85;
-    const k = i % 3;
-    if (k === 0) g.fillRect(-10, -3, 20, 6);
-    else if (k === 1) {
-      g.beginPath();
-      g.moveTo(0, -9);
-      g.lineTo(8, 6);
-      g.lineTo(-8, 6);
-      g.closePath();
-      g.fill();
-    } else {
-      g.beginPath();
-      g.arc(0, 0, 5, 0, Math.PI * 2);
-      g.lineWidth = 3;
-      g.strokeStyle = colors[(i + 1) % colors.length];
-      g.stroke();
-    }
-    g.restore();
-  }
-  return tex(c, [4, 5]);
 }
 
 /** A poster: bold shapes on a colour field, a title band with no words. */
@@ -414,6 +380,57 @@ export function memberForm() {
     g.beginPath();
     g.moveTo(18, y);
     g.lineTo(174, y);
+    g.stroke();
+  }
+  return tex(c);
+}
+
+/** A worn flat-weave rug: stepped diamonds and banded borders in faded wool colours. */
+export function rug() {
+  const { c, g } = canvas(512, 320);
+  const r = rng(305);
+  g.fillStyle = '#d9c29a';
+  g.fillRect(0, 0, 512, 320);
+  const bands = ['#8e3b2e', '#3f5f5a', '#c08a3a', '#8e3b2e'];
+  bands.forEach((col, i) => {
+    g.fillStyle = col;
+    g.fillRect(i * 12, i * 12, 512 - i * 24, 8);
+    g.fillRect(i * 12, 320 - i * 12 - 8, 512 - i * 24, 8);
+    g.fillRect(i * 12, i * 12, 8, 320 - i * 24);
+    g.fillRect(512 - i * 12 - 8, i * 12, 8, 320 - i * 24);
+  });
+  // Stepped diamonds down the field.
+  const cols = ['#8e3b2e', '#3f5f5a', '#c08a3a'];
+  for (let k = 0; k < 4; k++) {
+    const cx = 110 + k * 98;
+    const cy = 160;
+    for (let s = 5; s > 0; s--) {
+      g.fillStyle = cols[(s + k) % 3];
+      const w = s * 16;
+      const h = s * 22;
+      g.beginPath();
+      g.moveTo(cx, cy - h);
+      g.lineTo(cx + w, cy);
+      g.lineTo(cx, cy + h);
+      g.lineTo(cx - w, cy);
+      g.closePath();
+      g.fill();
+    }
+  }
+  // Wear: pale patches, a darker path where feet go, and the weave.
+  for (let i = 0; i < 2600; i++) {
+    g.fillStyle = r() < 0.5 ? 'rgba(255,240,215,0.08)' : 'rgba(40,25,15,0.07)';
+    g.fillRect(r() * 512, r() * 320, 2 + r() * 6, 1 + r() * 2);
+  }
+  g.fillStyle = 'rgba(255,245,225,0.18)';
+  g.beginPath();
+  g.ellipse(256, 170, 150, 70, 0, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = 'rgba(0,0,0,0.05)';
+  for (let y = 0; y < 320; y += 3) {
+    g.beginPath();
+    g.moveTo(0, y);
+    g.lineTo(512, y);
     g.stroke();
   }
   return tex(c);

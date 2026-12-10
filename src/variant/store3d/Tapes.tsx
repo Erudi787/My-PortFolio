@@ -13,7 +13,7 @@ import { TBox, paint } from './paint';
 const TAPE = { t: 0.03, h: 0.19, d: 0.105 } as const;
 const BOARD = 0.025;
 const WOOD = '#8a4f33';
-const BACK = '#2a1a3a';
+const BACK = '#3a2a1f';
 const COLORS = ['#b5615a', '#5f8f88', '#d1a447', '#6f5a73', '#c0703f', '#4f6b3a', '#a6463a', '#3a6df0', '#2b2236', '#efe6d2', '#d1a447', '#b5615a'];
 
 function rng(seed: number) {
@@ -51,6 +51,8 @@ interface Unit {
   seed: number;
   /** Generic face-out covers on top (off where project tapes stand instead). */
   covers?: boolean;
+  /** The shelving's wood (shared, so every unit is one material). */
+  wood?: THREE.Material;
 }
 
 /** Instance transforms and colours for every tape on the unit. */
@@ -94,7 +96,7 @@ function layout({ len, rows, sides = 1, seed }: Unit) {
 }
 
 export function ShelfUnit(unit: Unit) {
-  const { p, rotY = 0, len, height, rows, sides = 1, seed, covers = true } = unit;
+  const { p, rotY = 0, len, height, rows, sides = 1, seed, covers = true, wood } = unit;
   const { spineTex: map, tapeGeo: geo, covers: pool } = shared();
   const { matrices, colors } = useMemo(() => layout(unit), [len, rows.join(), sides, seed]); // eslint-disable-line react-hooks/exhaustive-deps
   const ref = useRef<THREE.InstancedMesh>(null);
@@ -126,12 +128,12 @@ export function ShelfUnit(unit: Unit) {
       {/* Frame: back panel, sides, boards, top and plinth */}
       <TBox cast p={[0, height / 2, sides === 2 ? 0 : -0.17]} s={[len, height, 0.02]} c={BACK} />
       {[-1, 1].map((s) => (
-        <TBox cast key={s} p={[s * (len / 2 + 0.015), height / 2, zMid]} s={[0.03, height, depth]} c={WOOD} />
+        <TBox cast key={s} p={[s * (len / 2 + 0.015), height / 2, zMid]} s={[0.03, height, depth]} c={WOOD} mat={wood} />
       ))}
       {rows.map((y) => (
-        <TBox key={y} p={[0, y, zMid]} s={[len, BOARD, depth]} c={WOOD} />
+        <TBox key={y} p={[0, y, zMid]} s={[len, BOARD, depth]} c={WOOD} mat={wood} />
       ))}
-      <TBox p={[0, height, zMid]} s={[len + 0.06, 0.04, depth + 0.02]} c={WOOD} />
+      <TBox p={[0, height, zMid]} s={[len + 0.06, 0.04, depth + 0.02]} c={WOOD} mat={wood} />
       <TBox p={[0, 0.05, zMid]} s={[len + 0.06, 0.1, depth + 0.02]} c="#4a3326" />
 
       <instancedMesh ref={ref} args={[geo, paint('#ffffff', map), matrices.length]} frustumCulled />
