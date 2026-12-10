@@ -13,8 +13,8 @@ import type { AisleId } from './store-data';
 // Standing in a genre aisle: the tapes on the shelf as a list (the 3D boxes
 // are clickable too), and, with one in your hands, its back cover.
 
-const INK = '#1b1220';
-const PAPER = '#f4efe6';
+const INK = '#2a1d16';
+const PAPER = '#efe6d2';
 
 function BackCover({ slug, color, onPlay, onPutBack }: { slug: string; color: string; onPlay: () => void; onPutBack: () => void }) {
   const p = projectsData.find((x) => x.slug === slug);
@@ -47,7 +47,7 @@ function BackCover({ slug, color, onPlay, onPutBack }: { slug: string; color: st
         <p className="text-sm leading-relaxed">{p.techStack.slice(0, 8).join(' · ')}</p>
         <div className="mt-3 flex items-end justify-between gap-3" aria-hidden="true">
           <div className="h-10 w-32 p-1" style={{ background: PAPER }}>
-            <div className="h-full w-full bg-[repeating-linear-gradient(90deg,#1b1220_0_2px,#f4efe6_2px_3px,#1b1220_3px_4px,#f4efe6_4px_7px)]" />
+            <div className="h-full w-full bg-[repeating-linear-gradient(90deg,#2a1d16_0_2px,#efe6d2_2px_3px,#2a1d16_3px_4px,#efe6d2_4px_7px)]" />
           </div>
           <span className="border-2 px-2 py-0.5 text-sm font-black" style={{ borderColor: color, color }}>PG-13</span>
         </div>
@@ -107,7 +107,7 @@ export default function AisleUi({
                 type="button"
                 aria-pressed={inspect === p.id}
                 onClick={() => onInspect(inspect === p.id ? null : p.id)}
-                className="rounded-sm border-2 px-3 py-1.5 text-left text-sm font-black uppercase tracking-wide shadow-[3px_3px_0_#1b1220] transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="rounded-sm border-2 px-3 py-1.5 text-left text-sm font-black uppercase tracking-wide shadow-[3px_3px_0_#2a1d16] transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 style={{ borderColor: INK, background: inspect === p.id ? color : PAPER, color: INK }}
               >
                 {shortTitle(p.title)}

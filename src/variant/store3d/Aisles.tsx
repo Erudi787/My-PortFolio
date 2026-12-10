@@ -5,7 +5,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { catalog, type CategoryId, shortTitle } from '@/scene-core/content/catalog';
 import { AISLE_STOPS, type AisleId, CASE, INSPECT_SECONDS } from './store-data';
-import { TBox, toon } from './toon';
+import { TBox, paint } from './paint';
 
 // The project tapes, face out at eye level in their genre's aisle. Click one
 // (or pick it from the list on screen) and it comes off the shelf and turns
@@ -18,7 +18,7 @@ export interface Browse {
   t: number;
 }
 
-export const GENRE_COLOR: Record<CategoryId, string> = { client: '#ffd23f', platforms: '#ff5ca8', experiments: '#2ec4d6' };
+export const GENRE_COLOR: Record<CategoryId, string> = { client: '#d1a447', platforms: '#b5615a', experiments: '#5f8f88' };
 const SPACING = 0.31;
 
 /** Tapes in one aisle, in shelf order. */
@@ -73,7 +73,7 @@ function frontCover(title: string, year: string | undefined, bg: string, image: 
   const draw = (img?: HTMLImageElement) => {
     g.fillStyle = bg;
     g.fillRect(0, 0, 256, 448);
-    g.fillStyle = '#1b1220';
+    g.fillStyle = '#2a1d16';
     g.fillRect(18, 40, 220, 220);
     if (!image) {
       // No screenshot: a halftone in the genre colour with the title's initials.
@@ -87,7 +87,7 @@ function frontCover(title: string, year: string | undefined, bg: string, image: 
         }
       }
       const initials = title.split(/[\s-]+/).map((w) => w[0]).join('').slice(0, 3).toUpperCase();
-      g.fillStyle = '#f4efe6';
+      g.fillStyle = '#efe6d2';
       g.font = '900 96px "Arial Black", Impact, sans-serif';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
@@ -110,7 +110,7 @@ function frontCover(title: string, year: string | undefined, bg: string, image: 
     g.save();
     g.translate(128, 318);
     g.rotate(-0.05);
-    g.fillStyle = '#1b1220';
+    g.fillStyle = '#2a1d16';
     g.fillRect(-120, -40, 240, 80);
     g.fillStyle = bg;
     fit(g, title.toUpperCase(), 220, 40);
@@ -118,11 +118,11 @@ function frontCover(title: string, year: string | undefined, bg: string, image: 
     g.textBaseline = 'middle';
     g.fillText(title.toUpperCase(), 0, 2);
     g.restore();
-    g.fillStyle = '#1b1220';
+    g.fillStyle = '#2a1d16';
     g.font = '800 18px "Arial Black", Impact, sans-serif';
     g.fillText(year ?? '', 20, 420);
     g.fillText('VHS', 196, 26);
-    g.strokeStyle = '#1b1220';
+    g.strokeStyle = '#2a1d16';
     g.lineWidth = 10;
     g.strokeRect(5, 5, 246, 438);
     tex.needsUpdate = true;
@@ -139,25 +139,25 @@ function frontCover(title: string, year: string | undefined, bg: string, image: 
 /** Back cover: the blurb, a "starring" line of the stack and a barcode. */
 function backCover(title: string, blurb: string, tags: string[], bg: string) {
   const { c, g } = canvas(256, 448);
-  g.fillStyle = '#1b1220';
+  g.fillStyle = '#2a1d16';
   g.fillRect(0, 0, 256, 448);
   g.fillStyle = bg;
   g.fillRect(0, 0, 256, 54);
-  g.fillStyle = '#1b1220';
+  g.fillStyle = '#2a1d16';
   fit(g, title.toUpperCase(), 230, 26);
   g.fillText(title.toUpperCase(), 14, 38);
-  g.fillStyle = '#f4efe6';
+  g.fillStyle = '#efe6d2';
   g.font = '600 15px Arial, sans-serif';
   wrap(g, blurb, 14, 86, 228, 19, 11);
   g.fillStyle = bg;
   g.font = '800 13px "Arial Black", Impact, sans-serif';
   g.fillText('STARRING', 14, 318);
-  g.fillStyle = '#f4efe6';
+  g.fillStyle = '#efe6d2';
   g.font = '600 13px Arial, sans-serif';
   wrap(g, tags.slice(0, 6).join(' · '), 14, 338, 228, 17, 3);
-  g.fillStyle = '#f4efe6';
+  g.fillStyle = '#efe6d2';
   g.fillRect(14, 384, 120, 48);
-  g.fillStyle = '#1b1220';
+  g.fillStyle = '#2a1d16';
   for (let x = 18; x < 130; x += 3 + ((x * 7) % 3)) g.fillRect(x, 388, 1 + ((x * 13) % 3), 40);
   g.strokeStyle = bg;
   g.lineWidth = 3;
@@ -196,9 +196,10 @@ function ProjectTape({
   const p = catalog.projects.find((x) => x.id === id)!;
   const color = GENRE_COLOR[aisle];
   const materials = useMemo(() => {
-    const edge = toon(color);
-    const front = new THREE.MeshToonMaterial({ map: frontCover(shortTitle(p.title), p.when, color, p.image), gradientMap: edge.gradientMap });
-    const back = new THREE.MeshToonMaterial({ map: backCover(shortTitle(p.title), p.blurb, p.tags, color), gradientMap: edge.gradientMap });
+    const edge = paint(color);
+    // Glossy cardboard sleeve: a little sheen on the printed faces.
+    const front = new THREE.MeshStandardMaterial({ map: frontCover(shortTitle(p.title), p.when, color, p.image), roughness: 0.55 });
+    const back = new THREE.MeshStandardMaterial({ map: backCover(shortTitle(p.title), p.blurb, p.tags, color), roughness: 0.55 });
     return [edge, edge, edge, edge, front, back];
   }, [p, color]);
   const ref = useRef<THREE.Mesh>(null);
@@ -269,7 +270,7 @@ export default function Aisles({ browse, here, onPick }: { browse: MutableRefObj
   const wallN = aisleProjects('client').length;
   return (
     <group>
-      <TBox p={[wall.faceX + 0.05, wall.base - 0.015, wall.z]} s={[0.14, 0.03, wallN * SPACING + 0.2]} c="#9a5a3a" ink={1.5} />
+      <TBox p={[wall.faceX + 0.05, wall.base - 0.015, wall.z]} s={[0.14, 0.03, wallN * SPACING + 0.2]} c="#9a5a3a" />
       {(['client', 'platforms', 'experiments'] as AisleId[]).map((a) => {
         const list = aisleProjects(a);
         return list.map((p, i) => <ProjectTape key={p.id} id={p.id} aisle={a} i={i} n={list.length} browse={browse} interactive={here === a} onPick={onPick} />);

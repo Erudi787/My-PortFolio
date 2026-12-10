@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { vocab } from '@/variant/vocab';
 import { CASE, LOAD, LEAVE_SECONDS, PICKS, RACK, RACK_SLOTS, SCREEN, type SectionId, VCR_SLOT } from './store-data';
 import { aisleSign, sectionCover } from './store-textures';
-import { glow, TBox, toon } from './toon';
+import { glow, TBox, paint } from './paint';
 
 // The Staff Picks rack and the tape you play from it. Seated, a tape can be
 // taken (click it, or use the buttons on screen): it lifts off the rack, arcs
@@ -87,7 +87,7 @@ function flight(i: number, t: number, pos: THREE.Vector3, quat: THREE.Quaternion
 /** The rack with its five section tapes. Click a tape to play it. */
 export function PickRack({ play, interactive, onPick }: { play: MutableRefObject<Play>; interactive: boolean; onPick: (id: SectionId) => void }) {
   const maps = useMemo(() => PICKS.map((s, i) => sectionCover(vocab.sections[s.id], s.bg, 300 + i)), []);
-  const header = useMemo(() => aisleSign('Staff Picks', '#ffd23f'), []);
+  const header = useMemo(() => aisleSign('Staff Picks', '#d1a447'), []);
   const tapes = useRef<(THREE.Mesh | null)[]>([]);
   const [hover, setHover] = useState<number | null>(null);
   const pos = useMemo(() => new THREE.Vector3(), []);
@@ -124,12 +124,12 @@ export function PickRack({ play, interactive, onPick }: { play: MutableRefObject
   return (
     <group>
       <group position={RACK.p} rotation={[0, RACK.rotY, 0]}>
-        <TBox p={[0, 0.65, -0.08]} s={[0.72, 1.3, 0.04]} c="#ff5ca8" ink={2} />
-        <TBox p={[0, 0.04, 0]} s={[0.72, 0.08, 0.3]} c="#3a2a4a" />
+        <TBox p={[0, 0.65, -0.08]} s={[0.72, 1.3, 0.04]} c="#b5615a" />
+        <TBox p={[0, 0.04, 0]} s={[0.72, 0.08, 0.3]} c="#4a3326" />
         {[0.86, 0.5].map((y) => (
-          <TBox key={y} p={[0, y, 0.0]} s={[0.7, 0.025, 0.14]} c={WOOD} ink={1.5} />
+          <TBox key={y} p={[0, y, 0.0]} s={[0.7, 0.025, 0.14]} c={WOOD} />
         ))}
-        <mesh position={[0, 1.42, -0.06]} rotation={[0, 0, -0.05]} material={toon('#ffffff', header)}>
+        <mesh position={[0, 1.42, -0.06]} rotation={[0, 0, -0.05]} material={paint('#ffffff', header)}>
           <planeGeometry args={[0.7, 0.22]} />
         </mesh>
       </group>
@@ -139,7 +139,7 @@ export function PickRack({ play, interactive, onPick }: { play: MutableRefObject
           ref={(m) => {
             tapes.current[i] = m;
           }}
-          material={toon('#ffffff', maps[i])}
+          material={paint('#ffffff', maps[i])}
           onPointerOver={(e) => {
             if (!interactive) return;
             e.stopPropagation();

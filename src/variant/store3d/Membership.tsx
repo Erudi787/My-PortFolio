@@ -7,9 +7,9 @@ import { ArrowLeft } from 'lucide-react';
 // same endpoint with the same payload as the site's other contact forms
 // (including the honeypot field), dressed as a rental-store sign-up sheet.
 
-const INK = '#1b1220';
+const INK = '#2a1d16';
 const PAPER = '#fbf6ea';
-const PINK = '#ff5ca8';
+const PINK = '#b5615a';
 const SUBJECTS = ['Job opportunity', 'Freelance project', 'Collaboration', 'Just saying hi', 'Other'] as const;
 
 const LINKS = [
@@ -93,8 +93,8 @@ function MemberForm() {
         <button
           type="submit"
           disabled={sending}
-          className="rounded-sm border-2 px-5 py-2 text-sm font-black uppercase tracking-wide shadow-[3px_3px_0_#1b1220] transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60"
-          style={{ borderColor: INK, background: '#ffd23f', color: INK }}
+          className="rounded-sm border-2 px-5 py-2 text-sm font-black uppercase tracking-wide shadow-[3px_3px_0_#2a1d16] transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60"
+          style={{ borderColor: INK, background: '#d1a447', color: INK }}
         >
           {sending ? 'Stamping…' : 'Sign me up'}
         </button>
@@ -136,7 +136,7 @@ export default function Membership({ onLeave }: { onLeave: () => void }) {
               <a
                 href={l.href}
                 {...(l.href.startsWith('http') || l.href.endsWith('.pdf') ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-                className="block rounded-sm border-2 px-3 py-1.5 text-sm font-bold shadow-[3px_3px_0_#1b1220] transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="block rounded-sm border-2 px-3 py-1.5 text-sm font-bold shadow-[3px_3px_0_#2a1d16] transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 style={{ borderColor: INK, background: PAPER, color: INK }}
               >
                 <span className="mr-1.5 text-[0.65rem] font-black uppercase tracking-[0.15em] opacity-60">{l.label}</span>

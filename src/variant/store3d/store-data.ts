@@ -61,11 +61,11 @@ export type SectionId = 'about' | 'projects' | 'experience' | 'skills' | 'contac
 
 /** Section tapes on the rack, in the order they stand (also prev/next order). */
 export const PICKS: { id: SectionId; bg: string }[] = [
-  { id: 'about', bg: '#ffd23f' },
-  { id: 'projects', bg: '#ff5ca8' },
-  { id: 'experience', bg: '#2ec4d6' },
-  { id: 'skills', bg: '#a98bff' },
-  { id: 'contact', bg: '#ff7a3d' },
+  { id: 'about', bg: '#d1a447' },
+  { id: 'projects', bg: '#b5615a' },
+  { id: 'experience', bg: '#5f8f88' },
+  { id: 'skills', bg: '#8e86a3' },
+  { id: 'contact', bg: '#c0703f' },
 ];
 
 /** The rack: foot position and turn, and each tape's slot (x, y in the rack's frame). */

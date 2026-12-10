@@ -7,10 +7,10 @@ import { vocab } from '@/variant/vocab';
 import { COUCH, HALF_W, SHOP, TV } from './store-data';
 import { aisleSign, carpet, neonText, poster, vcrClock } from './store-textures';
 import { ShelfUnit } from './Tapes';
-import { glow, INK, TBox, TCyl, toon } from './toon';
+import { glow, INK, TBox, TCyl, paint } from './paint';
 
-const WALL = '#e6b88e';
-const ACCENT = '#2ec4d6';
+const WALL = '#d6c3a0';
+const ACCENT = '#5f8f88';
 const WOOD = '#9a5a3a';
 
 /** Where each genre's shelving stands: the right-wall run and the two islands. */
@@ -20,7 +20,7 @@ export const AISLES = {
   islandB: { p: [1.85, 0, -3.7] as [number, number, number], rotY: Math.PI / 2, len: 2.6 },
 } as const;
 const AISLE_OF = ['wall', 'islandA', 'islandB'] as const;
-const SIGN_COLORS = ['#ffd23f', '#ff5ca8', '#2ec4d6'];
+const SIGN_COLORS = ['#d1a447', '#b5615a', '#5f8f88'];
 
 const WALL_ROWS = [0.12, 0.38, 0.64, 0.9, 1.16, 1.42, 1.68];
 const ISLAND_ROWS = [0.12, 0.38, 0.64, 0.9, 1.16];
@@ -41,15 +41,15 @@ function HangingSign({ p, map, w = 1.0 }: { p: [number, number, number]; map: TH
   return (
     <group position={p}>
       {[-1, 1].map((s) => (
-        <mesh key={s} position={[s * w * 0.38, (SHOP.height - p[1]) / 2, 0]} material={toon(INK)}>
+        <mesh key={s} position={[s * w * 0.38, (SHOP.height - p[1]) / 2, 0]} material={paint(INK)}>
           <cylinderGeometry args={[0.006, 0.006, SHOP.height - p[1], 4]} />
         </mesh>
       ))}
-      <TBox p={[0, 0, 0]} s={[w + 0.02, h + 0.02, 0.03]} c={INK} ink={2} />
-      <mesh position={[0, 0, 0.017]} material={toon('#ffffff', map)}>
+      <TBox p={[0, 0, 0]} s={[w + 0.02, h + 0.02, 0.03]} c={INK} />
+      <mesh position={[0, 0, 0.017]} material={paint('#ffffff', map)}>
         <planeGeometry args={[w, h]} />
       </mesh>
-      <mesh position={[0, 0, -0.017]} rotation={[0, Math.PI, 0]} material={toon('#ffffff', map)}>
+      <mesh position={[0, 0, -0.017]} rotation={[0, Math.PI, 0]} material={paint('#ffffff', map)}>
         <planeGeometry args={[w, h]} />
       </mesh>
     </group>
@@ -75,13 +75,13 @@ function Counter() {
   const z = -1.9;
   return (
     <group>
-      <TBox p={[x, 0.52, z]} s={[0.9, 1.04, 2.4]} c="#3a2a4a" ink={3} />
-      <TBox p={[x + 0.46, 0.55, z]} s={[0.02, 0.5, 2.2]} c="#ff5ca8" />
-      <TBox p={[x - 0.03, 1.06, z]} s={[1.05, 0.06, 2.55]} c={ACCENT} ink={2} />
+      <TBox cast p={[x, 0.52, z]} s={[0.9, 1.04, 2.4]} c="#4a3326" />
+      <TBox p={[x + 0.46, 0.55, z]} s={[0.02, 0.5, 2.2]} c="#b5615a" />
+      <TBox p={[x - 0.03, 1.06, z]} s={[1.05, 0.06, 2.55]} c={ACCENT} />
       {/* Till */}
       <group position={[x - 0.05, 1.09, z + 0.55]} rotation={[0, Math.PI / 2, 0]}>
-        <TBox p={[0, 0.07, 0]} s={[0.4, 0.14, 0.34]} c="#e9e2d4" ink={2} />
-        <TBox p={[0, 0.2, -0.08]} s={[0.3, 0.14, 0.04]} r={[-0.3, 0, 0]} c="#2b2b33" ink={2} />
+        <TBox p={[0, 0.07, 0]} s={[0.4, 0.14, 0.34]} c="#e9e2d4" />
+        <TBox p={[0, 0.2, -0.08]} s={[0.3, 0.14, 0.04]} r={[-0.3, 0, 0]} c="#2e2a27" />
         <mesh position={[0, 0.205, -0.055]} rotation={[-0.3, 0, 0]} material={glow('#5dff9a', 0.9)}>
           <planeGeometry args={[0.24, 0.09]} />
         </mesh>
@@ -89,16 +89,16 @@ function Counter() {
       </group>
       {/* Returns pile */}
       {[0, 1, 2, 3, 4].map((i) => (
-        <TBox key={i} p={[x + 0.12 + (i % 2) * 0.01, 1.1 + i * 0.032, z - 0.35]} r={[0, 0.3 * Math.sin(i * 2.1), 0]} s={[0.19, 0.03, 0.105]} c={['#ff5ca8', '#2ec4d6', '#ffd23f', '#6c4bd6', '#ff7a3d'][i]} ink={1.5} />
+        <TBox key={i} p={[x + 0.12 + (i % 2) * 0.01, 1.1 + i * 0.032, z - 0.35]} r={[0, 0.3 * Math.sin(i * 2.1), 0]} s={[0.19, 0.03, 0.105]} c={['#b5615a', '#5f8f88', '#d1a447', '#6f5a73', '#c0703f'][i]} />
       ))}
       {/* Service bell */}
-      <TCyl p={[x + 0.25, 1.1, z + 0.05]} args={[0.06, 0.07, 0.015]} c="#2b2b33" />
-      <mesh position={[x + 0.25, 1.13, z + 0.05]} material={toon('#ffd23f')}>
+      <TCyl p={[x + 0.25, 1.1, z + 0.05]} args={[0.06, 0.07, 0.015]} c="#2e2a27" />
+      <mesh position={[x + 0.25, 1.13, z + 0.05]} material={paint('#d1a447')}>
         <sphereGeometry args={[0.045, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
       </mesh>
       {/* Little security monitor at the door end */}
       <group position={[x - 0.2, 1.09, z + 1.0]} rotation={[0, Math.PI / 2 + 0.3, 0]}>
-        <TBox p={[0, 0.13, 0]} s={[0.3, 0.26, 0.26]} c="#3a3a44" ink={2} />
+        <TBox p={[0, 0.13, 0]} s={[0.3, 0.26, 0.26]} c="#3a3a44" />
         <mesh position={[0, 0.14, 0.131]} material={glow('#8fdcff', 0.8)}>
           <planeGeometry args={[0.22, 0.17]} />
         </mesh>
@@ -108,58 +108,59 @@ function Counter() {
 }
 
 /** TV corner: couch, low table with the remote and popcorn, TV and the VCR under it. */
-function TvCorner({ night, clock }: { night: boolean; clock: THREE.Texture }) {
+function TvCorner({ clock }: { clock: THREE.Texture }) {
   return (
     <group>
       <group position={[COUCH[0], 0, COUCH[1]]}>
-        <TBox p={[0, 0.2, 0]} s={[1.9, 0.4, 0.85]} c="#e85f2a" ink={3} />
+        <TBox cast p={[0, 0.2, 0]} s={[1.9, 0.4, 0.85]} c="#9c5233" />
         {[-0.45, 0.45].map((x) => (
-          <TBox key={x} p={[x, 0.46, -0.04]} s={[0.86, 0.14, 0.72]} c="#ff7a3d" ink={2} />
+          <TBox key={x} p={[x, 0.46, -0.04]} s={[0.86, 0.14, 0.72]} c="#c0703f" />
         ))}
-        <TBox p={[0, 0.74, 0.36]} s={[1.9, 0.62, 0.18]} c="#ff7a3d" ink={3} />
+        <TBox cast p={[0, 0.74, 0.36]} s={[1.9, 0.62, 0.18]} c="#c0703f" />
         {[-1, 1].map((s) => (
-          <TBox key={s} p={[s * 0.98, 0.42, 0.02]} s={[0.18, 0.38, 0.85]} c="#e85f2a" ink={3} />
+          <TBox key={s} p={[s * 0.98, 0.42, 0.02]} s={[0.18, 0.38, 0.85]} c="#9c5233" />
         ))}
-        <TBox p={[-0.68, 0.66, 0.2]} s={[0.34, 0.3, 0.12]} r={[-0.3, 0.3, 0.12]} c="#2ec4d6" ink={2} />
+        <TBox p={[-0.68, 0.66, 0.2]} s={[0.34, 0.3, 0.12]} r={[-0.3, 0.3, 0.12]} c="#5f8f88" />
       </group>
       {/* Low table */}
       <group position={[TV[0], 0, -6.4]}>
-        <TBox p={[0, 0.4, 0]} s={[1.0, 0.05, 0.55]} c={WOOD} ink={2} />
+        <TBox p={[0, 0.4, 0]} s={[1.0, 0.05, 0.55]} c={WOOD} />
         {[-1, 1].flatMap((sx) => [-1, 1].map((sz) => <TBox key={`${sx}${sz}`} p={[sx * 0.44, 0.19, sz * 0.22]} s={[0.05, 0.38, 0.05]} c={WOOD} />))}
-        <TBox p={[0.25, 0.44, 0.05]} s={[0.05, 0.025, 0.18]} r={[0, 0.4, 0]} c="#2b2b33" ink={1.5} />
-        <TCyl p={[-0.22, 0.48, -0.02]} args={[0.12, 0.09, 0.1]} c="#e23b4a" ink={1.5} />
+        <TBox p={[0.25, 0.44, 0.05]} s={[0.05, 0.025, 0.18]} r={[0, 0.4, 0]} c="#2e2a27" />
+        <TCyl p={[-0.22, 0.48, -0.02]} args={[0.12, 0.09, 0.1]} c="#a6463a" />
         {Array.from({ length: 9 }, (_, i) => (
-          <mesh key={i} position={[-0.22 + Math.cos(i * 2.4) * 0.07 * (i % 3) * 0.6, 0.54 + (i % 2) * 0.02, -0.02 + Math.sin(i * 2.4) * 0.07 * (i % 3) * 0.6]} material={toon('#fff2c4')}>
+          <mesh key={i} position={[-0.22 + Math.cos(i * 2.4) * 0.07 * (i % 3) * 0.6, 0.54 + (i % 2) * 0.02, -0.02 + Math.sin(i * 2.4) * 0.07 * (i % 3) * 0.6]} material={paint('#fff2c4')}>
             <icosahedronGeometry args={[0.028, 0]} />
           </mesh>
         ))}
-        <TBox p={[0.05, 0.44, -0.12]} s={[0.19, 0.03, 0.105]} r={[0, -0.2, 0]} c="#6c4bd6" ink={1.5} />
+        <TBox p={[0.05, 0.44, -0.12]} s={[0.19, 0.03, 0.105]} r={[0, -0.2, 0]} c="#6f5a73" />
       </group>
       {/* TV on its stand, the VCR in the stand */}
       <group position={[TV[0], 0, TV[2]]}>
-        <TBox p={[0, 0.3, 0]} s={[1.3, 0.6, 0.5]} c="#3a2a4a" ink={2} />
-        <mesh position={[0, 0.3, 0.252]} material={toon('#1a1222')}>
+        <TBox cast p={[0, 0.3, 0]} s={[1.3, 0.6, 0.5]} c="#4a3326" />
+        <mesh position={[0, 0.3, 0.252]} material={paint('#1a1222')}>
           <planeGeometry args={[1.1, 0.34]} />
         </mesh>
-        <TBox p={[-0.2, 0.25, 0.1]} s={[0.5, 0.1, 0.32]} c="#2b2b33" ink={1.5} />
-        <mesh position={[-0.33, 0.255, 0.262]} material={toon('#0d0d12')}>
+        <TBox p={[-0.2, 0.25, 0.1]} s={[0.5, 0.1, 0.32]} c="#2e2a27" />
+        <mesh position={[-0.33, 0.255, 0.262]} material={paint('#0d0d12')}>
           <planeGeometry args={[0.2, 0.03]} />
         </mesh>
         <mesh position={[-0.07, 0.255, 0.262]} material={glow('#ffffff', 1.0, clock)}>
           <planeGeometry args={[0.1, 0.035]} />
         </mesh>
-        <TBox p={[0.3, 0.37, 0.12]} s={[0.19, 0.03, 0.105]} c="#ffd23f" ink={1.5} />
-        <TBox p={[0, 1.05, 0.05]} s={[1.1, 0.85, 0.7]} c="#2b2b33" ink={3} />
+        <TBox p={[0.3, 0.37, 0.12]} s={[0.19, 0.03, 0.105]} c="#d1a447" />
+        <TBox cast p={[0, 1.05, 0.05]} s={[1.1, 0.85, 0.7]} c="#2e2a27" />
         <TBox p={[0.45, 1.05, 0.405]} s={[0.12, 0.6, 0.01]} c="#3a3a44" />
         {[0.9, 0.98, 1.06].map((y) => (
           <TCyl key={y} p={[0.45, y, 0.415]} r={[Math.PI / 2, 0, 0]} args={[0.022, 0.022, 0.02, 10]} c="#9aa0aa" />
         ))}
-        <mesh position={[-0.08, 1.07, 0.405]} material={glow(night ? '#5fb8ff' : '#7cc8ff', 1.1)}>
+        {/* The screen, off: dark curved glass with a dull sheen */}
+        <mesh position={[-0.08, 1.07, 0.405]} material={paint('#26302c', null, { rough: 0.18, metal: 0.2 })}>
           <planeGeometry args={[0.78, 0.6]} />
         </mesh>
         {/* Rabbit ears */}
         {[-1, 1].map((s) => (
-          <mesh key={s} position={[s * 0.12, 1.66, 0.0]} rotation={[0, 0, -s * 0.45]} material={toon('#9aa0aa')}>
+          <mesh key={s} position={[s * 0.12, 1.66, 0.0]} rotation={[0, 0, -s * 0.45]} material={paint('#9aa0aa')}>
             <cylinderGeometry args={[0.006, 0.006, 0.5, 4]} />
           </mesh>
         ))}
@@ -172,24 +173,24 @@ function TvCorner({ night, clock }: { night: boolean; clock: THREE.Texture }) {
 function WindowDisplay({ covers }: { covers: THREE.Texture[] }) {
   return (
     <group>
-      <TBox p={[1.0, 0.3, -0.45]} s={[2.4, 0.6, 0.5]} c="#6c4bd6" ink={2} />
-      <TBox p={[1.0, 0.75, -0.55]} s={[1.6, 0.3, 0.3]} c="#ff5ca8" ink={2} />
+      <TBox cast p={[1.0, 0.3, -0.45]} s={[2.4, 0.6, 0.5]} c="#6f5a73" />
+      <TBox p={[1.0, 0.75, -0.55]} s={[1.6, 0.3, 0.3]} c="#b5615a" />
       {[-0.9, -0.45, 0, 0.45, 0.9].map((x, i) => (
-        <mesh key={x} position={[1.0 + x, 0.75, -0.3]} rotation={[-0.15, 0, (i - 2) * 0.03]} material={toon('#ffffff', covers[i % covers.length])}>
+        <mesh key={x} position={[1.0 + x, 0.75, -0.3]} rotation={[-0.15, 0, (i - 2) * 0.03]} material={paint('#ffffff', covers[i % covers.length])}>
           <boxGeometry args={[0.19, 0.33, 0.025]} />
         </mesh>
       ))}
       {[-0.5, 0, 0.5].map((x, i) => (
-        <mesh key={x} position={[1.0 + x, 1.08, -0.48]} rotation={[-0.15, 0, 0]} material={toon('#ffffff', covers[(i + 5) % covers.length])}>
+        <mesh key={x} position={[1.0 + x, 1.08, -0.48]} rotation={[-0.15, 0, 0]} material={paint('#ffffff', covers[(i + 5) % covers.length])}>
           <boxGeometry args={[0.19, 0.33, 0.025]} />
         </mesh>
       ))}
       {/* Standee: a cut-out shape on a stand */}
       <group position={[2.65, 0, -0.9]} rotation={[0, -0.35, 0]}>
-        <mesh position={[0, 0.95, 0]} material={toon('#ffffff', covers[3])}>
+        <mesh position={[0, 0.95, 0]} material={paint('#ffffff', covers[3])}>
           <boxGeometry args={[0.75, 1.5, 0.02]} />
         </mesh>
-        <mesh position={[0.15, 1.85, 0.0]} material={toon('#ffd23f')}>
+        <mesh position={[0.15, 1.85, 0.0]} material={paint('#d1a447')}>
           <cylinderGeometry args={[0.3, 0.3, 0.02, 6]} />
         </mesh>
         <TBox p={[0, 0.1, -0.1]} s={[0.5, 0.2, 0.25]} c={INK} />
@@ -198,15 +199,15 @@ function WindowDisplay({ covers }: { covers: THREE.Texture[] }) {
   );
 }
 
-export default function Shop({ night }: { night: boolean }) {
+export default function Shop() {
   const T = useMemo(
     () => ({
       carpet: carpet(),
       posters: [1, 2, 3, 4, 5, 6, 7, 8].map((s) => poster(s)),
       covers: [11, 12, 13, 14, 15, 16, 17, 18].map((s) => poster(s)),
       signs: CATEGORY_ORDER.map((c, i) => aisleSign(vocab.categories[c], SIGN_COLORS[i])),
-      newIn: aisleSign('New Releases', '#ff5ca8', '#fff6e0'),
-      neon: neonText('BE KIND · REWIND', '#ff5ca8'),
+      newIn: aisleSign('New Releases', '#b5615a', '#fff6e0'),
+      neon: neonText('BE KIND · REWIND', '#b5615a'),
       clock: vcrClock(),
     }),
     [],
@@ -218,38 +219,29 @@ export default function Shop({ night }: { night: boolean }) {
   return (
     <group>
       {/* Floor, walls, ceiling */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, -D / 2]} material={toon('#ffffff', T.carpet)} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, -D / 2]} material={paint('#ffffff', T.carpet)} receiveShadow>
         <planeGeometry args={[SHOP.width, D]} />
       </mesh>
       {[-1, 1].map((s) => (
         <group key={s}>
-          <TBox p={[s * (W + 0.1), H / 2, -D / 2]} s={[0.2, H, D]} c={WALL} />
+          <TBox cast p={[s * (W + 0.1), H / 2, -D / 2]} s={[0.2, H, D]} c={WALL} />
           <TBox p={[s * (W - 0.02), 0.5, -D / 2]} s={[0.04, 1.0, D]} c={ACCENT} />
         </group>
       ))}
-      <TBox p={[0, H / 2, -D - 0.1]} s={[SHOP.width + 0.4, H, 0.2]} c={WALL} />
+      <TBox cast p={[0, H / 2, -D - 0.1]} s={[SHOP.width + 0.4, H, 0.2]} c={WALL} />
       <TBox p={[0, 0.5, -D + 0.02]} s={[SHOP.width, 1.0, 0.04]} c={ACCENT} />
-      <TBox p={[0, H + 0.05, -D / 2]} s={[SHOP.width + 0.4, 0.1, D + 0.2]} c="#e9e2d4" />
-      <Tube x={-1.6} z={-2.2} />
-      <Tube x={1.6} z={-2.2} />
-      <Tube x={-1.6} z={-5.6} />
-      <Tube x={1.6} z={-5.6} />
-
-      {/* Light: warm overall, a little cooler by the TV */}
-      <ambientLight intensity={night ? 0.3 : 0.4} color="#ffe0c4" />
-      <pointLight position={[0, H - 0.4, -2.4]} intensity={5} distance={8} decay={1.5} color="#fff1dc" />
-      <pointLight position={[0, H - 0.4, -6.0]} intensity={4.5} distance={8} decay={1.5} color="#ffe6cc" />
-      <pointLight position={[TV[0], 1.3, TV[2] + 1.2]} intensity={2.5} distance={3.5} decay={1.6} color="#8fdcff" />
-      <pointLight position={[1.9, 2.6, -7.4]} intensity={1.6} distance={3} decay={1.8} color="#ff5ca8" />
+      <TBox cast p={[0, H + 0.05, -D / 2]} s={[SHOP.width + 0.4, 0.1, D + 0.2]} c="#e9e2d4" />
+      {/* One old tube left over the back shelf (the rest of the light is in Lights) */}
+      <Tube x={1.9} z={-6.9} len={1.2} />
 
       {/* Posters above the wall run and over the counter */}
       {T.posters.slice(0, 5).map((map, i) => (
-        <mesh key={i} position={[W - 0.03, 2.55, -2.0 - i * 1.1]} rotation={[0, -Math.PI / 2, 0]} material={toon('#ffffff', map)}>
+        <mesh key={i} position={[W - 0.03, 2.55, -2.0 - i * 1.1]} rotation={[0, -Math.PI / 2, 0]} material={paint('#ffffff', map)}>
           <planeGeometry args={[0.44, 0.66]} />
         </mesh>
       ))}
       {T.posters.slice(5).map((map, i) => (
-        <mesh key={i} position={[-W + 0.03, 1.95, -1.2 - i * 1.25]} rotation={[0, Math.PI / 2, 0]} material={toon('#ffffff', map)}>
+        <mesh key={i} position={[-W + 0.03, 1.95, -1.2 - i * 1.25]} rotation={[0, Math.PI / 2, 0]} material={paint('#ffffff', map)}>
           <planeGeometry args={[0.6, 0.9]} />
         </mesh>
       ))}
@@ -265,28 +257,28 @@ export default function Shop({ night }: { night: boolean }) {
 
       {/* Back wall: new releases under the neon */}
       <ShelfUnit p={[1.9, 0, -D + 0.22]} len={2.6} height={2.0} rows={WALL_ROWS} seed={4} />
-      <mesh position={[1.9, 2.5, -D + 0.04]} material={toon('#ffffff', T.newIn)}>
+      <mesh position={[1.9, 2.5, -D + 0.04]} material={paint('#ffffff', T.newIn)}>
         <planeGeometry args={[1.2, 0.375]} />
       </mesh>
-      <Neon p={[1.9, 2.92, -D + 0.03]} map={T.neon} w={2.2} color="#ff5ca8" />
+      <Neon p={[1.9, 2.92, -D + 0.03]} map={T.neon} w={2.2} color="#b5615a" />
 
       <Counter />
-      <TBox p={[-1.95, 0.3, -0.55]} s={[0.45, 0.6, 0.4]} c="#ffd23f" ink={2} />
-      <mesh position={[-1.95, 0.45, -0.345]} material={toon(INK)}>
+      <TBox p={[-1.95, 0.3, -0.55]} s={[0.45, 0.6, 0.4]} c="#d1a447" />
+      <mesh position={[-1.95, 0.45, -0.345]} material={paint(INK)}>
         <planeGeometry args={[0.3, 0.05]} />
       </mesh>
-      <TvCorner night={night} clock={T.clock} />
+      <TvCorner clock={T.clock} />
       <WindowDisplay covers={T.covers} />
 
       {/* A rug under the couch so the corner reads as a lounge */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[COUCH[0], 0.012, -6.1]} material={toon('#ffd23f')}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[COUCH[0], 0.012, -6.1]} material={paint('#d1a447')}>
         <circleGeometry args={[1.5, 40]} />
       </mesh>
       {/* Floor plant in the corner past the counter */}
       <group position={[-W + 0.35, 0, -3.6]}>
-        <TCyl p={[0, 0.22, 0]} args={[0.2, 0.15, 0.44]} c="#2ec4d6" ink={2} />
+        <TCyl p={[0, 0.22, 0]} args={[0.2, 0.15, 0.44]} c="#5f8f88" />
         {Array.from({ length: 7 }, (_, i) => (
-          <mesh key={i} position={[Math.cos(i * 0.9) * 0.1, 0.75 + (i % 3) * 0.12, Math.sin(i * 0.9) * 0.1]} rotation={[Math.cos(i * 0.9) * 0.45, 0, Math.sin(i * 0.9) * 0.45]} material={toon('#1e9e6a')}>
+          <mesh key={i} position={[Math.cos(i * 0.9) * 0.1, 0.75 + (i % 3) * 0.12, Math.sin(i * 0.9) * 0.1]} rotation={[Math.cos(i * 0.9) * 0.45, 0, Math.sin(i * 0.9) * 0.45]} material={paint('#4f6b3a')}>
             <coneGeometry args={[0.1, 0.7, 4]} />
           </mesh>
         ))}

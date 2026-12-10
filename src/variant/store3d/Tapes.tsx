@@ -3,7 +3,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { poster, spine } from './store-textures';
-import { TBox, toon } from './toon';
+import { TBox, paint } from './paint';
 
 // Shelving full of tapes. Each unit draws its spines as one instanced mesh
 // (one draw call however many tapes), tinted per tape over a grey spine
@@ -14,7 +14,7 @@ const TAPE = { t: 0.03, h: 0.19, d: 0.105 } as const;
 const BOARD = 0.025;
 const WOOD = '#8a4f33';
 const BACK = '#2a1a3a';
-const COLORS = ['#ff5ca8', '#2ec4d6', '#ffd23f', '#6c4bd6', '#ff7a3d', '#1e9e6a', '#e23b4a', '#3a6df0', '#2b2236', '#f4efe6', '#ffd23f', '#ff5ca8'];
+const COLORS = ['#b5615a', '#5f8f88', '#d1a447', '#6f5a73', '#c0703f', '#4f6b3a', '#a6463a', '#3a6df0', '#2b2236', '#efe6d2', '#d1a447', '#b5615a'];
 
 function rng(seed: number) {
   let a = seed >>> 0;
@@ -124,21 +124,21 @@ export function ShelfUnit(unit: Unit) {
   return (
     <group position={p} rotation={[0, rotY, 0]}>
       {/* Frame: back panel, sides, boards, top and plinth */}
-      <TBox p={[0, height / 2, sides === 2 ? 0 : -0.17]} s={[len, height, 0.02]} c={BACK} />
+      <TBox cast p={[0, height / 2, sides === 2 ? 0 : -0.17]} s={[len, height, 0.02]} c={BACK} />
       {[-1, 1].map((s) => (
-        <TBox key={s} p={[s * (len / 2 + 0.015), height / 2, zMid]} s={[0.03, height, depth]} c={WOOD} ink={2} />
+        <TBox cast key={s} p={[s * (len / 2 + 0.015), height / 2, zMid]} s={[0.03, height, depth]} c={WOOD} />
       ))}
       {rows.map((y) => (
         <TBox key={y} p={[0, y, zMid]} s={[len, BOARD, depth]} c={WOOD} />
       ))}
-      <TBox p={[0, height, zMid]} s={[len + 0.06, 0.04, depth + 0.02]} c={WOOD} ink={2} />
-      <TBox p={[0, 0.05, zMid]} s={[len + 0.06, 0.1, depth + 0.02]} c="#3a2a4a" />
+      <TBox p={[0, height, zMid]} s={[len + 0.06, 0.04, depth + 0.02]} c={WOOD} />
+      <TBox p={[0, 0.05, zMid]} s={[len + 0.06, 0.1, depth + 0.02]} c="#4a3326" />
 
-      <instancedMesh ref={ref} args={[geo, toon('#ffffff', map), matrices.length]} frustumCulled />
+      <instancedMesh ref={ref} args={[geo, paint('#ffffff', map), matrices.length]} frustumCulled />
 
       {/* Face-out covers standing on top */}
       {topCovers.map((c, i) => (
-        <mesh key={i} position={[c.x, height + 0.02 + 0.13, sides === 2 ? 0 : -0.1]} rotation={[-0.12, 0, c.tilt]} material={toon('#ffffff', c.map)}>
+        <mesh key={i} position={[c.x, height + 0.02 + 0.13, sides === 2 ? 0 : -0.1]} rotation={[-0.12, 0, c.tilt]} material={paint('#ffffff', c.map)}>
           <boxGeometry args={[0.15, 0.26, 0.025]} />
         </mesh>
       ))}

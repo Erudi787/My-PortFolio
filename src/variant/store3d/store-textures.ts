@@ -35,26 +35,26 @@ function rng(seed: number) {
 /** The shop sign: the site's label in chunky type over a tape icon, yellow on ink. */
 export function shopSign() {
   const { c, g } = canvas(1024, 256);
-  g.fillStyle = '#1b1220';
+  g.fillStyle = '#2a1d16';
   g.fillRect(0, 0, 1024, 256);
-  g.strokeStyle = '#ffd23f';
+  g.strokeStyle = '#d1a447';
   g.lineWidth = 10;
   g.strokeRect(14, 14, 996, 228);
   // Tape icon
-  g.fillStyle = '#ffd23f';
+  g.fillStyle = '#d1a447';
   g.fillRect(56, 70, 170, 116);
-  g.fillStyle = '#1b1220';
+  g.fillStyle = '#2a1d16';
   g.beginPath();
   g.arc(104, 128, 24, 0, Math.PI * 2);
   g.arc(178, 128, 24, 0, Math.PI * 2);
   g.fill();
   g.fillRect(96, 160, 90, 14);
   // Name
-  g.fillStyle = '#ffd23f';
+  g.fillStyle = '#d1a447';
   g.font = '900 112px "Arial Black", Impact, sans-serif';
   g.textBaseline = 'middle';
   g.fillText(vocab.place.toUpperCase(), 262, 112);
-  g.fillStyle = '#ff5ca8';
+  g.fillStyle = '#b5615a';
   g.font = '800 40px "Arial Black", Impact, sans-serif';
   g.fillText('VIDEO  ·  RENTAL  ·  OPEN LATE', 266, 196);
   return tex(c);
@@ -66,7 +66,7 @@ export function carpet() {
   g.fillStyle = '#2b1f4a';
   g.fillRect(0, 0, 512, 512);
   const r = rng(7);
-  const colors = ['#ff5ca8', '#2ec4d6', '#ffd23f', '#6c4bd6'];
+  const colors = ['#b5615a', '#5f8f88', '#d1a447', '#6f5a73'];
   for (let i = 0; i < 70; i++) {
     g.save();
     g.translate(r() * 512, r() * 512);
@@ -98,7 +98,7 @@ export function carpet() {
 export function poster(seed: number) {
   const { c, g } = canvas(256, 384);
   const r = rng(seed);
-  const fields = ['#ff5ca8', '#2ec4d6', '#ffd23f', '#6c4bd6', '#ff7a3d', '#1e9e6a'];
+  const fields = ['#b5615a', '#5f8f88', '#d1a447', '#6f5a73', '#c0703f', '#4f6b3a'];
   const bg = fields[Math.floor(r() * fields.length)];
   g.fillStyle = bg;
   g.fillRect(0, 0, 256, 384);
@@ -121,11 +121,11 @@ export function poster(seed: number) {
     g.fill();
   }
   g.globalAlpha = 1;
-  g.fillStyle = '#1b1220';
+  g.fillStyle = '#2a1d16';
   g.fillRect(0, 300, 256, 84);
   g.fillStyle = '#fff6e0';
   for (let i = 0; i < 3; i++) g.fillRect(24, 318 + i * 18, 120 + r() * 90, 8);
-  g.strokeStyle = '#1b1220';
+  g.strokeStyle = '#2a1d16';
   g.lineWidth = 10;
   g.strokeRect(5, 5, 246, 374);
   return tex(c);
@@ -146,7 +146,7 @@ export function windows(seed: number, cols: number, rows: number, wall: string) 
         g.fillStyle = 'rgba(0,0,0,0.25)';
         for (let b = 0; b < 4; b++) g.fillRect(x * 64 + 12, y * 96 + 18 + b * 14, 40, 5);
       }
-      g.fillStyle = '#1b1220';
+      g.fillStyle = '#2a1d16';
       g.fillRect(x * 64 + 8, y * 96 + 72, 48, 6);
     }
   }
@@ -164,7 +164,7 @@ export function shutter(seed: number) {
     g.fillRect(0, y, 256, 6);
   }
   for (let i = 0; i < 2; i++) {
-    g.fillStyle = ['#ff5ca8', '#ffd23f', '#2ec4d6'][Math.floor(r() * 3)];
+    g.fillStyle = ['#b5615a', '#d1a447', '#5f8f88'][Math.floor(r() * 3)];
     g.beginPath();
     g.arc(40 + r() * 180, 60 + r() * 150, 14 + r() * 12, 0, Math.PI * 2);
     g.fill();
@@ -288,9 +288,9 @@ export function sectionCover(title: string, bg: string, seed: number) {
   g.save();
   g.translate(128, 330);
   g.rotate(-0.06);
-  g.fillStyle = '#1b1220';
+  g.fillStyle = '#2a1d16';
   g.fillRect(-118, -44, 236, 88);
-  g.fillStyle = '#ffd23f';
+  g.fillStyle = '#d1a447';
   let size = 58;
   g.font = `900 ${size}px "Arial Black", Impact, sans-serif`;
   while (g.measureText(title.toUpperCase()).width > 216 && size > 24) {
@@ -301,21 +301,21 @@ export function sectionCover(title: string, bg: string, seed: number) {
   g.textBaseline = 'middle';
   g.fillText(title.toUpperCase(), 0, 2);
   g.restore();
-  g.fillStyle = '#1b1220';
+  g.fillStyle = '#2a1d16';
   g.font = '800 20px "Arial Black", Impact, sans-serif';
   g.fillText('STAFF PICK', 18, 420);
-  g.strokeStyle = '#1b1220';
+  g.strokeStyle = '#2a1d16';
   g.lineWidth = 10;
   g.strokeRect(5, 5, 246, 438);
   return tex(c);
 }
 
 /** A hanging aisle sign: chunky label on a sticker colour with an ink border. */
-export function aisleSign(text: string, bg: string, fg = '#1b1220') {
+export function aisleSign(text: string, bg: string, fg = '#2a1d16') {
   const { c, g } = canvas(512, 160);
   g.fillStyle = bg;
   g.fillRect(0, 0, 512, 160);
-  g.strokeStyle = '#1b1220';
+  g.strokeStyle = '#2a1d16';
   g.lineWidth = 12;
   g.strokeRect(6, 6, 500, 148);
   g.fillStyle = fg;
@@ -390,7 +390,7 @@ export function attract() {
       }
     }
   }
-  g.fillStyle = '#ffd23f';
+  g.fillStyle = '#d1a447';
   g.font = '900 22px "Courier New", monospace';
   g.textAlign = 'center';
   g.fillText('PRESS START', 128, 262);
@@ -402,13 +402,13 @@ export function memberForm() {
   const { c, g } = canvas(192, 256);
   g.fillStyle = '#fbf6ea';
   g.fillRect(0, 0, 192, 256);
-  g.fillStyle = '#ff5ca8';
+  g.fillStyle = '#b5615a';
   g.fillRect(0, 0, 192, 44);
-  g.fillStyle = '#1b1220';
+  g.fillStyle = '#2a1d16';
   g.font = '900 20px "Arial Black", Impact, sans-serif';
   g.textAlign = 'center';
   g.fillText('MEMBERSHIP', 96, 30);
-  g.strokeStyle = '#1b1220';
+  g.strokeStyle = '#2a1d16';
   g.lineWidth = 2;
   for (let y = 80; y < 240; y += 30) {
     g.beginPath();

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { Bloom, EffectComposer, Noise, ToneMapping, Vignette } from '@react-three/postprocessing';
+import { Bloom, EffectComposer, N8AO, Noise, ToneMapping, Vignette } from '@react-three/postprocessing';
 import { BlendFunction, ToneMappingMode } from 'postprocessing';
 import { Disc3, Gamepad2, RotateCcw, Stamp } from 'lucide-react';
 import type { PacmanControls } from '@/components/PacmanGame';
@@ -22,6 +22,7 @@ import AisleUi from './AisleUi';
 import Aisles, { type Browse, GENRE_COLOR } from './Aisles';
 import Corners from './Corners';
 import Crt from './Crt';
+import Lights from './Lights';
 import Membership from './Membership';
 import { PickRack, type Play, RESTING, TvStatic } from './PlayDeck';
 import Shop from './Shop';
@@ -360,7 +361,6 @@ export default function StoreScene3D({ onExit, exitLabel = 'Leave' }: { onExit?:
   const arcadeControls = useRef<PacmanControls | null>(null);
   const soundOn = useSoundOn();
   const { state } = useScene();
-  const night = state.time === 'night';
 
   useEffect(
     () => () => {
@@ -458,6 +458,7 @@ export default function StoreScene3D({ onExit, exitLabel = 'Leave' }: { onExit?:
       <Canvas
         camera={{ fov: 62, near: 0.05, far: 200, position: START }}
         dpr={tier === 'high' ? [1, 1.5] : [1, 1.25]}
+        shadows={tier === 'high' ? 'soft' : false}
         gl={{ antialias: false, powerPreference: 'high-performance' }}
         onCreated={({ gl }) => {
           gl.toneMapping = THREE.NoToneMapping;
@@ -486,7 +487,7 @@ export default function StoreScene3D({ onExit, exitLabel = 'Leave' }: { onExit?:
           onBack={settled}
         />
         <Street time={state.time} door={door} />
-        <Shop night={night} />
+        <Shop />
         <PickRack play={play} interactive={idle} onPick={pick} />
         <Aisles browse={browse} here={seat === 'aisle' ? here : null} onPick={inspectTape} />
         <TvStatic play={play} />
@@ -498,16 +499,18 @@ export default function StoreScene3D({ onExit, exitLabel = 'Leave' }: { onExit?:
             setLoaded(true);
           }}
         />
-        <EffectComposer multisampling={tier === 'high' ? 4 : 0} enableNormalPass={false}>
-          <Bloom intensity={0.9} luminanceThreshold={1} luminanceSmoothing={0.2} mipmapBlur />
+        <Lights shadows={tier === 'high'} dust={tier === 'high' ? 110 : 50} />
+        <EffectComposer multisampling={0} enableNormalPass={false}>
+          {tier === 'high' ? <N8AO aoRadius={0.7} distanceFalloff={1} intensity={2.2} quality="performance" halfRes /> : <></>}
+          <Bloom intensity={0.5} luminanceThreshold={0.85} luminanceSmoothing={0.25} mipmapBlur />
           <Vignette offset={0.3} darkness={0.5} />
           <Noise opacity={0.035} blendFunction={BlendFunction.SOFT_LIGHT} />
-          <ToneMapping mode={ToneMappingMode.NEUTRAL} />
+          <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
         </EffectComposer>
       </Canvas>
 
       <div ref={fade} aria-hidden="true" className="pointer-events-none absolute inset-0 bg-black" style={{ opacity: 1 }} />
-      <p role="status" className="pointer-events-none absolute inset-x-0 bottom-[18%] text-center text-sm font-bold uppercase tracking-[0.3em] text-[#ffd23f]" style={{ opacity: loaded ? 0 : 1, transition: 'opacity 0.5s ease' }}>
+      <p role="status" className="pointer-events-none absolute inset-x-0 bottom-[18%] text-center text-sm font-bold uppercase tracking-[0.3em] text-[#d1a447]" style={{ opacity: loaded ? 0 : 1, transition: 'opacity 0.5s ease' }}>
         {loaded ? '' : 'Rewinding…'}
       </p>
 
@@ -519,7 +522,7 @@ export default function StoreScene3D({ onExit, exitLabel = 'Leave' }: { onExit?:
       >
         <div className="mr-auto min-w-0 px-1 text-white">
           <span className="block truncate text-base font-black uppercase leading-tight tracking-wide sm:text-lg">{catalog.about.name}</span>
-          <span className="hidden text-[0.65rem] font-bold uppercase tracking-[0.3em] text-[#ffd23f] sm:block">{vocab.place} · Video</span>
+          <span className="hidden text-[0.65rem] font-bold uppercase tracking-[0.3em] text-[#d1a447] sm:block">{vocab.place} · Video</span>
         </div>
         <WindowPicker />
         <SoundToggle className="[&>span]:sr-only sm:[&>span]:not-sr-only border-white/25 bg-black/30 text-white/85 backdrop-blur hover:border-white/60" />
@@ -548,14 +551,14 @@ export default function StoreScene3D({ onExit, exitLabel = 'Leave' }: { onExit?:
       {/* Seated: the name, and the Staff Picks as buttons (the rack is clickable too) */}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-4 p-5 sm:p-8" style={{ opacity: idle ? 1 : 0, transition: 'opacity 0.5s ease' }} inert={!idle}>
         <nav aria-label="Staff Picks" className="pointer-events-auto">
-          <p className="mb-2 inline-block -rotate-2 bg-[#ffd23f] px-2 py-0.5 text-[0.7rem] font-black uppercase tracking-[0.25em] text-[#1b1220]">Staff Picks · play a tape</p>
+          <p className="mb-2 inline-block -rotate-2 bg-[#d1a447] px-2 py-0.5 text-[0.7rem] font-black uppercase tracking-[0.25em] text-[#2a1d16]">Staff Picks · play a tape</p>
           <ul className="flex flex-wrap gap-2">
             {PICKS.map((s) => (
               <li key={s.id}>
                 <button
                   type="button"
                   onClick={() => pick(s.id)}
-                  className="rounded-sm border-2 border-[#1b1220] px-3 py-1.5 text-sm font-black uppercase tracking-wide text-[#1b1220] shadow-[3px_3px_0_#1b1220] transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  className="rounded-sm border-2 border-[#2a1d16] px-3 py-1.5 text-sm font-black uppercase tracking-wide text-[#2a1d16] shadow-[3px_3px_0_#2a1d16] transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                   style={{ background: s.bg }}
                 >
                   {vocab.sections[s.id]}
@@ -563,14 +566,14 @@ export default function StoreScene3D({ onExit, exitLabel = 'Leave' }: { onExit?:
               </li>
             ))}
           </ul>
-          <p className="mb-2 mt-4 inline-block rotate-1 bg-[#1b1220] px-2 py-0.5 text-[0.7rem] font-black uppercase tracking-[0.25em] text-[#f4efe6]">Or browse the aisles</p>
+          <p className="mb-2 mt-4 inline-block rotate-1 bg-[#2a1d16] px-2 py-0.5 text-[0.7rem] font-black uppercase tracking-[0.25em] text-[#efe6d2]">Or browse the aisles</p>
           <ul className="flex flex-wrap gap-2" aria-label="Aisles">
             {CATEGORY_ORDER.map((c) => (
               <li key={c}>
                 <button
                   type="button"
                   onClick={() => go(c)}
-                  className="rounded-full border-2 bg-[#1b1220]/70 px-3 py-1 text-sm font-bold text-white backdrop-blur transition-colors hover:bg-[#1b1220] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  className="rounded-full border-2 bg-[#2a1d16]/70 px-3 py-1 text-sm font-bold text-white backdrop-blur transition-colors hover:bg-[#2a1d16] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                   style={{ borderColor: GENRE_COLOR[c] }}
                 >
                   {vocab.categories[c]}
@@ -584,7 +587,7 @@ export default function StoreScene3D({ onExit, exitLabel = 'Leave' }: { onExit?:
                 <button
                   type="button"
                   onClick={() => go(id)}
-                  className="inline-flex items-center gap-1.5 rounded-full border-2 border-white/40 bg-[#1b1220]/70 px-3 py-1 text-sm font-bold text-white backdrop-blur transition-colors hover:border-white hover:bg-[#1b1220] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  className="inline-flex items-center gap-1.5 rounded-full border-2 border-white/40 bg-[#2a1d16]/70 px-3 py-1 text-sm font-bold text-white backdrop-blur transition-colors hover:border-white hover:bg-[#2a1d16] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 >
                   <Icon size={14} aria-hidden="true" />
                   {label}
@@ -594,7 +597,7 @@ export default function StoreScene3D({ onExit, exitLabel = 'Leave' }: { onExit?:
           </ul>
         </nav>
         <div className="max-w-md text-right text-white max-sm:sr-only" style={{ textShadow: '0 2px 16px rgba(0,0,0,0.6)' }}>
-          <p className="inline-block -rotate-2 bg-[#ffd23f] px-2 py-0.5 text-[0.7rem] font-black uppercase tracking-[0.25em] text-[#1b1220] [text-shadow:none]">Now showing</p>
+          <p className="inline-block -rotate-2 bg-[#d1a447] px-2 py-0.5 text-[0.7rem] font-black uppercase tracking-[0.25em] text-[#2a1d16] [text-shadow:none]">Now showing</p>
           <h1 className="mt-3 text-4xl font-black uppercase leading-none sm:text-6xl">{catalog.about.name}</h1>
           <p className="mt-2 text-lg text-white/85">{catalog.about.headline}</p>
         </div>
