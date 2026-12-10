@@ -4,7 +4,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
+import { vocab } from '@/variant/vocab';
 import { MENU_REST } from './room-data';
+
 
 function coverTexture() {
   const c = document.createElement('canvas');
@@ -22,7 +24,7 @@ function coverTexture() {
   g.fillStyle = '#f6ead2';
   g.textAlign = 'center';
   g.font = '600 15px Georgia, serif';
-  g.fillText('WINDOW SEAT CAFE', 128, 140);
+  g.fillText(vocab.place.toUpperCase(), 128, 140);
   g.font = '56px Georgia, serif';
   g.fillText('Menu', 128, 200);
   const t = new THREE.CanvasTexture(c);

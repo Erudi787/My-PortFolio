@@ -29,7 +29,7 @@ export default function CafeHome() {
         />
         <div className="text-center md:text-left">
           <h1 className="text-4xl font-bold md:text-5xl">
-            {catalog.about.name} <span className="text-primary">at the {vocab.place}</span>
+            {catalog.about.name} <span className="text-primary">· {vocab.place}</span>
           </h1>
           <p className="mt-3 max-w-2xl text-lg text-muted-foreground">
             {catalog.about.headline}. Pull up a chair, watch the weather, and order something from the menu.

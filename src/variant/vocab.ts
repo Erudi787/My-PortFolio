@@ -1,7 +1,8 @@
 import type { CategoryId } from '@/scene-core/content/catalog';
 
 // Words this variant (cafe) uses for the shared content. Names are working
-// titles until the owner settles the cafe's name and tone.
+// titles until the owner settles the tone. `place` is the label over the whole
+// site (header, signs, menu cover), not a name for the cafe.
 export interface Vocab {
   place: string;
   sections: { about: string; experience: string; skills: string; projects: string; contact: string };
@@ -16,7 +17,7 @@ export interface Vocab {
 }
 
 export const vocab: Vocab = {
-  place: 'Window Seat Cafe',
+  place: 'Portfolio',
   sections: {
     about: 'About',
     experience: 'Experience',

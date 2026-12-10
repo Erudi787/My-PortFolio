@@ -68,7 +68,7 @@ function ReceiptBody() {
   return (
     <div className="font-mono text-[0.8rem] leading-snug">
       <header className="pt-6 text-center">
-        <p className="text-base font-bold tracking-[0.2em]">WINDOW SEAT CAFE</p>
+        <p className="text-base font-bold uppercase tracking-[0.2em]">{vocab.place}</p>
         <p>Table for one · Order No. {num('experience')}</p>
         <h2 className="mt-3 font-sans text-2xl font-bold tracking-tight">Experience</h2>
         <p className="opacity-70">Where I have worked</p>

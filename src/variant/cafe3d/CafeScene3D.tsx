@@ -82,7 +82,18 @@ const smooth = (x: number) => {
   return c * c * (3 - 2 * c);
 };
 
-function Rig({ refs, onArrive, onStation }: { refs: RigRefs; onArrive: () => void; onStation: (at: StationId) => void }) {
+function Rig({
+  refs,
+  onArrive,
+  onStation,
+  onIndoors,
+}: {
+  refs: RigRefs;
+  onArrive: () => void;
+  onStation: (at: StationId) => void;
+  /** Through the door (or back out on the doorstep for a replay). */
+  onIndoors: (indoors: boolean) => void;
+}) {
   const { journey, door, fade } = refs;
   const { camera } = useThree();
   // Window-level pointer: the overlays above the canvas would otherwise swallow it.
@@ -151,6 +162,7 @@ function Rig({ refs, onArrive, onStation }: { refs: RigRefs; onArrive: () => voi
     if (inside.current !== indoors) {
       inside.current = indoors;
       ambience.setIndoors(indoors);
+      onIndoors(indoors);
     }
 
     const cam = camera as THREE.PerspectiveCamera;
@@ -303,9 +315,11 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
   const [station, setStation] = useState<StationId>('seat');
   const [moving, setMoving] = useState(false);
   const [arcadeOpen, setArcadeOpen] = useState(false);
-  // The jukebox: playing from the moment the room is up; its panel shows while you stand at it.
+  // The jukebox: playing from the doorstep on; its panel shows while you stand at it.
   const [jukeboxOpen, setJukeboxOpen] = useState(false);
   const [jukePlaying, setJukePlaying] = useState(false);
+  // Through the door yet: on the doorstep the music is heard muffled from inside.
+  const [indoors, setIndoors] = useState(false);
   // Music on: the room and the weather sit underneath it.
   useEffect(() => ambience.duck(jukePlaying ? 0.55 : 1), [jukePlaying]);
   useEffect(
@@ -523,7 +537,7 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
           gl.toneMapping = THREE.NoToneMapping;
         }}
       >
-        <Rig refs={{ journey, door, fade }} onArrive={() => setArrived(true)} onStation={onStation} />
+        <Rig refs={{ journey, door, fade }} onArrive={() => setArrived(true)} onStation={onStation} onIndoors={setIndoors} />
         <TableMenu held={menuOpen} active={idle} onPick={openMenu} />
         <Delivery ordering={ordering} served={served} pickup={pickup} carrying={carrying} onSet={() => ambience.clink()} onPlaced={onPlaced} onDone={onDelivered} />
         <Outside />
@@ -606,7 +620,8 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
       {loaded && (
         <JukeboxPlayer
           open={jukeboxOpen && station === 'jukebox' && !moving}
-          autoStart={inRoom}
+          autoStart={loaded && !leaving}
+          indoors={indoors}
           soundOn={soundOn}
           onPlaying={setJukePlaying}
           onLeave={() => {

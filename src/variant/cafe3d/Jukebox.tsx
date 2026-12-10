@@ -9,7 +9,7 @@ import { JUKEBOX } from './room-data';
 import playlist from './playlist.json';
 
 // The jukebox on the left wall. It plays the YouTube playlist in a random
-// order (see scripts/sync-playlist.mjs for the list), starting as you come in.
+// order (see scripts/sync-playlist.mjs for the list), starting on the doorstep.
 //
 // YouTube's rules for embedded players shape the rest: the player stays on
 // screen while it plays (at least 200 x 200 px, nothing drawn over it), and it
@@ -129,6 +129,7 @@ interface YTPlayer {
   playVideo: () => void;
   pauseVideo: () => void;
   loadVideoById: (id: string) => void;
+  setVolume: (volume: number) => void;
   destroy: () => void;
 }
 interface YTEvent {
@@ -178,14 +179,17 @@ function pick(recent: string[], bad: Set<string>): Track | null {
 export function JukeboxPlayer({
   open,
   autoStart,
+  indoors,
   soundOn,
   onLeave,
   onPlaying,
 }: {
   /** You are standing at the jukebox: the full player is shown. */
   open: boolean;
-  /** You are in the room: the player sits in its corner and a song starts (on the first tap or key, if the browser needs one). */
+  /** From the doorstep on: the player sits in its corner and a song starts (on the first tap or key, if the browser needs one). */
   autoStart: boolean;
+  /** Inside the cafe. Out on the doorstep the music is quieter, as if through the door. */
+  indoors: boolean;
   soundOn: boolean;
   onLeave: () => void;
   onPlaying: (playing: boolean) => void;
@@ -318,7 +322,7 @@ export function JukeboxPlayer({
     if (!soundOn || !shown) player.current?.pauseVideo();
   }, [soundOn, shown]);
 
-  // Coming in: a song goes on. Browsers only allow sound after the visitor has
+  // On the doorstep: a song goes on. Browsers only allow sound after the visitor has
   // tapped or pressed a key on the page; if they have (the way in from the
   // home page is a click), it starts now, otherwise on the first one.
   useEffect(() => {
@@ -343,6 +347,28 @@ export function JukeboxPlayer({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onLeave]);
+
+  // Muffled on the doorstep, up to full as you step in (eased over a second
+  // or so, like the door swinging open).
+  const volume = useRef(-1);
+  useEffect(() => {
+    const p = player.current;
+    if (!ready || !p) return;
+    const target = indoors ? 100 : 35;
+    if (volume.current < 0) {
+      volume.current = target;
+      p.setVolume(target);
+      return;
+    }
+    const id = window.setInterval(() => {
+      const v = volume.current;
+      const next = Math.abs(target - v) <= 5 ? target : v + Math.sign(target - v) * 5;
+      volume.current = next;
+      player.current?.setVolume(next);
+      if (next === target) window.clearInterval(id);
+    }, 70);
+    return () => window.clearInterval(id);
+  }, [indoors, ready]);
 
   // At the jukebox you are choosing to play, so it shows even if it was put away.
   useEffect(() => {

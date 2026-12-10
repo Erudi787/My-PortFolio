@@ -8,6 +8,7 @@ import { useScene } from '@/scene-core/scene/useScene';
 import type { Tier } from '@/scene-core/three/capability';
 import { skyFor } from '@/scene-core/three/sky';
 import { ambience } from '@/scene-core/audio/AmbienceEngine';
+import { vocab } from '@/variant/vocab';
 import { Cup, EspressoBar } from './Espresso';
 import PastryCase from './PastryCase';
 import { Barista, Reader } from './People';
@@ -15,6 +16,7 @@ import Prop, { MODELS } from './Prop';
 import { usePbr } from './pbr';
 import { ARCADE, ARCADE_SCREEN, mulberry32, ROOM, SEAT_TABLE } from './room-data';
 import { arcadeScreen, beanBag, chalkboard, cloth, menuBoard, plaster, print, spine, woodDark, woodWarm } from './textures';
+
 
 const CREAM = '#efe4cc';
 const FLOOR_REPEAT: [number, number] = [2, 6];
@@ -172,7 +174,7 @@ function Doorstep({ doorRef, z }: { doorRef: React.MutableRefObject<number>; z: 
     g.font = '600 50px Georgia, serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText('WINDOW SEAT CAFE', 256, 66);
+    g.fillText(vocab.place.toUpperCase(), 256, 66);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
