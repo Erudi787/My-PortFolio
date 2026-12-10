@@ -1,0 +1,55 @@
+// Layout of the video store and its street, in metres.
+//
+// The street runs along x. The shop's front wall is the plane z = 0: outside
+// (z > 0) is the pavement, the kerb and the road; inside (z < 0) is the shop
+// floor, SHOP.depth deep. The door is at the left of the front, the display
+// window to its right.
+
+export const SHOP = { width: 7, depth: 8, height: 3.2 } as const;
+export const HALF_W = SHOP.width / 2;
+
+/** Door opening in the front wall (x range) and its height. */
+export const DOOR = { x0: -1.75, x1: -0.75, height: 2.25 } as const;
+/** Display window in the front wall (x range, sill and head heights). */
+export const DISPLAY = { x0: -0.2, x1: 3.0, sill: 0.55, head: 2.55 } as const;
+/** Upper storey of the building (the shop is the ground floor). */
+export const FACADE_HEIGHT = 7.2;
+
+/** Pavement, kerb and road, measured out from the shop front. */
+export const STREET = { pavement: 2.6, road: 7.5, farPavement: 2.4 } as const;
+
+// The walk-in. Beat 1: across the pavement, looking at the shop (black until
+// the scene has loaded), while the door opens with its bell. Beat 2: through
+// the door, past the counter and between the shelves. Beat 3: sit on the couch
+// in front of the TV.
+export const START: [number, number, number] = [-0.6, 1.62, 8.6];
+export const DOOR_LOOK: [number, number, number] = [-0.2, 2.9, 0];
+export const HOLD_SECONDS = 3.2;
+export const WALK_SECONDS = 6.0;
+export const JOURNEY_SECONDS = HOLD_SECONDS + WALK_SECONDS;
+export const DOOR_OPEN_AT = 2.0;
+export const DOOR_OPEN_FOR = 1.0;
+
+/** The couch, facing the TV on the back wall, and the TV itself. */
+export const COUCH: [number, number] = [-2.0, -5.2];
+export const TV: [number, number, number] = [-2.0, 1.05, -7.55];
+export const SEAT_POS: [number, number, number] = [-2.0, 1.18, -5.05];
+/** Seated, the TV sits just left of centre with the shelves to the right. */
+export const SEAT_LOOK: [number, number, number] = [-1.35, 1.0, -7.6];
+
+export const PATH: [number, number, number][] = [
+  [-1.15, 1.62, 3.2],
+  [-1.2, 1.62, 0.6],
+  [-1.1, 1.6, -1.6],
+  [-0.95, 1.58, -3.3],
+  [-1.35, 1.38, -4.45],
+  SEAT_POS,
+];
+/** Where the gaze rests along the walk: the door, the counter, the shelves, the TV corner. */
+export const LOOK_BEATS: [number, number, number][] = [
+  [-1.2, 1.6, -1.0],
+  [-3.0, 1.2, -2.2],
+  [1.2, 1.4, -5.2],
+  [-0.4, 1.2, -7.2],
+  SEAT_LOOK,
+];
