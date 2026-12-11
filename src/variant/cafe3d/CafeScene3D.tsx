@@ -78,6 +78,20 @@ interface RigRefs {
   fade: React.MutableRefObject<HTMLDivElement | null>;
 }
 
+/**
+ * The scene's field-of-view numbers are vertical and tuned for a landscape
+ * window. On a narrower one (a phone held upright) the same vertical angle
+ * leaves only a sliver of the room across, so widen it to keep roughly the
+ * width a landscape window sees, up to a cap that keeps perspective sane.
+ */
+const DESIGN_ASPECT = 16 / 9;
+const MAX_FOV = 96;
+function fitFov(fov: number, aspect: number) {
+  if (aspect >= DESIGN_ASPECT) return fov;
+  const half = Math.tan(THREE.MathUtils.degToRad(fov / 2)) * (DESIGN_ASPECT / aspect);
+  return Math.min(MAX_FOV, Math.max(fov, THREE.MathUtils.radToDeg(2 * Math.atan(half))));
+}
+
 const smooth = (x: number) => {
   const c = Math.min(Math.max(x, 0), 1);
   return c * c * (3 - 2 * c);
@@ -101,6 +115,10 @@ function Rig({
   const pointer = useRef({ x: 0, y: 0 }).current;
   useEffect(() => {
     const move = (e: PointerEvent) => {
+      // Only a mouse looks around. A finger has no hover: the last tap (on a
+      // button at the edge of the screen) would stay put and leave the head
+      // turned away from the table.
+      if (e.pointerType !== 'mouse') return;
       pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
       pointer.y = -((e.clientY / window.innerHeight) * 2 - 1);
     };
@@ -175,12 +193,12 @@ function Rig({
       const h = smooth(j.t / HOLD_SECONDS);
       camera.position.lerpVectors(start, v.set(...PATH[0]), h);
       look.copy(doorLook);
-      fov = 70;
+      fov = fitFov(70, cam.aspect);
     } else if (!j.done) {
       const e = ease(Math.min((j.t - HOLD_SECONDS) / WALK_SECONDS, 1));
       camera.position.copy(walk.getPoint(e));
       look.copy(gaze.getPoint(e));
-      fov = 70 - 14 * e;
+      fov = fitFov(70 - 14 * e, cam.aspect);
       bobAmp = 1 - e;
     } else if (j.move) {
       // Up from the chair and over to a station (or back to the seat).
@@ -192,7 +210,7 @@ function Rig({
       const b = STATIONS[m.to];
       camera.position.copy(routes.get(`${m.from}>${m.to}`)!.getPoint(e));
       look.lerpVectors(lookA.set(...a.look), lookB.set(...b.look), smooth(k * 1.35));
-      fov = a.fov + (b.fov - a.fov) * e;
+      fov = fitFov(a.fov + (b.fov - a.fov) * e, cam.aspect);
       bobAmp = Math.sin(k * Math.PI) * 0.8;
       bobT = m.t;
       // Stepping back from the screen eases out of the lean instead of jumping.
@@ -211,7 +229,7 @@ function Rig({
       const st = STATIONS[j.station];
       camera.position.set(...st.pos);
       look.set(...st.look);
-      fov = st.fov;
+      fov = fitFov(st.fov, cam.aspect);
       // An order on its way, or being read: look down at the table.
       if (j.station === 'seat') {
         dipV.current += (j.dip - dipV.current) * (1 - Math.pow(0.04, dt));
@@ -319,6 +337,7 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
   // The jukebox: playing from the doorstep on; its panel shows while you stand at it.
   const [jukeboxOpen, setJukeboxOpen] = useState(false);
   const [jukePlaying, setJukePlaying] = useState(false);
+  const [jukeDocked, setJukeDocked] = useState(false);
   // Through the door yet: on the doorstep the music is heard muffled from inside.
   const [indoors, setIndoors] = useState(false);
   // Music on: the room and the weather sit underneath it.
@@ -525,7 +544,14 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
   if (!host) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[60] bg-black" data-cafe3d={arrived ? 'arrived' : loaded ? 'walking' : 'loading'} data-station={moving ? 'moving' : station}>
+    <div
+      className="fixed inset-0 z-[60] bg-black"
+      data-cafe3d={arrived ? 'arrived' : loaded ? 'walking' : 'loading'}
+      data-station={moving ? 'moving' : station}
+      // Room the jukebox's now-playing bar takes along the bottom; the menu,
+      // the pages and the arcade controls sit above it.
+      style={{ '--juke-bar': jukeDocked ? '3.5rem' : '0px' } as React.CSSProperties}
+    >
       {/* Reading: the room softens once the menu is up in your hands */}
       <div className="absolute inset-0" style={{ filter: menuOpen || reading ? 'blur(3px) brightness(0.72)' : 'none', transition: `filter 0.6s ease ${menuOpen ? '0.35s' : '0s'}` }}>
       <Canvas
@@ -623,7 +649,8 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
           open={jukeboxOpen && station === 'jukebox' && !moving}
           autoStart={loaded && !leaving}
           indoors={indoors}
-          dock={menuOpen ? 'right' : 'left'}
+          onDock={setJukeDocked}
+          hideBar={arcadeOpen || station === 'arcade'}
           soundOn={soundOn}
           onPlaying={setJukePlaying}
           onLeave={() => {

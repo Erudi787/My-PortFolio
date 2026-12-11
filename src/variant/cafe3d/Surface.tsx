@@ -65,7 +65,7 @@ export default function Surface({
   const current = SECTIONS.find((s) => s.id === section)!;
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-0 top-14 flex items-center justify-center px-3 pb-3 sm:px-6 sm:pb-5">
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 top-14 flex items-center justify-center px-3 pb-[max(3.5rem,calc(0.75rem+var(--juke-bar,0px)))] sm:px-6 sm:pb-[calc(1.25rem+var(--juke-bar,0px))]">
       <article
         key={section}
         aria-label={current.label}
