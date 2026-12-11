@@ -8,6 +8,7 @@ import { Bloom, EffectComposer, N8AO, Noise, ToneMapping, Vignette } from '@reac
 import { BlendFunction, ToneMappingMode } from 'postprocessing';
 import { RotateCcw } from 'lucide-react';
 import { detectTier, type Tier } from '@/scene-core/three/capability';
+import { clearEnter3d } from '@/scene-core/three/enter3d';
 import type { PacmanControls } from '@/components/PacmanGame';
 import { ambience } from '@/scene-core/audio/AmbienceEngine';
 import SoundToggle from '@/scene-core/audio/SoundToggle';
@@ -541,6 +542,10 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
 
   const [host, setHost] = useState<HTMLElement | null>(null);
   useEffect(() => setHost(document.body), []);
+  // The room is on screen (its own black first frame): lift the pre-paint cover.
+  useEffect(() => {
+    if (host) clearEnter3d();
+  }, [host]);
   if (!host) return null;
 
   return createPortal(

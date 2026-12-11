@@ -233,3 +233,7 @@ html[data-weather="fog"] .cafe2d-shaft { opacity: 0.35; }
   .cafe2d-steam path, .cafe2d-lamp-bulb { animation: none; }
   .cafe2d-steam path { opacity: 0.45; }
 }
+
+/* While the pre-paint cover waits for the 3D room (scene-core/three/enter3d),
+   hold the fade: if the room does not come, the table still fades up from black. */
+html[data-enter3d] .cafe2d-fade { animation-play-state: paused; }
