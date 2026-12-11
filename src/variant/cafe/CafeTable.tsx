@@ -14,6 +14,8 @@ import { SECTIONS, type SectionId } from '../cafe3d/pages';
 import type { WalkId } from '../cafe3d/room-data';
 import { SurfaceCard } from '../cafe3d/Surface';
 import { SKINS } from '../cafe3d/Surfaces';
+import RentalArch2D from '../hybrid/RentalArch2D';
+import RentalWall2D from '../hybrid/RentalWall2D';
 import CafeWindow from './CafeWindow';
 import TopBar from './TopBar';
 import { cafeView, use3dCovers, useCafeView } from './view-store';
@@ -34,10 +36,12 @@ const ease = [0.2, 0.8, 0.2, 1] as const;
 // chalkboard, a napkin); set it down to look out of the window again. Every
 // order has its own address (/about, /projects/<slug>, ...), so the pages are
 // still pages: they load straight onto the table, and links and search work.
-export default function CafeTable() {
+export default function CafeTable({ hybrid = false }: { hybrid?: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
   const { section, project } = servedAt(pathname);
+  // The hybrid serves projects in the rental corner through the arch, not on the table.
+  const rentals = hybrid && section === 'projects';
   const home = pathname === '/';
   // On the home page the 3D room covers this (or is about to): stay quiet.
   const covered = use3dCovers() && home;
@@ -86,6 +90,13 @@ export default function CafeTable() {
       setMenuOpen(false);
       setWalk(null);
       if (id === section && !project) return;
+      if (hybrid && id === 'projects') {
+        // Through the arch to the rental wall: no order slip.
+        window.clearTimeout(orderTimer.current);
+        setOrdering(null);
+        router.push(hrefOf(id), { scroll: false });
+        return;
+      }
       window.clearTimeout(orderTimer.current);
       const from = section ? SECTIONS.findIndex((s) => s.id === section) : -1;
       const to = SECTIONS.findIndex((s) => s.id === id);
@@ -102,7 +113,7 @@ export default function CafeTable() {
         router.push(hrefOf(id), { scroll: false });
       }, 1100);
     },
-    [section, project, reduce, router],
+    [section, project, reduce, router, hybrid],
   );
 
   const setDown = useCallback(() => {
@@ -122,7 +133,8 @@ export default function CafeTable() {
 
   // Esc: out of a project first, then set the order down.
   useEffect(() => {
-    if (!section) return;
+    // In the rental corner the panel and the TV handle Esc themselves.
+    if (!section || rentals) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || walk) return;
       if (document.querySelector('[role="dialog"], .yarl__root')) return; // a viewer on top owns Esc
@@ -131,15 +143,16 @@ export default function CafeTable() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [section, project, walk, onProject, setDown]);
+  }, [section, project, walk, onProject, setDown, rentals]);
 
   const reading = !!section;
   const idle = !reading && !menuOpen && !ordering;
-  const skin = section ? SKINS[section] : null;
+  const skin = section && !rentals ? SKINS[section] : null;
   const slip = ordering ? SECTIONS.find((s) => s.id === ordering)! : null;
 
   return (
     <div id={hidden ? undefined : 'main-content'} inert={hidden} aria-hidden={hidden || undefined} className="cafe2d relative h-dvh overflow-hidden"
+      data-hybrid={hybrid || undefined}
       // Room the jukebox's now-playing bar takes along the bottom (the menu and pages sit above it).
       style={{ '--juke-bar': jukeDocked ? '3.5rem' : '0px' } as React.CSSProperties}
     >
@@ -162,6 +175,7 @@ export default function CafeTable() {
           <div className="cafe2d-lamp-shade" />
           <div className="cafe2d-lamp-bulb" />
         </div>
+        {hybrid && <RentalArch2D onEnter={() => idle && order('projects')} />}
         <div className="cafe2d-table" />
         <Cup />
       </motion.div>
@@ -278,6 +292,8 @@ export default function CafeTable() {
           )}
         </AnimatePresence>
       </div>
+
+      {rentals && <RentalWall2D project={project} onProject={onProject} onTable={setDown} />}
 
       <TopBar current={section} onOrder={order} onWalk={onWalk} walk={walk} onHome={() => {
         setMenuOpen(false);

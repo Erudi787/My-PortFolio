@@ -16,7 +16,7 @@ import { useSoundOn } from '@/scene-core/audio/sound-pref';
 import { catalog } from '@/scene-core/content/catalog';
 import { vocab } from '@/variant/vocab';
 import { ARCH, CORNER_STATIONS } from '../hybrid3d/corner-data';
-import RentalCorner, { TvDeck } from '../hybrid3d/RentalCorner';
+import RentalCorner, { AnnexStandIn, TvDeck } from '../hybrid3d/RentalCorner';
 import AisleUi from '../store3d/AisleUi';
 import type { Browse } from '../store3d/Aisles';
 import Crt from '../store3d/Crt';
@@ -691,13 +691,16 @@ export default function CafeScene3D({
             journey.current.ready = true;
             setLoaded(true);
           }} />
-          {/* Same boundary as the room, so the room is only ready once the corner is too. */}
-          {hybrid && (
+        </Suspense>
+        {/* The corner streams in on its own, so the walk-in does not wait for it;
+            until it has, plain walls stand behind the arch (never the sky). */}
+        {hybrid && (
+          <Suspense fallback={<AnnexStandIn />}>
             <RentalCorner browse={browse} here={station === 'rentals' && !moving ? 'all' : null} onPick={pickFromShelf} onArch={idle ? rentals : undefined}>
               <TvDeck play={play} />
             </RentalCorner>
-          )}
-        </Suspense>
+          </Suspense>
+        )}
         <Motes count={tier === 'high' ? 110 : 50} area={MOTE_AREA} center={[0, 0, 0]} />
         <EffectComposer multisampling={0} enableNormalPass={false}>
           {tier === 'high' ? <N8AO aoRadius={0.7} distanceFalloff={1} intensity={2.2} quality="performance" halfRes /> : <></>}

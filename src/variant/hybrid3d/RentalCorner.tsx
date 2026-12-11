@@ -224,3 +224,19 @@ export function TvDeck({ play }: { play: MutableRefObject<Play> }) {
   });
   return <TvStatic play={play} />;
 }
+
+/** While the corner's textures load: its walls in flat plaster, so the arch never shows the sky. */
+export function AnnexStandIn() {
+  return (
+    <group>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[CX, 0.002, CZ]}>
+        <planeGeometry args={[W, D]} />
+        <meshStandardMaterial color="#6a4229" roughness={1} />
+      </mesh>
+      <TBox p={[ANNEX.x1 + 0.1, H / 2, CZ]} s={[0.2, H, D + 0.4]} c="#d9bf95" />
+      <TBox p={[CX, H / 2, ANNEX.z0 - 0.1]} s={[W, H, 0.2]} c="#d9bf95" />
+      <TBox p={[CX, H / 2, ANNEX.z1 + 0.1]} s={[W, H, 0.2]} c="#d9bf95" />
+      <TBox p={[CX, H + 0.05, CZ]} s={[W, 0.1, D]} c="#e8d6b4" />
+    </group>
+  );
+}
