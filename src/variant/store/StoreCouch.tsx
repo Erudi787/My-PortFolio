@@ -340,8 +340,13 @@ export default function StoreCouch() {
         </div>
       )}
 
-      {isAisle(panel) && <AisleUi aisle={panel} inspect={inspect} onInspect={setInspect} onPlay={(slug) => play('projects', slug)} onCouch={leave} />}
-      {panel === 'counter' && <Membership onLeave={leave} />}
+      {/* An aisle or the counter: kept clear of the turntable's bar (or its put-away button), so the way back stays in reach */}
+      {(isAisle(panel) || panel === 'counter') && (
+        <div className="couch-panel">
+          {isAisle(panel) && <AisleUi aisle={panel} inspect={inspect} onInspect={setInspect} onPlay={(slug) => play('projects', slug)} onCouch={leave} />}
+          {panel === 'counter' && <Membership onLeave={leave} />}
+        </div>
+      )}
 
       <StoreTopBar
         current={section}
@@ -407,7 +412,7 @@ function Seasonal() {
   return (
     <div className="couch-season">
       {/* Spring: a jar of blossom */}
-      <svg data-for="spring" viewBox="0 0 80 110">
+      <svg data-for="spring" aria-hidden="true" viewBox="0 0 80 110">
         <g stroke="#6b5a3a" strokeWidth="2" fill="none">
           <path d="M40 70C38 50 30 36 22 26M40 70c2-22 8-34 18-44M40 70V22" />
         </g>
@@ -421,7 +426,7 @@ function Seasonal() {
         <path d="M24 68h32l-4 36H28z" fill="#bcd3d0" opacity="0.85" />
       </svg>
       {/* Summer: iced tea with a straw */}
-      <svg data-for="summer" viewBox="0 0 80 110">
+      <svg data-for="summer" aria-hidden="true" viewBox="0 0 80 110">
         <path d="M46 14l-6 50" stroke="#c0703f" strokeWidth="4" />
         <path d="M20 40h40l-5 64H25z" fill="#d79a52" opacity="0.9" />
         <path d="M20 40h40l-1 10H21z" fill="#efe6d2" opacity="0.7" />
@@ -430,14 +435,14 @@ function Seasonal() {
         <circle cx="58" cy="42" r="8" fill="#e6c84f" />
       </svg>
       {/* Autumn: a small pumpkin */}
-      <svg data-for="autumn" viewBox="0 0 80 110">
+      <svg data-for="autumn" aria-hidden="true" viewBox="0 0 80 110">
         <path d="M40 46c2-10 6-14 12-16" stroke="#4f6b3a" strokeWidth="4" fill="none" />
         <ellipse cx="40" cy="78" rx="32" ry="26" fill="#c0703f" />
         <ellipse cx="40" cy="78" rx="14" ry="26" fill="#cf7f46" />
         <path d="M26 56c-6 12-6 32 0 44M54 56c6 12 6 32 0 44" stroke="#a65a30" strokeWidth="2" fill="none" />
       </svg>
       {/* Winter: a steaming mug */}
-      <svg data-for="winter" viewBox="0 0 80 110">
+      <svg data-for="winter" aria-hidden="true" viewBox="0 0 80 110">
         <g className="couch-steam">
           <path d="M30 44c-5-7 5-12 0-20" />
           <path d="M42 42c-5-7 5-12 0-20" />

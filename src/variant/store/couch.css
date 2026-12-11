@@ -542,6 +542,9 @@ html[data-time="night"] .couch-hello { text-shadow: 0 2px 14px rgb(0 0 0 / 0.5);
 
 /* Playing: the reader sits over the room, clear of the now-playing bar. */
 .couch-reader { position: absolute; inset: 0 0 var(--juke-bar, 0px) 0; z-index: 20; }
+/* An aisle or the counter: their way back sits bottom-left, where the
+   turntable's now-playing bar (or, put away, its button) docks. */
+.couch-panel { position: absolute; inset: 0 0 max(3rem, var(--juke-bar, 0px)) 0; z-index: 20; pointer-events: none; }
 
 /* First paint: up from black (CSS, so it works before scripts load). */
 .couch-fade {
