@@ -88,7 +88,7 @@ export function ArcadePanel({ playing, controls, onLeave }: { playing: boolean; 
     controls.current?.steer(d);
   };
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 px-4 pb-4 sm:pb-6">
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 px-4 pb-[calc(1rem+var(--juke-bar,0px))] sm:pb-[calc(1.5rem+var(--juke-bar,0px))]">
       {coarse && (
         <div className="pointer-events-auto grid grid-cols-3 grid-rows-3 gap-1.5" style={{ touchAction: 'none' }}>
           <span />

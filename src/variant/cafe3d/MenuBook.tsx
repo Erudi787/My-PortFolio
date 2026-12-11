@@ -88,7 +88,7 @@ export default function MenuBook({
   return (
     <div
       inert={!visible}
-      className={`absolute inset-x-0 bottom-0 flex justify-center px-2 sm:px-4 ${open ? 'top-14 items-center pb-2 sm:pb-4' : 'top-auto pb-3 sm:pb-6'}`}
+      className={`absolute inset-x-0 bottom-0 flex justify-center px-2 sm:px-4 ${open ? 'top-14 items-center pb-[calc(0.5rem+var(--juke-bar,0px))] sm:pb-[calc(1rem+var(--juke-bar,0px))]' : 'top-auto pb-[calc(0.75rem+var(--juke-bar,0px))] sm:pb-[calc(1.5rem+var(--juke-bar,0px))]'}`}
       style={{ transition: 'opacity 0.9s ease, transform 0.9s ease', ...(visible ? { opacity: 1, transform: 'none' } : CLOSED_STYLE), pointerEvents: 'none' }}
     >
       {!open ? (
@@ -153,7 +153,7 @@ export default function MenuBook({
                     <button
                       type="button"
                       onClick={() => (isWalk(item.href) ? onWalk(item.href as WalkId) : onOrder(item.id as SectionId))}
-                      className="flex w-full items-baseline gap-3 rounded-sm px-2 py-2.5 text-left transition-colors hover:bg-[rgba(122,86,56,0.14)] focus-visible:outline-2"
+                      className="flex w-full items-baseline gap-3 rounded-sm px-2 py-2.5 text-left [@media(max-height:820px)]:py-1.5 transition-colors hover:bg-[rgba(122,86,56,0.14)] focus-visible:outline-2"
                     >
                       <span className="w-6 shrink-0 font-mono text-xs" style={{ color: RULE }}>{String(i + 1).padStart(2, '0')}</span>
                       <span className="flex-1">

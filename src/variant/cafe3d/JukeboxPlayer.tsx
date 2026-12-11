@@ -76,7 +76,9 @@ export function JukeboxPlayer({
   soundOn,
   onLeave,
   onPlaying,
-  dock = 'left',
+  onDock,
+  hideBar = false,
+  dock = 'bottom',
   name = 'Jukebox',
 }: {
   /** You are standing at the jukebox: the full player is shown. */
@@ -88,15 +90,19 @@ export function JukeboxPlayer({
   soundOn: boolean;
   onLeave: () => void;
   /**
-   * Where the docked card sits on wider screens: a bottom corner (right while
-   * the menu book is open, clear of its contents), or top left under the
-   * header (the video store, whose menus run along the bottom). With `top`,
-   * the button that brings a put-away player back sits top left as well.
+   * Where the now-playing bar sits: along the bottom (the cafe, whose menus
+   * and pages keep clear of it via --juke-bar), or under the header (the video
+   * store, whose menus run along the bottom). The button that brings a
+   * put-away player back follows it.
    */
-  dock?: 'left' | 'right' | 'top';
+  dock?: 'bottom' | 'top';
   /** What the music comes from, for headings and button labels ("Turntable" in the video store). */
   name?: string;
   onPlaying: (playing: boolean) => void;
+  /** The slim now-playing bar is up (true) or gone: the scene keeps its panels clear of it. */
+  onDock?: (docked: boolean) => void;
+  /** Keep playing but take the now-playing bar off the screen (the arcade needs the bottom for its controls). */
+  hideBar?: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const player = useRef<YTPlayer | null>(null);
@@ -105,11 +111,18 @@ export function JukeboxPlayer({
   const [track, setTrack] = useState<Track | null>(() => pick([], bad.current));
   const [playing, setPlaying] = useState(false);
   const [ready, setReady] = useState(false);
-  // The docked player is put away. Small screens start with it put away (a
-  // 200 px player would cover the menu); a tap on "Jukebox" brings it back.
+  // The docked bar is put away. Small screens start with it put away (music
+  // on a phone should be asked for); a tap on "Jukebox" brings it back.
   const [tucked, setTucked] = useState(() => window.matchMedia('(max-width: 639px)').matches);
   const shown = open || (autoStart && !tucked);
   const docked = !open && shown;
+  const barUp = docked && !hideBar;
+  const onDockRef = useRef(onDock);
+  onDockRef.current = onDock;
+  useEffect(() => {
+    onDockRef.current?.(barUp);
+  }, [barUp]);
+  useEffect(() => () => onDockRef.current?.(false), []);
 
   const onPlayingRef = useRef(onPlaying);
   onPlayingRef.current = onPlaying;
@@ -291,18 +304,24 @@ export function JukeboxPlayer({
   return (
     <>
       {/* One player, always in the same element so it keeps playing: the full
-          jukebox when you stand at it, a docked corner card when you walk away. */}
+          jukebox (with the video) when you stand at it, a slim now-playing bar
+          along the bottom when you walk away. */}
       <section
         aria-label={name}
-        aria-hidden={!shown}
-        inert={!shown}
+        aria-hidden={!shown || (docked && hideBar)}
+        inert={!shown || (docked && hideBar)}
         className={
           open
             ? 'absolute bottom-3 left-1/2 w-[min(26rem,calc(100vw-1.5rem))] -translate-x-1/2 rounded-2xl border border-amber-100/25 bg-[rgba(30,14,8,0.88)] p-4 text-amber-50 shadow-2xl backdrop-blur-lg sm:bottom-6 md:left-auto md:right-6 md:translate-x-0'
-            : // Phones: top right, clear of the menu at the bottom.
-              `absolute right-3 top-16 w-[200px] overflow-hidden rounded-xl border border-amber-100/25 bg-[rgba(30,14,8,0.9)] text-amber-50 shadow-2xl backdrop-blur-lg ${dock === 'top' ? 'sm:right-auto sm:left-5 sm:top-20' : `sm:top-auto sm:bottom-5 ${dock === 'right' ? 'sm:right-5' : 'sm:right-auto sm:left-5'}`}`
+            : `absolute overflow-hidden rounded-full border border-amber-100/25 bg-[rgba(30,14,8,0.9)] text-amber-50 shadow-2xl backdrop-blur-lg ${
+                dock === 'top'
+                  ? // Under the header, clear of the menus along the bottom.
+                    'inset-x-3 top-16 sm:inset-x-auto sm:left-5 sm:top-20 sm:w-80'
+                  : // The menu, the pages and the menu button sit above it (see --juke-bar).
+                    'inset-x-3 bottom-3 sm:inset-x-auto sm:bottom-5 sm:left-5 sm:w-80'
+              }`
         }
-        style={{ visibility: shown ? 'visible' : 'hidden' }}
+        style={{ visibility: shown && !(docked && hideBar) ? 'visible' : 'hidden' }}
       >
         {open && (
           <>
@@ -324,10 +343,12 @@ export function JukeboxPlayer({
             </div>
           </>
         )}
-        {/* YouTube's player: at least 200 x 200, and nothing laid over it */}
+        {/* YouTube's player: shown full at the jukebox. Away from it the same
+            element stays mounted (so the song plays on) but shrinks out of sight. */}
         <div
           ref={host}
-          className={open ? 'aspect-video min-h-[200px] w-full overflow-hidden rounded-xl bg-black' : 'h-[200px] w-[200px] bg-black'}
+          aria-hidden={!open}
+          className={open ? 'aspect-video min-h-[200px] w-full overflow-hidden rounded-xl bg-black' : 'pointer-events-none absolute left-0 top-0 h-px w-px overflow-hidden opacity-0'}
         />
         {open ? (
           <p className="mt-2 text-[11px] text-amber-50/50">
@@ -338,8 +359,9 @@ export function JukeboxPlayer({
             .
           </p>
         ) : (
-          <div className="flex items-center gap-1 py-1 pl-2.5 pr-1">
-            <div className="min-w-0 flex-1">
+          <div className="flex h-11 items-center gap-1 pl-3.5 pr-1.5">
+            <Music2 size={14} aria-hidden="true" className={`mr-1.5 shrink-0 text-amber-200 ${playing ? 'animate-pulse' : ''}`} />
+            <div className="min-w-0 flex-1 leading-tight">
               <p className="truncate text-xs">{track?.title}</p>
               <p className="truncate text-[11px] text-amber-50/60">{track?.artist}</p>
             </div>

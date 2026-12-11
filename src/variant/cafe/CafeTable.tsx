@@ -51,6 +51,7 @@ export default function CafeTable() {
   const [visited, setVisited] = useState<Set<SectionId>>(() => new Set(section ? [section] : []));
   const [walk, setWalk] = useState<WalkId | null>(null);
   const [jukePlaying, setJukePlaying] = useState(false);
+  const [jukeDocked, setJukeDocked] = useState(false);
   // Which way the next order slides in (previous / next along the menu).
   const dir = useRef(0);
   // The jukebox is browser-only (YouTube's player, the screen size).
@@ -138,7 +139,10 @@ export default function CafeTable() {
   const slip = ordering ? SECTIONS.find((s) => s.id === ordering)! : null;
 
   return (
-    <div id={hidden ? undefined : 'main-content'} inert={hidden} aria-hidden={hidden || undefined} className="cafe2d relative h-dvh overflow-hidden">
+    <div id={hidden ? undefined : 'main-content'} inert={hidden} aria-hidden={hidden || undefined} className="cafe2d relative h-dvh overflow-hidden"
+      // Room the jukebox's now-playing bar takes along the bottom (the menu and pages sit above it).
+      style={{ '--juke-bar': jukeDocked ? '3.5rem' : '0px' } as React.CSSProperties}
+    >
       {/* The room: softens while you read, like the 3D one */}
       <motion.div
         aria-hidden="true"
@@ -226,8 +230,8 @@ export default function CafeTable() {
       </AnimatePresence>
       </div>
 
-      {/* Served: the order on the table (on phones, clear of the jukebox button) */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 top-14 flex items-center justify-center px-3 pb-14 sm:px-6 sm:pb-5">
+      {/* Served: the order on the table, clear of the jukebox button or its now-playing bar */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 top-14 flex items-center justify-center px-3 pb-[max(3.5rem,calc(0.75rem+var(--juke-bar,0px)))] sm:px-6 sm:pb-[calc(1.25rem+var(--juke-bar,0px))]">
         <AnimatePresence mode="popLayout" custom={dir.current} initial={false}>
           {section && skin && (
             <motion.article
@@ -289,7 +293,7 @@ export default function CafeTable() {
           soundOn={soundOn}
           onPlaying={setJukePlaying}
           onLeave={() => setWalk(null)}
-          dock={menuOpen ? 'right' : 'left'}
+          onDock={setJukeDocked}
         />
       )}
       <ArcadeCabinet trigger={false} open={walk === 'arcade'} onOpenChange={(open) => setWalk(open ? 'arcade' : null)} />
