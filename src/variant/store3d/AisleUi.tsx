@@ -27,7 +27,7 @@ function BackCover({ slug, color, onPlay, onPutBack }: { slug: string; color: st
   return (
     <section
       aria-label={`${title}, back cover`}
-      className="pointer-events-auto flex max-h-full w-full flex-col overflow-hidden rounded-sm border-4 shadow-[8px_8px_0_rgba(0,0,0,0.45)] sm:w-[25rem]"
+      className="pointer-events-auto flex max-h-full w-full flex-col overflow-hidden rounded-sm border-2 shadow-[0_24px_48px_rgba(0,0,0,0.5)] sm:w-[25rem]"
       style={{ borderColor: INK, background: INK, color: PAPER, animation: 'back-in 0.45s cubic-bezier(.2,.8,.2,1) both' }}
     >
       <style>{'@keyframes back-in{from{opacity:0;transform:translateX(24px) rotate(1.5deg)}to{opacity:1;transform:none}}'}</style>
@@ -56,7 +56,7 @@ function BackCover({ slug, color, onPlay, onPutBack }: { slug: string; color: st
         <button ref={first} type="button" onClick={onPlay} className="inline-flex items-center gap-1.5 rounded-sm border-2 px-3 py-1.5 text-sm font-black uppercase focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" style={{ background: color, color: INK, borderColor: INK }}>
           <Play size={14} aria-hidden="true" /> Play it on the TV
         </button>
-        <Link href={`/projects/${p.slug}`} className="rounded-sm border-2 px-3 py-1.5 text-sm font-bold hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white" style={{ borderColor: PAPER }}>
+        <Link href={`/projects/${p.slug}`} className="rounded-sm border-2 px-3 py-1.5 text-sm font-bold hover:bg-[#efe6d2]/10 focus-visible:outline-2 focus-visible:outline-white" style={{ borderColor: PAPER }}>
           Full case study
         </Link>
         <button type="button" onClick={onPutBack} className="rounded-sm px-3 py-1.5 text-sm underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-white">
@@ -107,7 +107,7 @@ export default function AisleUi({
                 type="button"
                 aria-pressed={inspect === p.id}
                 onClick={() => onInspect(inspect === p.id ? null : p.id)}
-                className="rounded-sm border-2 px-3 py-1.5 text-left text-sm font-black uppercase tracking-wide shadow-[3px_3px_0_#2a1d16] transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="rounded-sm border-2 px-3 py-1.5 text-left text-sm font-black uppercase tracking-wide shadow-[0_2px_0_rgba(42,29,22,0.6),0_6px_14px_rgba(0,0,0,0.28)] transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 style={{ borderColor: INK, background: inspect === p.id ? color : PAPER, color: INK }}
               >
                 {shortTitle(p.title)}
@@ -115,7 +115,7 @@ export default function AisleUi({
             </li>
           ))}
         </ul>
-        <button type="button" onClick={onCouch} className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-black/40 px-3 py-1.5 text-sm text-white backdrop-blur hover:bg-black/60 focus-visible:outline-2 focus-visible:outline-white">
+        <button type="button" onClick={onCouch} className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-[#efe6d2]/30 bg-[#2a1d16]/55 px-3 py-1.5 text-sm text-[#efe6d2] backdrop-blur hover:bg-[#2a1d16]/75 focus-visible:outline-2 focus-visible:outline-white">
           <ArrowLeft size={14} aria-hidden="true" /> Back to the couch
         </button>
       </nav>

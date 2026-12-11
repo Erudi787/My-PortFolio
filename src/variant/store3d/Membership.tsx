@@ -93,7 +93,7 @@ function MemberForm() {
         <button
           type="submit"
           disabled={sending}
-          className="rounded-sm border-2 px-5 py-2 text-sm font-black uppercase tracking-wide shadow-[3px_3px_0_#2a1d16] transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60"
+          className="rounded-sm border-2 px-5 py-2 text-sm font-black uppercase tracking-wide shadow-[0_2px_0_rgba(42,29,22,0.6),0_6px_14px_rgba(0,0,0,0.28)] transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60"
           style={{ borderColor: INK, background: '#d1a447', color: INK }}
         >
           {sending ? 'Stamping…' : 'Sign me up'}
@@ -136,7 +136,7 @@ export default function Membership({ onLeave }: { onLeave: () => void }) {
               <a
                 href={l.href}
                 {...(l.href.startsWith('http') || l.href.endsWith('.pdf') ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-                className="block rounded-sm border-2 px-3 py-1.5 text-sm font-bold shadow-[3px_3px_0_#2a1d16] transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="block rounded-sm border-2 px-3 py-1.5 text-sm font-bold shadow-[0_2px_0_rgba(42,29,22,0.6),0_6px_14px_rgba(0,0,0,0.28)] transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 style={{ borderColor: INK, background: PAPER, color: INK }}
               >
                 <span className="mr-1.5 text-[0.65rem] font-black uppercase tracking-[0.15em] opacity-60">{l.label}</span>
@@ -145,13 +145,13 @@ export default function Membership({ onLeave }: { onLeave: () => void }) {
             </li>
           ))}
         </ul>
-        <button type="button" onClick={onLeave} className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-black/40 px-3 py-1.5 text-sm text-white backdrop-blur hover:bg-black/60 focus-visible:outline-2 focus-visible:outline-white">
+        <button type="button" onClick={onLeave} className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-[#efe6d2]/30 bg-[#2a1d16]/55 px-3 py-1.5 text-sm text-[#efe6d2] backdrop-blur hover:bg-[#2a1d16]/75 focus-visible:outline-2 focus-visible:outline-white">
           <ArrowLeft size={14} aria-hidden="true" /> Back to the couch
         </button>
       </nav>
       <section
         aria-label="Membership card"
-        className="pointer-events-auto order-first max-h-[78%] w-full overflow-y-auto rounded-sm border-4 shadow-[8px_8px_0_rgba(0,0,0,0.45)] sm:order-none sm:max-h-full sm:w-[27rem]"
+        className="pointer-events-auto order-first max-h-[78%] w-full overflow-y-auto rounded-sm border-2 shadow-[0_24px_48px_rgba(0,0,0,0.5)] sm:order-none sm:max-h-full sm:w-[27rem]"
         style={{ borderColor: INK, background: PAPER, color: INK }}
       >
         <header className="flex items-end justify-between gap-3 px-4 py-3" style={{ background: PINK }}>

@@ -443,7 +443,7 @@ export default function StoreScene3D({ onExit, exitLabel = 'Leave' }: { onExit?:
   const [host, setHost] = useState<HTMLElement | null>(null);
   useEffect(() => setHost(document.body), []);
   if (!host) return null;
-  const navBtn = 'shrink-0 rounded-full px-2 py-1.5 sm:px-3 text-sm text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-white';
+  const navBtn = 'shrink-0 rounded-full px-2 py-1.5 sm:px-3 text-sm text-[#efe6d2]/85 transition-colors hover:bg-[#efe6d2]/10 hover:text-[#efe6d2] focus-visible:outline-2 focus-visible:outline-white';
   const idle = arrived && seat === 'idle';
   const watching = seat === 'watching' || seat === 'ejecting';
   const arcade = seat === 'spot' && at === 'arcade';
@@ -523,12 +523,12 @@ export default function StoreScene3D({ onExit, exitLabel = 'Leave' }: { onExit?:
         className="absolute inset-x-0 top-0 z-10 flex h-14 items-center gap-1.5 px-2 sm:gap-2 sm:px-5"
         style={{ background: 'linear-gradient(180deg, rgba(20,10,30,0.8), rgba(20,10,30,0))', opacity: arrived ? 1 : 0, transition: 'opacity 0.9s ease' }}
       >
-        <div className="mr-auto min-w-0 px-1 text-white">
+        <div className="mr-auto min-w-0 px-1 text-[#efe6d2]">
           <span className="block truncate text-base font-black uppercase leading-tight tracking-wide sm:text-lg">{catalog.about.name}</span>
           <span className="hidden text-[0.65rem] font-bold uppercase tracking-[0.3em] text-[#d1a447] sm:block">{vocab.place} · Video</span>
         </div>
         <WindowPicker />
-        <SoundToggle className="[&>span]:sr-only sm:[&>span]:not-sr-only border-white/25 bg-black/30 text-white/85 backdrop-blur hover:border-white/60" />
+        <SoundToggle className="[&>span]:sr-only sm:[&>span]:not-sr-only border-[#efe6d2]/25 bg-[#2a1d16]/45 text-[#efe6d2]/85 backdrop-blur hover:border-[#efe6d2]/60" />
         <button type="button" onClick={replay} className={`${navBtn} inline-flex items-center gap-1.5`} title="Replay the walk-in">
           <RotateCcw size={15} aria-hidden="true" />
           <span className="hidden sm:inline">Replay</span>
@@ -545,7 +545,7 @@ export default function StoreScene3D({ onExit, exitLabel = 'Leave' }: { onExit?:
         <button
           type="button"
           onClick={() => (journey.current.skip = true)}
-          className="absolute right-3 top-3 rounded-full border border-white/25 bg-black/40 px-4 py-1.5 text-sm text-white/85 backdrop-blur hover:bg-black/60 focus-visible:outline-2 focus-visible:outline-white sm:right-5"
+          className="absolute right-3 top-3 rounded-full border border-[#efe6d2]/25 bg-[#2a1d16]/55 px-4 py-1.5 text-sm text-[#efe6d2]/85 backdrop-blur hover:bg-[#2a1d16]/75 focus-visible:outline-2 focus-visible:outline-white sm:right-5"
         >
           Skip walk-in
         </button>
@@ -561,7 +561,7 @@ export default function StoreScene3D({ onExit, exitLabel = 'Leave' }: { onExit?:
                 <button
                   type="button"
                   onClick={() => pick(s.id)}
-                  className="rounded-sm border-2 border-[#2a1d16] px-3 py-1.5 text-sm font-black uppercase tracking-wide text-[#2a1d16] shadow-[3px_3px_0_#2a1d16] transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  className="rounded-sm border-2 border-[#2a1d16] px-3 py-1.5 text-sm font-black uppercase tracking-wide text-[#2a1d16] shadow-[0_2px_0_rgba(42,29,22,0.6),0_6px_14px_rgba(0,0,0,0.28)] transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                   style={{ background: s.bg }}
                 >
                   {vocab.sections[s.id]}
@@ -576,7 +576,7 @@ export default function StoreScene3D({ onExit, exitLabel = 'Leave' }: { onExit?:
                 <button
                   type="button"
                   onClick={() => go(c)}
-                  className="rounded-full border-2 bg-[#2a1d16]/70 px-3 py-1 text-sm font-bold text-white backdrop-blur transition-colors hover:bg-[#2a1d16] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  className="rounded-full border-2 bg-[#2a1d16]/70 px-3 py-1 text-sm font-bold text-[#efe6d2] backdrop-blur transition-colors hover:bg-[#2a1d16] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                   style={{ borderColor: GENRE_COLOR[c] }}
                 >
                   {vocab.categories[c]}
@@ -590,7 +590,7 @@ export default function StoreScene3D({ onExit, exitLabel = 'Leave' }: { onExit?:
                 <button
                   type="button"
                   onClick={() => go(id)}
-                  className="inline-flex items-center gap-1.5 rounded-full border-2 border-white/40 bg-[#2a1d16]/70 px-3 py-1 text-sm font-bold text-white backdrop-blur transition-colors hover:border-white hover:bg-[#2a1d16] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#efe6d2]/40 bg-[#2a1d16]/70 px-3 py-1 text-sm font-bold text-[#efe6d2] backdrop-blur transition-colors hover:border-[#efe6d2] hover:bg-[#2a1d16] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 >
                   <Icon size={14} aria-hidden="true" />
                   {label}
@@ -599,10 +599,10 @@ export default function StoreScene3D({ onExit, exitLabel = 'Leave' }: { onExit?:
             ))}
           </ul>
         </nav>
-        <div className="max-w-md text-right text-white max-sm:sr-only" style={{ textShadow: '0 2px 16px rgba(0,0,0,0.6)' }}>
+        <div className="max-w-md text-right text-[#efe6d2] max-sm:sr-only" style={{ textShadow: '0 2px 16px rgba(0,0,0,0.6)' }}>
           <p className="inline-block -rotate-2 bg-[#d1a447] px-2 py-0.5 text-[0.7rem] font-black uppercase tracking-[0.25em] text-[#2a1d16] [text-shadow:none]">Now showing</p>
           <h1 className="mt-3 text-4xl font-black uppercase leading-none sm:text-6xl">{catalog.about.name}</h1>
-          <p className="mt-2 text-lg text-white/85">{catalog.about.headline}</p>
+          <p className="mt-2 text-lg text-[#efe6d2]/85">{catalog.about.headline}</p>
         </div>
       </div>
 

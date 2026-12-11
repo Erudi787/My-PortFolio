@@ -13,10 +13,11 @@ import { type AisleId, PICKS, type SectionId, type StopId } from './store-data';
 // tape's section plays as a page on the CRT: phosphor text, scanlines, the
 // VCR's on-screen display, and REW / EJECT / FF for previous, close and next.
 
-const PHOSPHOR = '#d8f1ff';
-const YELLOW = '#ffd23f';
-const PINK = '#ff5ca8';
-const CYAN = '#5fe3f0';
+const PHOSPHOR = '#f3e6cc';
+const AMBER = '#ffc857';
+const ROSE = '#f0937a';
+const SAGE = '#9ed6c4';
+const OSD_TINT = '#ffb86b';
 const OSD = 'font-mono font-bold uppercase tracking-widest';
 
 const CSS = `
@@ -26,7 +27,7 @@ const CSS = `
 @keyframes crt-track{from{transform:translateY(-30%)}to{transform:translateY(130vh)}}
 @keyframes crt-in{from{opacity:0;filter:blur(2px)}to{opacity:1;filter:none}}
 @keyframes crt-blink{50%{opacity:0}}
-.crt-glow{text-shadow:0 0 6px rgba(140,210,255,.45),1px 0 rgba(255,60,120,.28),-1px 0 rgba(60,220,255,.28)}
+.crt-glow{text-shadow:0 0 6px rgba(255,190,120,.4),1px 0 rgba(255,90,60,.22),-1px 0 rgba(120,220,200,.18)}
 `;
 
 function useCounter(key: string) {
@@ -43,8 +44,8 @@ function useCounter(key: string) {
 function Heading({ kicker, children }: { kicker: string; children: ReactNode }) {
   return (
     <header className="mb-6">
-      <p className={`${OSD} text-xs`} style={{ color: CYAN }}>{kicker}</p>
-      <h2 className="mt-1 text-4xl font-black uppercase leading-none sm:text-5xl" style={{ color: YELLOW }}>{children}</h2>
+      <p className={`${OSD} text-xs`} style={{ color: SAGE }}>{kicker}</p>
+      <h2 className="mt-1 text-4xl font-black uppercase leading-none sm:text-5xl" style={{ color: AMBER }}>{children}</h2>
     </header>
   );
 }
@@ -53,7 +54,7 @@ function Chips({ items }: { items: string[] }) {
   return (
     <ul className="mt-2 flex flex-wrap gap-1.5">
       {items.map((t) => (
-        <li key={t} className="rounded-sm border px-2 py-0.5 text-xs" style={{ borderColor: 'rgba(95,227,240,0.45)', color: CYAN }}>{t}</li>
+        <li key={t} className="rounded-sm border px-2 py-0.5 text-xs" style={{ borderColor: 'rgba(158,214,196,0.45)', color: SAGE }}>{t}</li>
       ))}
     </ul>
   );
@@ -64,7 +65,7 @@ function AboutScreen() {
   return (
     <>
       <Heading kicker={`Now playing · ${about.location}`}>{about.name}</Heading>
-      <p className="text-lg font-bold" style={{ color: PINK }}>{about.headline}</p>
+      <p className="text-lg font-bold" style={{ color: ROSE }}>{about.headline}</p>
       <div className="mt-4 space-y-3 text-[0.98rem] leading-relaxed">
         {about.bio.map((p) => (
           <p key={p}>{p}</p>
@@ -72,8 +73,8 @@ function AboutScreen() {
       </div>
       <ul className="mt-6 grid gap-4 sm:grid-cols-2">
         {capabilities.map((c) => (
-          <li key={c.id} className="border-l-2 pl-3" style={{ borderColor: YELLOW }}>
-            <h3 className="font-black uppercase tracking-wide" style={{ color: CYAN }}>{c.title}</h3>
+          <li key={c.id} className="border-l-2 pl-3" style={{ borderColor: AMBER }}>
+            <h3 className="font-black uppercase tracking-wide" style={{ color: SAGE }}>{c.title}</h3>
             <p className="mt-1 text-sm leading-relaxed opacity-90">{c.body}</p>
           </li>
         ))}
@@ -89,8 +90,8 @@ function ExperienceScreen() {
       <ol className="space-y-6">
         {catalog.experience.map((e) => (
           <li key={e.id}>
-            <p className={`${OSD} text-xs`} style={{ color: PINK }}>{e.when}</p>
-            <h3 className="text-xl font-black uppercase" style={{ color: YELLOW }}>{e.title}</h3>
+            <p className={`${OSD} text-xs`} style={{ color: ROSE }}>{e.when}</p>
+            <h3 className="text-xl font-black uppercase" style={{ color: AMBER }}>{e.title}</h3>
             <p className="text-sm opacity-80">{e.subtitle}</p>
             <p className="mt-2 leading-relaxed">{e.blurb}</p>
             <Chips items={e.tags} />
@@ -108,7 +109,7 @@ function SkillsScreen() {
       <div className="grid gap-6 sm:grid-cols-2">
         {catalog.skills.map((g) => (
           <section key={g.id}>
-            <h3 className="text-lg font-black uppercase" style={{ color: YELLOW }}>{g.title}</h3>
+            <h3 className="text-lg font-black uppercase" style={{ color: AMBER }}>{g.title}</h3>
             <p className="mt-1 text-sm opacity-85">{g.blurb}</p>
             <Chips items={g.tags} />
           </section>
@@ -123,28 +124,28 @@ function ProjectDetail({ slug, onBack }: { slug: string; onBack: () => void }) {
   if (!p) return null;
   return (
     <article>
-      <button type="button" onClick={onBack} className={`${OSD} mb-4 inline-flex items-center gap-1.5 text-xs hover:opacity-70 focus-visible:outline-2`} style={{ color: CYAN }}>
+      <button type="button" onClick={onBack} className={`${OSD} mb-4 inline-flex items-center gap-1.5 text-xs hover:opacity-70 focus-visible:outline-2`} style={{ color: SAGE }}>
         <ArrowLeft size={14} aria-hidden="true" /> All {vocab.project.plural.toLowerCase()}
       </button>
       <Heading kicker={[p.year, p.myRole].filter(Boolean).join(' · ')}>{shortTitle(p.title)}</Heading>
       {p.imageUrl && (
-        <div className="relative mb-5 aspect-video w-full overflow-hidden rounded-sm border" style={{ borderColor: 'rgba(216,241,255,0.25)' }}>
+        <div className="relative mb-5 aspect-video w-full overflow-hidden rounded-sm border" style={{ borderColor: 'rgba(243,230,204,0.25)' }}>
           <Image src={p.imageUrl} alt={`${shortTitle(p.title)}, main screen`} fill sizes="(max-width: 900px) 100vw, 800px" className="object-cover" style={{ filter: 'saturate(1.1) contrast(1.05)' }} />
         </div>
       )}
       <p className="leading-relaxed">{p.longDescription}</p>
       <Chips items={p.techStack} />
       <div className="mt-5 flex flex-wrap gap-3 text-sm">
-        <Link href={`/projects/${p.slug}`} className="rounded-sm px-3 py-1.5 font-bold uppercase hover:opacity-80 focus-visible:outline-2" style={{ background: YELLOW, color: '#1b1220' }}>
+        <Link href={`/projects/${p.slug}`} className="rounded-sm px-3 py-1.5 font-bold uppercase hover:opacity-80 focus-visible:outline-2" style={{ background: AMBER, color: '#2a1d16' }}>
           Full case study
         </Link>
         {p.liveDemoUrl && (
-          <a href={p.liveDemoUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-sm border px-3 py-1.5 hover:opacity-80 focus-visible:outline-2" style={{ borderColor: CYAN, color: CYAN }}>
+          <a href={p.liveDemoUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-sm border px-3 py-1.5 hover:opacity-80 focus-visible:outline-2" style={{ borderColor: SAGE, color: SAGE }}>
             Live <ExternalLink size={13} aria-hidden="true" />
           </a>
         )}
         {p.githubUrl && (
-          <a href={p.githubUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-sm border px-3 py-1.5 hover:opacity-80 focus-visible:outline-2" style={{ borderColor: CYAN, color: CYAN }}>
+          <a href={p.githubUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-sm border px-3 py-1.5 hover:opacity-80 focus-visible:outline-2" style={{ borderColor: SAGE, color: SAGE }}>
             <Github size={13} aria-hidden="true" /> Code
           </a>
         )}
@@ -164,8 +165,8 @@ function ProjectsScreen({ project, onProject, onAisle }: { project: string | nul
         return (
           <section key={cat} className="mb-6">
             <div className="mb-2 flex items-baseline justify-between gap-3">
-              <h3 className={`${OSD} text-sm`} style={{ color: PINK }}>{vocab.categories[cat]}</h3>
-              <button type="button" onClick={() => onAisle(cat)} className={`${OSD} text-[0.65rem] underline-offset-4 hover:underline focus-visible:outline-2`} style={{ color: CYAN }}>
+              <h3 className={`${OSD} text-sm`} style={{ color: ROSE }}>{vocab.categories[cat]}</h3>
+              <button type="button" onClick={() => onAisle(cat)} className={`${OSD} text-[0.65rem] underline-offset-4 hover:underline focus-visible:outline-2`} style={{ color: SAGE }}>
                 Walk to the aisle →
               </button>
             </div>
@@ -176,7 +177,7 @@ function ProjectsScreen({ project, onProject, onAisle }: { project: string | nul
                     type="button"
                     onClick={() => onProject(p.id)}
                     className="flex w-full gap-3 rounded-sm border p-2 text-left transition-colors hover:bg-white/5 focus-visible:outline-2"
-                    style={{ borderColor: 'rgba(216,241,255,0.2)' }}
+                    style={{ borderColor: 'rgba(243,230,204,0.2)' }}
                   >
                     {p.image && (
                       <span className="relative block h-16 w-24 shrink-0 overflow-hidden rounded-sm">
@@ -184,7 +185,7 @@ function ProjectsScreen({ project, onProject, onAisle }: { project: string | nul
                       </span>
                     )}
                     <span className="min-w-0">
-                      <span className="block font-black uppercase leading-tight" style={{ color: YELLOW }}>{shortTitle(p.title)}</span>
+                      <span className="block font-black uppercase leading-tight" style={{ color: AMBER }}>{shortTitle(p.title)}</span>
                       <span className="mt-0.5 line-clamp-2 block text-sm opacity-85">{p.blurb}</span>
                     </span>
                   </button>
@@ -200,37 +201,37 @@ function ProjectsScreen({ project, onProject, onAisle }: { project: string | nul
 
 function ContactScreen({ onCounter }: { onCounter: () => void }) {
   const row = 'flex items-center justify-between gap-3 border-b py-3 hover:opacity-80 focus-visible:outline-2';
-  const line = { borderColor: 'rgba(216,241,255,0.2)' };
+  const line = { borderColor: 'rgba(243,230,204,0.2)' };
   return (
     <>
       <Heading kicker="After the credits">{vocab.sections.contact}</Heading>
       <p className="mb-4 leading-relaxed">Open to full-time roles and freelance work. The quickest way to reach me is email.</p>
-      <button type="button" onClick={onCounter} className={`${OSD} mb-4 text-xs underline-offset-4 hover:underline focus-visible:outline-2`} style={{ color: CYAN }}>
+      <button type="button" onClick={onCounter} className={`${OSD} mb-4 text-xs underline-offset-4 hover:underline focus-visible:outline-2`} style={{ color: SAGE }}>
         Or fill in a membership card at the counter →
       </button>
       <ul>
         <li>
           <a href="mailto:elwisondenampo@gmail.com" className={row} style={line}>
-            <span className={`${OSD} text-xs`} style={{ color: CYAN }}>Email</span>
-            <span style={{ color: YELLOW }}>elwisondenampo@gmail.com</span>
+            <span className={`${OSD} text-xs`} style={{ color: SAGE }}>Email</span>
+            <span style={{ color: AMBER }}>elwisondenampo@gmail.com</span>
           </a>
         </li>
         <li>
           <a href="https://github.com/Erudi787" target="_blank" rel="noopener noreferrer" className={row} style={line}>
-            <span className={`${OSD} text-xs`} style={{ color: CYAN }}>GitHub</span>
-            <span style={{ color: YELLOW }}>github.com/Erudi787</span>
+            <span className={`${OSD} text-xs`} style={{ color: SAGE }}>GitHub</span>
+            <span style={{ color: AMBER }}>github.com/Erudi787</span>
           </a>
         </li>
         <li>
           <a href="https://www.linkedin.com/in/elwison-denampo-b2042b285/" target="_blank" rel="noopener noreferrer" className={row} style={line}>
-            <span className={`${OSD} text-xs`} style={{ color: CYAN }}>LinkedIn</span>
-            <span style={{ color: YELLOW }}>linkedin.com/in/elwison-denampo</span>
+            <span className={`${OSD} text-xs`} style={{ color: SAGE }}>LinkedIn</span>
+            <span style={{ color: AMBER }}>linkedin.com/in/elwison-denampo</span>
           </a>
         </li>
         <li>
           <a href="/resume/Elwison Denampo Resume.pdf" target="_blank" rel="noopener noreferrer" className={row} style={line}>
-            <span className={`${OSD} text-xs`} style={{ color: CYAN }}>Résumé</span>
-            <span style={{ color: YELLOW }}>PDF</span>
+            <span className={`${OSD} text-xs`} style={{ color: SAGE }}>Résumé</span>
+            <span style={{ color: AMBER }}>PDF</span>
           </a>
         </li>
       </ul>
@@ -301,21 +302,21 @@ export default function Crt({
         className="relative flex h-full w-full max-w-5xl flex-col overflow-hidden"
         style={{
           borderRadius: '28px / 22px',
-          background: 'radial-gradient(ellipse at 50% 45%, #10263f 0%, #081422 60%, #03070d 100%)',
-          boxShadow: '0 0 0 100vmax rgba(8,5,12,0.55), inset 0 0 80px rgba(0,0,0,0.85), 0 0 40px rgba(95,180,255,0.25)',
+          background: 'radial-gradient(ellipse at 50% 45%, #2a1a10 0%, #170e08 60%, #070403 100%)',
+          boxShadow: '0 0 0 100vmax rgba(10,6,3,0.55), inset 0 0 80px rgba(0,0,0,0.85), 0 0 40px rgba(255,170,90,0.2)',
           color: PHOSPHOR,
           animation: on ? 'crt-on 0.45s cubic-bezier(.2,.8,.2,1) both, crt-flicker 0.12s steps(2) infinite 0.45s' : 'crt-off 0.38s ease-in both',
         }}
       >
         {/* On-screen display */}
-        <div className={`${OSD} crt-glow pointer-events-none flex items-center justify-between px-6 pt-4 text-sm sm:px-9`} style={{ color: '#7dffb0' }}>
+        <div className={`${OSD} crt-glow pointer-events-none flex items-center justify-between px-6 pt-4 text-sm sm:px-9`} style={{ color: OSD_TINT }}>
           <span>
             <span style={{ animation: 'crt-blink 1.2s steps(1) infinite' }}>▶</span> PLAY
           </span>
           <span>SP · CH {String(at + 3).padStart(2, '0')}</span>
         </div>
 
-        <div ref={body} tabIndex={-1} className="crt-glow min-h-0 flex-1 overflow-y-auto px-6 pb-6 pt-3 focus:outline-none sm:px-9" style={{ scrollbarColor: `${CYAN} transparent` }}>
+        <div ref={body} tabIndex={-1} className="crt-glow min-h-0 flex-1 overflow-y-auto px-6 pb-6 pt-3 focus:outline-none sm:px-9" style={{ scrollbarColor: `${SAGE} transparent` }}>
           <div key={`${section}:${project}`} style={{ animation: 'crt-in 0.5s ease both' }}>
             {section === 'about' && <AboutScreen />}
             {section === 'experience' && <ExperienceScreen />}
@@ -326,16 +327,16 @@ export default function Crt({
         </div>
 
         {/* Transport */}
-        <nav aria-label="Tapes" className="flex items-center justify-between gap-2 border-t px-3 py-2 sm:px-6" style={{ borderColor: 'rgba(216,241,255,0.15)', background: 'rgba(0,0,0,0.25)' }}>
+        <nav aria-label="Tapes" className="flex items-center justify-between gap-2 border-t px-3 py-2 sm:px-6" style={{ borderColor: 'rgba(243,230,204,0.15)', background: 'rgba(0,0,0,0.25)' }}>
           <button type="button" disabled={!prev} onClick={() => prev && onChange(prev)} className={btn} style={{ color: PHOSPHOR }}>
             <Rewind size={14} aria-hidden="true" /> <span className="hidden sm:inline">REW</span>
             {prev && <span className="sr-only sm:not-sr-only sm:opacity-70">· {label(prev)}</span>}
             {!prev && <span className="sr-only">No earlier tape</span>}
           </button>
-          <button type="button" onClick={onEject} className={btn} style={{ color: YELLOW }}>
+          <button type="button" onClick={onEject} className={btn} style={{ color: AMBER }}>
             <Square size={13} aria-hidden="true" /> Eject
           </button>
-          <span className={`${OSD} hidden text-xs sm:inline`} style={{ color: '#7dffb0' }} aria-hidden="true">{counter}</span>
+          <span className={`${OSD} hidden text-xs sm:inline`} style={{ color: OSD_TINT }} aria-hidden="true">{counter}</span>
           <button type="button" disabled={!next} onClick={() => next && onChange(next)} className={btn} style={{ color: PHOSPHOR }}>
             {next && <span className="sr-only sm:not-sr-only sm:opacity-70">{label(next)} ·</span>}
             {!next && <span className="sr-only">No later tape</span>}
