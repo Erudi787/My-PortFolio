@@ -1,0 +1,588 @@
+/* The 2D video store: the view from the couch, drawn in CSS. Day and night,
+   the season and the weather follow the data-time / data-season /
+   data-weather attributes the head script puts on <html>, so the first paint
+   is already right. Everything in .couch-room is decoration (aria-hidden);
+   the real controls are the buttons beside it and the top bar. */
+
+.couch2d {
+  --floor: 14%;
+  --plaster-top: #e7d3ae;
+  --plaster-bottom: #d2bb92;
+  --wainscot: #7f8c6a;
+  --wainscot-dark: #5f6b4e;
+  --floorboard-a: #5a3b28;
+  --floorboard-b: #4a3122;
+  --wood: #9a6a43;
+  --wood-dark: #6b4630;
+  --ink: #2a1d16;
+  --paper: #efe6d2;
+  --text: var(--ink);
+  --text-soft: rgb(42 29 22 / 0.8);
+  --tube: rgb(255 244 214 / 0.55);
+  background: #1a120d;
+  color: var(--text);
+}
+html[data-time="night"] .couch2d {
+  --plaster-top: #a88f6c;
+  --plaster-bottom: #7d6a50;
+  --wainscot: #56604a;
+  --wainscot-dark: #3f4737;
+  --floorboard-a: #3e2a1d;
+  --floorboard-b: #312117;
+  --text: var(--paper);
+  --text-soft: rgb(239 230 210 / 0.85);
+  --tube: rgb(255 226 170 / 0.5);
+}
+
+.couch-room { position: absolute; inset: 0; }
+.couch-room > * { position: absolute; }
+
+/* Wall: plaster over a sage wainscot with its rail, then the floorboards. */
+.couch-wall {
+  inset: 0;
+  background:
+    linear-gradient(to bottom, transparent calc(100% - var(--floor)), var(--floorboard-a) calc(100% - var(--floor)), var(--floorboard-b)),
+    linear-gradient(to bottom, transparent calc(100% - var(--floor) - 24%), var(--wainscot) calc(100% - var(--floor) - 24%), var(--wainscot-dark) calc(100% - var(--floor))),
+    linear-gradient(to bottom, var(--plaster-top), var(--plaster-bottom));
+}
+.couch-wall::before {
+  /* the dado rail, and the boards' joins */
+  content: '';
+  position: absolute;
+  inset: auto 0 calc(var(--floor) + 24% - 6px) 0;
+  height: 10px;
+  background: linear-gradient(to bottom, #b38a5e, #7d5a3a);
+  box-shadow: 0 3px 6px rgb(0 0 0 / 0.25);
+}
+.couch-wall::after {
+  /* wainscot boards, skirting, and the floorboards' grain */
+  content: '';
+  position: absolute;
+  inset: auto 0 0 0;
+  height: calc(var(--floor) + 24% - 6px);
+  background:
+    linear-gradient(to bottom, transparent calc(100% - var(--floor) - 10px), #4a3326 calc(100% - var(--floor) - 10px), #4a3326 calc(100% - var(--floor)), transparent calc(100% - var(--floor))),
+    repeating-linear-gradient(90deg, transparent 0 86px, rgb(0 0 0 / 0.16) 86px 88px, rgb(255 240 210 / 0.06) 88px 90px);
+}
+/* The strip light overhead, and a little grime where the hands go. */
+.couch-tube {
+  inset: 0;
+  background:
+    radial-gradient(ellipse 60% 40% at 55% 0%, var(--tube), transparent 70%),
+    radial-gradient(ellipse 120% 60% at 50% 100%, rgb(42 29 22 / 0.18), transparent 70%);
+  pointer-events: none;
+}
+
+/* Back window above the TV: a painted timber frame round the live view
+   (cafe.css draws the sky, the weather and the glass). */
+.couch-window {
+  left: calc(57% - 8vw);
+  width: 16vw;
+  top: 12%;
+  height: 22%;
+  border: 10px solid #6f5a3e;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 2px #4a3a28, 0 10px 24px rgb(0 0 0 / 0.35);
+  overflow: hidden;
+}
+.couch-window .cafe-window { height: 100%; border-bottom: 0; }
+.couch-window .cafe-hills { display: none; }
+.couch-window .cafe-sun,
+.couch-window .cafe-moon { top: 6%; right: 12%; width: 20%; }
+.couch-window .cafe-glass {
+  background: linear-gradient(115deg, rgb(255 255 255 / 0.14) 0, rgb(255 255 255 / 0.02) 35%, transparent 55%);
+  box-shadow: inset 0 0 30px rgb(0 0 0 / 0.3);
+}
+.couch-bar { background: #6f5a3e; box-shadow: 0 0 0 1px #4a3a28; z-index: 2; }
+.couch-bar.v { top: 0; bottom: 0; left: 50%; width: 7px; transform: translateX(-50%); }
+.couch-bar.h { left: 0; right: 0; top: 50%; height: 7px; transform: translateY(-50%); }
+.couch-sill {
+  left: calc(57% - 8vw - 14px);
+  width: calc(16vw + 28px);
+  top: 34%;
+  height: 12px;
+  background: linear-gradient(to bottom, #8a6e4c, #5e4a33);
+  border-radius: 2px;
+  box-shadow: 0 6px 10px rgb(0 0 0 / 0.3);
+}
+
+/* Across the alley: brick, a window, a drainpipe. */
+.couch-alley {
+  inset: 22% 0 0 0 !important;
+  background-color: #8a4a3a;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='16'%3E%3Cpath d='M0 .5h26M0 8.5h26M.5 0v8M13.5 8v8' stroke='%23432820' stroke-opacity='.75'/%3E%3C/svg%3E");
+  background-size: 26px 16px;
+  box-shadow: inset 0 8px 14px rgb(0 0 0 / 0.35);
+}
+html[data-time="night"] .couch-alley { filter: brightness(0.42) saturate(0.8); }
+html[data-weather="rain"] .couch-alley,
+html[data-weather="storm"] .couch-alley { background-color: #6f3b30; }
+.couch-alley-window {
+  position: absolute;
+  left: 18%;
+  top: 22%;
+  width: 26%;
+  height: 34%;
+  border: 3px solid #3a2a22;
+  background: linear-gradient(to bottom, #2c3440, #1d232c);
+}
+.couch-alley-window::after {
+  /* a curtain half drawn */
+  content: '';
+  position: absolute;
+  inset: 0 50% 0 0;
+  background: linear-gradient(90deg, #7a5a4a, #5a4034);
+  opacity: 0.9;
+}
+html[data-time="night"] .couch-alley-window {
+  background: #e0a868;
+  box-shadow: 0 0 18px 6px rgb(224 168 104 / 0.45);
+  filter: brightness(2.2);
+}
+html[data-time="night"] .couch-alley-window::after { background: linear-gradient(90deg, #b0704a, #8a5238); }
+.couch-pipe {
+  position: absolute;
+  right: 16%;
+  top: -40%;
+  bottom: 0;
+  width: 5px;
+  background: linear-gradient(90deg, #3b3a3a, #6b6a68, #3b3a3a);
+}
+
+/* Wall clock, its hands at the hour the shop keeps. */
+.couch-clock {
+  left: 68%;
+  top: 14%;
+  width: clamp(44px, 4.2vw, 64px);
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  background: radial-gradient(circle, #f6efe0 0 62%, #2a1d16 63% 70%, #c9a36a 71%);
+  box-shadow: 0 4px 10px rgb(0 0 0 / 0.3);
+}
+.couch-hand {
+  position: absolute;
+  left: 50%;
+  bottom: 50%;
+  width: 3px;
+  margin-left: -1.5px;
+  background: #2a1d16;
+  border-radius: 2px;
+  transform-origin: 50% 100%;
+}
+.couch-hand.h { height: 24%; transform: rotate(-60deg); }
+.couch-hand.m { height: 34%; transform: rotate(150deg); }
+
+/* The tape shelves: a bay per genre, spines packed in, the sign on the end. */
+.couch-shelves {
+  left: 81%;
+  right: -1%;
+  top: 9%;
+  bottom: var(--floor);
+  display: grid;
+  grid-template-rows: repeat(3, 1fr);
+  padding: 10px 10px 0;
+  background: linear-gradient(to right, #5e3f2c, #4a3326);
+  box-shadow: -10px 0 20px rgb(0 0 0 / 0.3);
+  border-radius: 3px 0 0 0;
+}
+.couch-bay {
+  position: relative;
+  border-bottom: 9px solid var(--wood);
+  background:
+    linear-gradient(to bottom, rgb(0 0 0 / 0.35), transparent 22%),
+    repeating-linear-gradient(90deg,
+      var(--genre) 0 13px, #2a1d16 13px 15px,
+      #efe6d2 15px 25px, #2a1d16 25px 27px,
+      #6f5a73 27px 39px, #2a1d16 39px 41px,
+      var(--genre) 41px 52px, #2a1d16 52px 54px,
+      #5f8f88 54px 65px, #2a1d16 65px 67px,
+      #c9b48a 67px 77px, #2a1d16 77px 79px);
+  background-position: 0 0, 0 30%;
+  background-size: 100% 100%, 100% 78%;
+  background-repeat: no-repeat, repeat-x;
+  transition: filter 0.2s ease;
+}
+.couch-bay:hover { filter: brightness(1.12); }
+.couch-sign {
+  position: absolute;
+  left: 4px;
+  top: 6px;
+  padding: 2px 7px;
+  background: var(--genre);
+  color: #2a1d16;
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  transform: rotate(-3deg);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.35);
+  white-space: nowrap;
+}
+
+/* The arcade cabinet against the back wall. */
+.couch-arcade {
+  left: 71%;
+  width: 8%;
+  bottom: var(--floor);
+  height: 50%;
+  border-radius: 6px 6px 0 0;
+  background: linear-gradient(to right, #5a4860, #6f5a73 30%, #5a4860);
+  box-shadow: 0 0 0 2px #3d3142, 8px 6px 18px rgb(0 0 0 / 0.35);
+  transition: filter 0.2s ease;
+}
+.couch-arcade:hover { filter: brightness(1.12); }
+.couch-marquee {
+  position: absolute;
+  inset: 4% 6% auto;
+  height: 11%;
+  display: grid;
+  place-items: center;
+  background: #d1a447;
+  color: #2a1d16;
+  font-size: clamp(0.5rem, 0.8vw, 0.7rem);
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  border-radius: 2px;
+}
+.couch-arcade-screen {
+  position: absolute;
+  inset: 19% 10% auto;
+  height: 30%;
+  border: 4px solid #1b1418;
+  border-radius: 4px;
+  background:
+    radial-gradient(circle at 30% 60%, #f3d65a 0 6%, transparent 7%),
+    radial-gradient(circle at 60% 60%, #f6efe2 0 2.5%, transparent 3%),
+    radial-gradient(circle at 75% 60%, #f6efe2 0 2.5%, transparent 3%),
+    radial-gradient(circle at 70% 30%, #e46a6a 0 7%, transparent 8%),
+    linear-gradient(#0d1430, #0a0f22);
+  animation: couch-arcade 2.4s steps(6) infinite;
+}
+@keyframes couch-arcade { 50% { filter: hue-rotate(40deg) brightness(1.2); } }
+.couch-arcade-panel {
+  position: absolute;
+  inset: 52% 0 auto;
+  height: 10%;
+  background:
+    radial-gradient(circle at 30% 50%, #b5615a 0 12%, transparent 13%),
+    radial-gradient(circle at 62% 50%, #d1a447 0 9%, transparent 10%),
+    radial-gradient(circle at 78% 50%, #5f8f88 0 9%, transparent 10%),
+    linear-gradient(#3d3142, #2c2330);
+}
+
+/* The TV stand, the CRT on it and the VCR on its shelf. */
+.couch-stand {
+  left: 46%;
+  width: 22%;
+  bottom: var(--floor);
+  height: 15%;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(to bottom, var(--wood), var(--wood-dark));
+  box-shadow: 0 -2px 0 #b38a5e inset, 0 10px 18px rgb(0 0 0 / 0.35);
+}
+.couch-tv {
+  position: absolute;
+  bottom: 100%;
+  left: 12%;
+  width: 76%;
+  aspect-ratio: 1.3;
+  padding: 7% 18% 8% 7%;
+  border-radius: 12px 12px 6px 6px;
+  background: linear-gradient(to bottom, #4a3a2e, #33281f);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.08), 0 8px 16px rgb(0 0 0 / 0.35);
+}
+.couch-screen {
+  width: 100%;
+  height: 100%;
+  border-radius: 18px / 14px;
+  background:
+    repeating-linear-gradient(to bottom, rgb(255 255 255 / 0.03) 0 2px, transparent 2px 4px),
+    radial-gradient(ellipse at 40% 35%, #3f4a48, #1a201f 70%);
+  box-shadow: inset 0 0 18px rgb(0 0 0 / 0.8), 0 0 0 3px #1c1510;
+  transition: background 0.4s ease, box-shadow 0.4s ease;
+}
+.couch-screen[data-on="yes"] {
+  background:
+    repeating-linear-gradient(to bottom, rgb(0 0 0 / 0.18) 0 2px, transparent 2px 4px),
+    radial-gradient(ellipse at 50% 45%, #f4e6c8, #c9a77a 55%, #4a3524);
+  box-shadow: inset 0 0 18px rgb(0 0 0 / 0.5), 0 0 0 3px #1c1510, 0 0 40px 10px rgb(255 200 140 / 0.35);
+  animation: couch-flicker 0.14s steps(2) infinite;
+}
+@keyframes couch-flicker { 50% { filter: brightness(0.93); } }
+.couch-knobs {
+  position: absolute;
+  right: 4%;
+  top: 14%;
+  width: 10%;
+  display: grid;
+  gap: 18%;
+}
+.couch-knobs i {
+  display: block;
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 40% 35%, #a99a88, #4a4038);
+}
+.couch-vcr {
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  top: 22%;
+  height: 34%;
+  border-radius: 2px;
+  background: linear-gradient(to bottom, #3a3632, #26231f);
+  box-shadow: 0 0 0 2px #1d1a17, inset 0 1px 0 rgb(255 255 255 / 0.1);
+}
+.couch-slot {
+  position: absolute;
+  left: 12%;
+  width: 46%;
+  top: 30%;
+  height: 22%;
+  border-radius: 1px;
+  background: #0d0b0a;
+  box-shadow: inset 0 1px 0 rgb(0 0 0 / 0.8), 0 1px 0 rgb(255 255 255 / 0.08);
+}
+.couch-led {
+  position: absolute;
+  right: 8%;
+  top: 22%;
+  padding: 0 4px;
+  background: #0f1412;
+  color: #7ef0a8;
+  font: 700 clamp(0.5rem, 0.75vw, 0.7rem) / 1.6 ui-monospace, monospace;
+  text-shadow: 0 0 6px rgb(126 240 168 / 0.7);
+  letter-spacing: 0.08em;
+}
+.couch2d:not([data-store2d="watching"]) .couch-led { animation: couch-blink 1.1s steps(1) infinite; }
+@keyframes couch-blink { 50% { opacity: 0.15; } }
+.couch-flying {
+  position: absolute;
+  left: 14%;
+  bottom: 40%;
+  width: 40%;
+  aspect-ratio: 1.75;
+  border-radius: 2px;
+  background:
+    linear-gradient(to bottom, transparent 18%, var(--tape) 18% 70%, transparent 70%),
+    linear-gradient(#1c1916, #1c1916);
+  box-shadow: 0 6px 12px rgb(0 0 0 / 0.45);
+  pointer-events: none;
+}
+
+/* Staff Picks: the section tapes on their rack, spines out. */
+.couch-rack {
+  left: 36.5%;
+  width: 8%;
+  bottom: var(--floor);
+  height: 34%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 26px 6px 10px;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(to right, #6b4630, #8a5c3b 50%, #6b4630);
+  box-shadow: 6px 8px 16px rgb(0 0 0 / 0.35), inset 0 0 0 3px #4a3326;
+}
+.couch-rack-sign {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-3deg);
+  padding: 2px 6px;
+  background: #d1a447;
+  color: #2a1d16;
+  font-size: clamp(0.5rem, 0.72vw, 0.65rem);
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.3);
+}
+.couch-tape {
+  position: relative;
+  flex: 1;
+  max-height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 2px;
+  background:
+    linear-gradient(to right, #1c1916 0 9%, transparent 9% 91%, #1c1916 91%),
+    var(--tape);
+  color: #2a1d16;
+  font-size: clamp(0.5rem, 0.72vw, 0.66rem);
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.35);
+  transition: transform 0.25s ease, opacity 0.25s ease;
+}
+.couch-tape:hover { transform: translateX(-5px); }
+.couch-tape[data-out] { opacity: 0.12; transform: translateX(-12px); }
+
+/* Records: a crate of LPs with the turntable on it. */
+.couch-records {
+  right: 3%;
+  bottom: 1%;
+  width: 12%;
+  height: 15%;
+  transition: filter 0.2s ease;
+}
+.couch-records:hover { filter: brightness(1.12); }
+.couch-crate {
+  position: absolute;
+  inset: 34% 0 0 0;
+  border-radius: 3px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 7px, rgb(0 0 0 / 0.35) 7px 9px),
+    linear-gradient(to bottom, #b38a5e, #8a6440);
+  box-shadow: 0 8px 14px rgb(0 0 0 / 0.4);
+}
+.couch-platter {
+  position: absolute;
+  left: 14%;
+  width: 62%;
+  bottom: 52%;
+  aspect-ratio: 2.6;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #b5615a 0 14%, #151312 15% 100%);
+  box-shadow: 0 0 0 5px #3a2c22, 0 4px 6px rgb(0 0 0 / 0.4);
+}
+.couch-records[data-spinning] .couch-platter { animation: couch-spin 1.8s linear infinite; }
+@keyframes couch-spin { 50% { filter: brightness(1.25); } }
+
+/* The coffee table in front of the couch, and what is on it. */
+.couch-table {
+  left: 43%;
+  width: 30%;
+  bottom: -3%;
+  height: 12%;
+  border-radius: 10px 10px 0 0;
+  background:
+    repeating-linear-gradient(178deg, transparent 0 9px, rgb(0 0 0 / 0.07) 9px 11px),
+    linear-gradient(to bottom, #8a5c3b, #5e3f2c);
+  box-shadow: 0 -10px 24px rgb(0 0 0 / 0.35), inset 0 4px 0 rgb(255 230 190 / 0.15);
+}
+.couch-popcorn {
+  position: absolute;
+  left: 14%;
+  bottom: 55%;
+  width: clamp(64px, 7vw, 108px);
+}
+.couch-season {
+  position: absolute;
+  right: 16%;
+  bottom: 50%;
+  width: clamp(40px, 4.2vw, 64px);
+}
+.couch-season svg { display: none; width: 100%; }
+html[data-season="spring"] .couch-season [data-for="spring"],
+html[data-season="summer"] .couch-season [data-for="summer"],
+html[data-season="autumn"] .couch-season [data-for="autumn"],
+html[data-season="winter"] .couch-season [data-for="winter"] { display: block; }
+.couch-steam path {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.55);
+  stroke-width: 3;
+  stroke-linecap: round;
+  animation: couch-steam 3.4s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: bottom;
+}
+.couch-steam path:nth-child(2) { animation-delay: 1.5s; }
+@keyframes couch-steam {
+  0% { opacity: 0; transform: translateY(6px) scaleY(0.7); }
+  30% { opacity: 0.85; }
+  100% { opacity: 0; transform: translateY(-14px) scaleY(1.1); }
+}
+
+/* An umbrella by the stand, only on a wet day. */
+.couch-umbrella {
+  display: none;
+  left: 68.4%;
+  bottom: calc(var(--floor) - 1%);
+  height: 19%;
+}
+html[data-weather="rain"] .couch-umbrella,
+html[data-weather="storm"] .couch-umbrella { display: block; }
+.couch-drip { animation: couch-drip 1.6s ease-in infinite; }
+@keyframes couch-drip {
+  0% { transform: translateY(0); opacity: 0.9; }
+  80% { transform: translateY(18px); opacity: 0.9; }
+  100% { transform: translateY(20px); opacity: 0; }
+}
+
+/* After dark: the corners fall away and the tube and the TV carry the room. */
+.couch-night {
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse 55% 65% at 56% 48%, transparent 30%, rgb(14 9 18 / 0.5));
+  transition: opacity 0.8s ease;
+}
+html[data-time="night"] .couch-night { opacity: 1; }
+html[data-time="night"] .couch-umbrella,
+html[data-time="night"] .couch-records,
+html[data-time="night"] .couch-table { filter: brightness(0.72); }
+
+/* Who runs the shop, and the tapes to play: on the wall to the left. */
+.couch-hello {
+  position: absolute;
+  left: 4%;
+  /* no transform here: framer-motion owns it (the hello lifts away) */
+  top: calc(3.5rem + 7vh);
+  width: min(33%, 32rem);
+  color: var(--text);
+}
+.couch-name { font-size: clamp(2.2rem, 4.4vw, 4rem); }
+.couch-headline { color: var(--text-soft); }
+html[data-time="night"] .couch-hello { text-shadow: 0 2px 14px rgb(0 0 0 / 0.5); }
+
+/* Playing: the reader sits over the room, clear of the now-playing bar. */
+.couch-reader { position: absolute; inset: 0 0 var(--juke-bar, 0px) 0; z-index: 20; }
+
+/* First paint: up from black (CSS, so it works before scripts load). */
+.couch-fade {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  pointer-events: none;
+  z-index: 50;
+  animation: couch-fade 1.2s ease 0.1s forwards;
+}
+@keyframes couch-fade { to { opacity: 0; visibility: hidden; } }
+
+/* Small screens: the room across the top, the tapes to play along the floor. */
+@media (max-width: 767px) {
+  .couch2d { --floor: 46%; --text: var(--paper); --text-soft: rgb(239 230 210 / 0.85); }
+  .couch-window { left: 30%; width: 40%; top: 9%; height: 15%; border-width: 7px; }
+  .couch-sill { left: calc(30% - 8px); width: calc(40% + 16px); top: 24%; }
+  .couch-clock { left: 8%; top: 12%; width: 44px; }
+  .couch-stand { left: 30%; width: 44%; height: 7%; }
+  .couch-tv { left: 10%; width: 80%; }
+  .couch-rack { left: 4%; width: 21%; height: 20%; padding-top: 20px; }
+  .couch-tape { max-height: 22px; }
+  .couch-shelves { left: 80%; right: -14%; top: 9%; }
+  .couch-arcade, .couch-records, .couch-table { display: none; }
+  .couch-umbrella { left: 74%; height: 11%; }
+  .couch-hello {
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    width: auto;
+    transform: none;
+    /* clear of the turntable's put-away button, or its now-playing bar */
+    padding: 1rem 1.1rem max(4rem, calc(1.25rem + var(--juke-bar, 0px)));
+    background: linear-gradient(to bottom, transparent, rgb(26 18 13 / 0.6) 18%);
+  }
+  .couch-name { font-size: 2rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .couch-fade { animation: none; opacity: 0; visibility: hidden; }
+  .couch-led, .couch-screen[data-on="yes"], .couch-arcade-screen, .couch-steam path, .couch-drip, .couch-platter { animation: none !important; }
+  .couch-steam path { opacity: 0.45; }
+}

@@ -19,7 +19,8 @@ import { ArcadePanel, ArcadeScreen } from '../cafe3d/ArcadeScreen';
 import { JukeboxPlayer } from '../cafe3d/JukeboxPlayer';
 import WindowPicker from '../cafe3d/WindowPicker';
 import AisleUi from './AisleUi';
-import Aisles, { type Browse, GENRE_COLOR } from './Aisles';
+import Aisles, { type Browse } from './Aisles';
+import { GENRE_COLOR } from './store-content';
 import Corners from './Corners';
 import Crt from './Crt';
 import Lights from './Lights';
@@ -340,8 +341,9 @@ const AROUND: { id: SpotId; label: string; icon: typeof Disc3 }[] = [
   { id: 'arcade', label: 'Arcade', icon: Gamepad2 },
 ];
 
-export default function StoreScene3D({ onExit, exitLabel = 'Leave' }: { onExit?: () => void; exitLabel?: string }) {
-  const journey = useRef<Journey>({ t: 0, done: false, skip: false, ready: false, belled: false, arrived: false });
+/** `instant` starts on the couch (the walk-in was already seen this visit). */
+export default function StoreScene3D({ onExit, exitLabel = 'Leave', instant = false }: { onExit?: () => void; exitLabel?: string; instant?: boolean }) {
+  const journey = useRef<Journey>({ t: 0, done: false, skip: instant, ready: false, belled: false, arrived: false });
   const play = useRef<Play>({ phase: 'idle', t: 0, section: null });
   const visit = useRef<Visit>({ phase: 'none', t: 0, to: null });
   const browse = useRef<Browse>({ inspect: null, t: 0 });
@@ -520,7 +522,7 @@ export default function StoreScene3D({ onExit, exitLabel = 'Leave' }: { onExit?:
         </EffectComposer>
       </Canvas>
 
-      <div ref={fade} aria-hidden="true" className="pointer-events-none absolute inset-0 bg-black" style={{ opacity: 1 }} />
+      <div ref={fade} aria-hidden="true" className="pointer-events-none absolute inset-0 bg-black" style={{ opacity: 1, transition: instant ? 'opacity 0.8s ease' : 'none' }} />
       <p role="status" className="pointer-events-none absolute inset-x-0 bottom-[18%] text-center text-sm font-bold uppercase tracking-[0.3em] text-[#d1a447]" style={{ opacity: loaded ? 0 : 1, transition: 'opacity 0.5s ease' }}>
         {loaded ? '' : 'Rewinding…'}
       </p>

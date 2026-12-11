@@ -3,10 +3,11 @@
 import { type MutableRefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { catalog, type CategoryId, shortTitle } from '@/scene-core/content/catalog';
+import { catalog, shortTitle } from '@/scene-core/content/catalog';
 import { AISLE_STOPS, type AisleId, CASE, INSPECT_SECONDS } from './store-data';
 import { TBox, paint } from './paint';
 import { age } from './store-textures';
+import { aisleProjects, GENRE_COLOR } from './store-content';
 
 // The project tapes, face out at eye level in their genre's aisle. Click one
 // (or pick it from the list on screen) and it comes off the shelf and turns
@@ -19,13 +20,7 @@ export interface Browse {
   t: number;
 }
 
-export const GENRE_COLOR: Record<CategoryId, string> = { client: '#d1a447', platforms: '#b5615a', experiments: '#5f8f88' };
 const SPACING = 0.31;
-
-/** Tapes in one aisle, in shelf order. */
-export function aisleProjects(id: AisleId) {
-  return catalog.projects.filter((p) => p.category === id);
-}
 
 /** The shelf pose of a project tape: its aisle, index and world position. */
 function slot(id: AisleId, i: number, n: number) {

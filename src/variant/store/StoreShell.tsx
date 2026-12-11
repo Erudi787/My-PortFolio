@@ -1,0 +1,25 @@
+import { Analytics } from '@vercel/analytics/next';
+import Footer from '@/components/Footer';
+import AmbienceController from '@/scene-core/audio/AmbienceController';
+import SceneScript from '@/scene-core/scene/SceneScript';
+import StoreFrame from './StoreFrame';
+
+// Video store shell: the scene state owns the palette (no next-themes) and the
+// weather; the frame draws the couch in front of the TV for home and the
+// sections. The project modal slot is not used: projects play on the TV.
+export default function StoreShell({ children }: { children: React.ReactNode; modal?: React.ReactNode }) {
+  return (
+    <>
+      <SceneScript ownsTheme />
+      <AmbienceController />
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2 focus:bg-primary focus:text-primary-foreground focus:rounded-md focus:outline-none"
+      >
+        Skip to main content
+      </a>
+      <StoreFrame footer={<Footer />}>{children}</StoreFrame>
+      <Analytics />
+    </>
+  );
+}

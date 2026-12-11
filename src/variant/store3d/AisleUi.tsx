@@ -7,7 +7,7 @@ import { ArrowLeft, Play } from 'lucide-react';
 import { shortTitle } from '@/scene-core/content/catalog';
 import { vocab } from '@/variant/vocab';
 import { projectsData } from '../../../lib/data';
-import { aisleProjects, GENRE_COLOR } from './Aisles';
+import { aisleProjects, GENRE_COLOR } from './store-content';
 import type { AisleId } from './store-data';
 
 // Standing in a genre aisle: the tapes on the shelf as a list (the 3D boxes
