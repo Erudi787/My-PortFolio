@@ -1,9 +1,9 @@
 'use client';
 
 import Image from 'next/image';
-import Link from 'next/link';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ExternalLink, FastForward, Github, Rewind, Square } from 'lucide-react';
+import { ArrowLeft, Expand, ExternalLink, FastForward, Github, Rewind, Square } from 'lucide-react';
+import Lightbox from 'yet-another-react-lightbox';
 import { catalog, CATEGORY_ORDER, shortTitle } from '@/scene-core/content/catalog';
 import { vocab } from '@/variant/vocab';
 import { projectsData } from '../../../lib/data';
@@ -120,36 +120,102 @@ function SkillsScreen() {
 }
 
 function ProjectDetail({ slug, onBack }: { slug: string; onBack: () => void }) {
+  const [viewing, setViewing] = useState<number | null>(null);
   const p = projectsData.find((x) => x.slug === slug);
   if (!p) return null;
+  const title = shortTitle(p.title);
+  // Every picture of the project, for the full-size viewer: the main one, then the screens.
+  const shots = [
+    ...(p.imageUrl ? [{ src: p.imageUrl, alt: `${title}, main screen`, caption: undefined as string | undefined }] : []),
+    ...(p.carouselImages ?? []).filter((c) => c.src !== p.imageUrl),
+  ];
+  const view = (src: string) => setViewing(Math.max(0, shots.findIndex((x) => x.src === src)));
+  const zoom = 'group relative block w-full cursor-zoom-in overflow-hidden rounded-sm border focus-visible:outline-2 focus-visible:outline-offset-2';
+  const frame = { borderColor: 'rgba(243,230,204,0.25)' };
+  const hint = (
+    <span aria-hidden="true" className={`${OSD} pointer-events-none absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-sm bg-black/70 px-2 py-1 text-[10px] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100`} style={{ color: AMBER }}>
+      <Expand size={11} /> View
+    </span>
+  );
+  const features = [...p.backendFeatures, ...(p.frontendFeatures ?? [])];
+  const sub = (text: string) => (
+    <h3 className={`${OSD} mb-2 mt-6 text-sm`} style={{ color: ROSE }}>
+      {text}
+    </h3>
+  );
   return (
     <article>
       <button type="button" onClick={onBack} className={`${OSD} mb-4 inline-flex items-center gap-1.5 text-xs hover:opacity-70 focus-visible:outline-2`} style={{ color: SAGE }}>
         <ArrowLeft size={14} aria-hidden="true" /> All {vocab.project.plural.toLowerCase()}
       </button>
-      <Heading kicker={[p.year, p.myRole].filter(Boolean).join(' · ')}>{shortTitle(p.title)}</Heading>
+      <Heading kicker={[p.year, p.myRole].filter(Boolean).join(' · ')}>{title}</Heading>
       {p.imageUrl && (
-        <div className="relative mb-5 aspect-video w-full overflow-hidden rounded-sm border" style={{ borderColor: 'rgba(243,230,204,0.25)' }}>
-          <Image src={p.imageUrl} alt={`${shortTitle(p.title)}, main screen`} fill sizes="(max-width: 900px) 100vw, 800px" className="object-cover" style={{ filter: 'saturate(1.1) contrast(1.05)' }} />
+        <button type="button" onClick={() => view(p.imageUrl!)} aria-label={`View ${title} main screen full size`} className={`${zoom} mb-5`} style={frame}>
+          <Image src={p.imageUrl} alt={`${title}, main screen`} width={1200} height={750} sizes="(max-width: 900px) 100vw, 800px" className="h-auto w-full" style={{ filter: 'saturate(1.1) contrast(1.05)' }} />
+          {hint}
+        </button>
+      )}
+      <p className="whitespace-pre-line leading-relaxed">{p.longDescription}</p>
+      {features.length > 0 && (
+        <>
+          {sub('What I built')}
+          <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed marker:text-[#9ed6c4]">
+            {features.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      {p.challengesAndSolutions.length > 0 && (
+        <>
+          {sub('Challenges')}
+          <ul className="space-y-3 text-sm leading-relaxed">
+            {p.challengesAndSolutions.map((c) => (
+              <li key={c.challenge}>
+                <span className="font-bold" style={{ color: AMBER }}>{c.challenge}</span>
+                <span className="block opacity-85">{c.solution}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {p.carouselImages && p.carouselImages.length > 0 && (
+        <>
+          {sub('Screens')}
+          <ul className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-2" style={{ scrollbarColor: `${SAGE} transparent` }}>
+            {p.carouselImages.map((img) => (
+              <li key={img.src} className="w-64 shrink-0 snap-start">
+                <figure>
+                  <button type="button" onClick={() => view(img.src)} aria-label={`View ${img.alt} full size`} className={zoom} style={frame}>
+                    <Image src={img.src} alt={img.alt} width={640} height={400} sizes="16rem" unoptimized={img.src.endsWith('.gif')} className="h-40 w-full object-cover object-top" />
+                    {hint}
+                  </button>
+                  {img.caption && <figcaption className="mt-1 text-xs opacity-75">{img.caption}</figcaption>}
+                </figure>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {sub('Starring')}
+      <Chips items={p.techStack} />
+      {(p.liveDemoUrl || p.githubUrl) && (
+        <div className="mt-5 flex flex-wrap gap-3 text-sm">
+          {p.liveDemoUrl && (
+            <a href={p.liveDemoUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-sm px-3 py-1.5 font-bold uppercase hover:opacity-80 focus-visible:outline-2" style={{ background: AMBER, color: '#2a1d16' }}>
+              Live demo <ExternalLink size={13} aria-hidden="true" />
+            </a>
+          )}
+          {p.githubUrl && (
+            <a href={p.githubUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-sm border px-3 py-1.5 hover:opacity-80 focus-visible:outline-2" style={{ borderColor: SAGE, color: SAGE }}>
+              <Github size={13} aria-hidden="true" /> Source
+            </a>
+          )}
         </div>
       )}
-      <p className="leading-relaxed">{p.longDescription}</p>
-      <Chips items={p.techStack} />
-      <div className="mt-5 flex flex-wrap gap-3 text-sm">
-        <Link href={`/projects/${p.slug}`} className="rounded-sm px-3 py-1.5 font-bold uppercase hover:opacity-80 focus-visible:outline-2" style={{ background: AMBER, color: '#2a1d16' }}>
-          Full case study
-        </Link>
-        {p.liveDemoUrl && (
-          <a href={p.liveDemoUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-sm border px-3 py-1.5 hover:opacity-80 focus-visible:outline-2" style={{ borderColor: SAGE, color: SAGE }}>
-            Live <ExternalLink size={13} aria-hidden="true" />
-          </a>
-        )}
-        {p.githubUrl && (
-          <a href={p.githubUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-sm border px-3 py-1.5 hover:opacity-80 focus-visible:outline-2" style={{ borderColor: SAGE, color: SAGE }}>
-            <Github size={13} aria-hidden="true" /> Code
-          </a>
-        )}
-      </div>
+      {viewing !== null && (
+        <Lightbox open close={() => setViewing(null)} index={viewing} slides={shots.map((x) => ({ src: x.src, alt: x.alt, title: x.caption }))} styles={{ root: { zIndex: 120 } }} />
+      )}
     </article>
   );
 }
@@ -284,6 +350,7 @@ export default function Crt({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || !on) return;
+      if (document.querySelector('.yarl__root')) return; // the picture viewer owns Esc
       if (project) onProject(null);
       else onEject();
     };
