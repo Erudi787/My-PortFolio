@@ -14,6 +14,7 @@ import { useSoundOn } from '@/scene-core/audio/sound-pref';
 import { catalog, CATEGORY_ORDER } from '@/scene-core/content/catalog';
 import { useScene } from '@/scene-core/scene/useScene';
 import { detectTier, type Tier } from '@/scene-core/three/capability';
+import { clearEnter3d } from '@/scene-core/three/enter3d';
 import { vocab } from '@/variant/vocab';
 import { ArcadePanel, ArcadeScreen } from '../cafe3d/ArcadeScreen';
 import { JukeboxPlayer } from '../cafe3d/JukeboxPlayer';
@@ -451,6 +452,10 @@ export default function StoreScene3D({ onExit, exitLabel = 'Leave', instant = fa
 
   const [host, setHost] = useState<HTMLElement | null>(null);
   useEffect(() => setHost(document.body), []);
+  // The room is on screen (its own black first frame): lift the pre-paint cover.
+  useEffect(() => {
+    if (host) clearEnter3d();
+  }, [host]);
   if (!host) return null;
   const navBtn = 'shrink-0 rounded-full px-2 py-1.5 sm:px-3 text-sm text-[#efe6d2]/85 transition-colors hover:bg-[#efe6d2]/10 hover:text-[#efe6d2] focus-visible:outline-2 focus-visible:outline-white';
   const idle = arrived && seat === 'idle';

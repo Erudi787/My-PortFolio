@@ -2,6 +2,7 @@ import { Analytics } from '@vercel/analytics/next';
 import Footer from '@/components/Footer';
 import AmbienceController from '@/scene-core/audio/AmbienceController';
 import SceneScript from '@/scene-core/scene/SceneScript';
+import { Enter3dScript } from '@/scene-core/three/enter3d';
 import StoreFrame from './StoreFrame';
 
 // Video store shell: the scene state owns the palette (no next-themes) and the
@@ -11,6 +12,7 @@ export default function StoreShell({ children }: { children: React.ReactNode; mo
   return (
     <>
       <SceneScript ownsTheme />
+      <Enter3dScript />
       <AmbienceController />
       <a
         href="#main-content"

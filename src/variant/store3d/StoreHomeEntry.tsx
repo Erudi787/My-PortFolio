@@ -3,10 +3,11 @@
 import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import { useCapability } from '@/scene-core/three/capability';
+import { clearEnter3d, Enter3dLoading } from '@/scene-core/three/enter3d';
 import { cafeView, useCafeView } from '../cafe/view-store';
 
 // three.js and the shop are only fetched once the browser is known to run them.
-const StoreScene3D = dynamic(() => import('./StoreScene3D'), { ssr: false });
+const StoreScene3D = dynamic(() => import('./StoreScene3D'), { ssr: false, loading: Enter3dLoading });
 
 // Home: the 2D store (the couch, rendered by the shell) is always underneath;
 // it is the SEO surface and the fallback. Where WebGL2 works the 3D shop
@@ -18,6 +19,11 @@ export default function StoreHomeEntry() {
   useEffect(() => setReady(true), []);
 
   const show3d = cap === 'yes' && ready && !view.plain;
+
+  // Known now that the 3D room will not show: lift the pre-paint cover (the room lifts it itself when it does).
+  useEffect(() => {
+    if (ready && cap !== 'checking' && !show3d) clearEnter3d();
+  }, [ready, cap, show3d]);
 
   // The shop is a full-screen overlay: keep the page behind it from scrolling.
   useEffect(() => {

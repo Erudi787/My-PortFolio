@@ -589,3 +589,7 @@ html[data-time="night"] .couch-hello { text-shadow: 0 2px 14px rgb(0 0 0 / 0.5);
   .couch-led, .couch-screen[data-on="yes"], .couch-arcade-screen, .couch-steam path, .couch-drip, .couch-platter { animation: none !important; }
   .couch-steam path { opacity: 0.45; }
 }
+
+/* While the pre-paint cover waits for the 3D shop (scene-core/three/enter3d),
+   hold the fade: if the shop does not come, the room still fades up from black. */
+html[data-enter3d] .couch-fade { animation-play-state: paused; }

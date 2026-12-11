@@ -2,6 +2,7 @@ import { Analytics } from '@vercel/analytics/next';
 import Footer from '@/components/Footer';
 import AmbienceController from '@/scene-core/audio/AmbienceController';
 import SceneScript from '@/scene-core/scene/SceneScript';
+import { Enter3dScript } from '@/scene-core/three/enter3d';
 import CafeFrame from './CafeFrame';
 
 // Cafe shell: the scene state owns the palette (no next-themes) and the
@@ -12,6 +13,7 @@ export default function CafeShell({ children }: { children: React.ReactNode; mod
   return (
     <>
       <SceneScript ownsTheme />
+      <Enter3dScript />
       <AmbienceController />
       <a
         href="#main-content"
