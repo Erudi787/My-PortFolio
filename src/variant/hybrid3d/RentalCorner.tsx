@@ -1,15 +1,16 @@
 'use client';
 
-import { type MutableRefObject, type ReactNode, useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { type MutableRefObject, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type ThreeEvent, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CATEGORY_ORDER } from '@/scene-core/content/catalog';
 import { vocab } from '@/variant/vocab';
-import Aisles, { type Browse, TAPE_SPACING } from '../store3d/Aisles';
+import Aisles, { type Browse } from '../store3d/Aisles';
 import { glow, TBox } from '../store3d/paint';
+import { type Play, TvStatic } from '../store3d/PlayDeck';
 import { TvCorner } from '../store3d/Shop';
 import { GENRE_COLOR } from '../store3d/store-content';
-import { type AisleId, CASE, COUCH } from '../store3d/store-data';
+import { type AisleId, COUCH } from '../store3d/store-data';
 import { aisleSign, rug, tvBadge, vcrClock } from '../store3d/store-textures';
 import { useSurface } from '../store3d/surfaces';
 import { ANNEX, ARCH, ARCH_MID, CORNER_TAPES, RENTAL_WALL, SHELF_BASE, TV_CORNER } from './corner-data';
@@ -38,12 +39,15 @@ export default function RentalCorner({
   browse,
   here,
   onPick,
+  onArch,
   children,
 }: {
   browse: MutableRefObject<Browse>;
   /** The genre being browsed (its tapes take clicks), every genre, or none. */
   here: AisleId | 'all' | null;
   onPick: (slug: string) => void;
+  /** Walk through: the arch takes a click while this is set (seated, nothing open). */
+  onArch?: () => void;
   /** Extra things placed in the corner (the TV's picture, while a tape plays). */
   children?: ReactNode;
 }) {
@@ -166,6 +170,9 @@ export default function RentalCorner({
       })}
       <pointLight position={[ARCH.x - 0.35, ARCH.h + 0.1, ARCH_MID]} color="#ffcf8a" intensity={1.6} distance={2.6} decay={1.6} />
 
+      {/* The opening itself takes a click from the cafe */}
+      <ArchHotspot onArch={onArch} />
+
       {/* The corner's own lights */}
       <pointLight position={[CX, H - 0.4, CZ]} color="#ffe6c2" intensity={7} distance={7} decay={1.5} />
       <pointLight position={[RENTAL_WALL.x, 2.2, RENTAL_WALL.z + 1.4]} color="#ffe2b8" intensity={2.5} distance={3.5} decay={1.6} />
@@ -173,5 +180,47 @@ export default function RentalCorner({
   );
 }
 
-/** Tapes per shelf, for sizing: the widest row must fit the wall. */
-export const WIDEST_ROW = (n: number) => n * TAPE_SPACING + CASE[0];
+
+/** An unseen pane in the arch: clicking it walks you through to the rental wall. */
+function ArchHotspot({ onArch }: { onArch?: () => void }) {
+  const [hover, setHover] = useState(false);
+  useEffect(() => {
+    if (!hover || !onArch) return;
+    document.body.style.cursor = 'pointer';
+    return () => {
+      document.body.style.cursor = '';
+    };
+  }, [hover, onArch]);
+  const stop = (e: ThreeEvent<PointerEvent | MouseEvent>) => e.stopPropagation();
+  return (
+    <mesh
+      position={[ARCH.x - 0.02, ARCH.h / 2, ARCH_MID]}
+      rotation={[0, -Math.PI / 2, 0]}
+      onPointerOver={(e) => {
+        if (!onArch) return;
+        stop(e);
+        setHover(true);
+      }}
+      onPointerOut={() => setHover(false)}
+      onClick={(e) => {
+        if (!onArch) return;
+        stop(e);
+        onArch();
+      }}
+    >
+      <planeGeometry args={[ARCH.z1 - ARCH.z0, ARCH.h]} />
+      <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
+    </mesh>
+  );
+}
+
+/**
+ * The set's picture tube while a tape goes in or comes out (snow), placed in
+ * the TV corner's own space; runs the clock the store's rig would.
+ */
+export function TvDeck({ play }: { play: MutableRefObject<Play> }) {
+  useFrame((_, dt) => {
+    if (play.current.phase !== 'idle') play.current.t += Math.min(dt, 0.1);
+  });
+  return <TvStatic play={play} />;
+}

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import type { Station } from '../cafe3d/room-data';
 import type { TapeLayout, TapeRow } from '../store3d/Aisles';
-import { CASE } from '../store3d/store-data';
+import { CASE, SEAT_LOOK as STORE_SEAT_LOOK, SEAT_POS as STORE_SEAT_POS } from '../store3d/store-data';
 
 // The hybrid: the cafe with a video-rental corner. An archway in the cafe's
 // right wall, between the window and the counter, opens onto a small annex in
@@ -47,4 +48,38 @@ export const CORNER_TAPES: TapeLayout = {
   client: row(SHELF_BASE.client),
   platforms: row(SHELF_BASE.platforms),
   experiments: row(SHELF_BASE.experiments),
+};
+
+/**
+ * The corner's two stations, in the cafe rig's terms. The rental wall is a walk
+ * from the seat, through the arch; the sofa is a few steps on from the wall,
+ * round the low table's end (so the couch is reached through the wall, and the
+ * way back to the seat passes it again).
+ */
+export const CORNER_STATIONS: Record<'rentals' | 'couch', Station> = {
+  // Before the rental wall, all three shelves in view.
+  rentals: {
+    pos: [RENTAL_WALL.x - 0.1, 1.6, -3.75],
+    look: [RENTAL_WALL.x - 0.1, 1.08, ANNEX.z0],
+    fov: 58,
+    seconds: 4.4,
+    via: [
+      [-0.7, 1.5, -2.35],
+      [2.1, 1.6, -3.25],
+      [ARCH.x, 1.6, ARCH_MID],
+      [4.6, 1.6, -3.7],
+    ],
+  },
+  // On the sofa, facing the set (the store's own seat, carried into the corner).
+  couch: {
+    from: 'rentals',
+    pos: toCorner(STORE_SEAT_POS),
+    look: toCorner(STORE_SEAT_LOOK),
+    fov: 56,
+    seconds: 2.6,
+    via: [
+      [6.2, 1.58, -3.35],
+      [5.65, 1.42, -2.35],
+    ],
+  },
 };
