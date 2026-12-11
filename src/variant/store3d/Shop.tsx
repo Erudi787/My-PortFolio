@@ -155,7 +155,7 @@ function Counter({ front, top }: { front: THREE.Material; top: THREE.Material })
 }
 
 /** TV corner: couch, low table with the remote and popcorn, TV and the VCR under it. */
-function TvCorner({ clock, wood, badge }: { clock: THREE.Texture; wood: THREE.Material; badge: THREE.Texture }) {
+export function TvCorner({ clock, wood, badge }: { clock: THREE.Texture; wood: THREE.Material; badge: THREE.Texture }) {
   return (
     <group>
       {/* An old upholstered sofa facing the TV, a cushion thrown on it */}

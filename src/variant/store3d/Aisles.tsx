@@ -22,14 +22,38 @@ export interface Browse {
 
 const SPACING = 0.31;
 
-/** The shelf pose of a project tape: its aisle, index and world position. */
-function slot(id: AisleId, i: number, n: number) {
-  const a = AISLE_STOPS[id];
-  const z = a.z + (i - (n - 1) / 2) * SPACING;
-  return new THREE.Vector3(a.faceX + CASE[2] / 2 + 0.01, a.base + CASE[1] / 2, z);
-}
 /** Facing the aisle (-x), leaning back a touch against what is behind. */
 const SHELF_Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -Math.PI / 2, 0, 'YXZ')).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.12, 0, 0)));
+
+/**
+ * Where one genre's face-out tapes stand, in world space: the centre of the
+ * row, the way the row runs, a tape's pose on the shelf, and the way out of
+ * the shelf toward whoever is browsing. The store lays them along its aisles;
+ * other rooms (the hybrid's rental corner) pass their own.
+ */
+export interface TapeRow {
+  at: THREE.Vector3;
+  along: THREE.Vector3;
+  q: THREE.Quaternion;
+  out: THREE.Vector3;
+}
+export type TapeLayout = Record<AisleId, TapeRow>;
+
+/** The store's aisles. */
+export const STORE_TAPES: TapeLayout = (() => {
+  const row = (a: (typeof AISLE_STOPS)[AisleId]): TapeRow => ({
+    at: new THREE.Vector3(a.faceX + CASE[2] / 2 + 0.01, a.base + CASE[1] / 2, a.z),
+    along: new THREE.Vector3(0, 0, 1),
+    q: SHELF_Q,
+    out: new THREE.Vector3(-1, 0, 0),
+  });
+  return { client: row(AISLE_STOPS.client), platforms: row(AISLE_STOPS.platforms), experiments: row(AISLE_STOPS.experiments) };
+})();
+
+/** The shelf position of a project tape: its row, index and count. */
+function slot(row: TapeRow, i: number, n: number) {
+  return row.at.clone().addScaledVector(row.along, (i - (n - 1) / 2) * SPACING);
+}
 
 function canvas(w: number, h: number) {
   const c = document.createElement('canvas');
@@ -180,6 +204,7 @@ const smooth = (x: number) => {
 function ProjectTape({
   id,
   aisle,
+  row,
   i,
   n,
   browse,
@@ -188,6 +213,7 @@ function ProjectTape({
 }: {
   id: string;
   aisle: AisleId;
+  row: TapeRow;
   i: number;
   n: number;
   browse: MutableRefObject<Browse>;
@@ -206,7 +232,7 @@ function ProjectTape({
   const ref = useRef<THREE.Mesh>(null);
   const [hover, setHover] = useState(false);
   const { camera } = useThree();
-  const home = useMemo(() => slot(aisle, i, n), [aisle, i, n]);
+  const home = useMemo(() => slot(row, i, n), [row, i, n]);
   const hand = useMemo(() => new THREE.Vector3(), []);
   const handQ = useMemo(() => new THREE.Quaternion(), []);
   const q = useMemo(() => new THREE.Quaternion(), []);
@@ -237,8 +263,8 @@ function ProjectTape({
     turn.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI * smooth((pull.current - 0.35) / 0.65));
     handQ.copy(camera.quaternion).multiply(turn);
     m.position.lerpVectors(home, hand, k);
-    if (!mine && hover && interactive) m.position.x -= 0.035;
-    q.copy(SHELF_Q).slerp(handQ, k);
+    if (!mine && hover && interactive) m.position.addScaledVector(row.out, 0.035);
+    q.copy(row.q).slerp(handQ, k);
     m.quaternion.copy(q);
   });
 
@@ -246,7 +272,7 @@ function ProjectTape({
     <mesh
       ref={ref}
       position={home}
-      quaternion={SHELF_Q}
+      quaternion={row.q}
       material={materials}
       onPointerOver={(e) => {
         if (!interactive) return;
@@ -265,17 +291,36 @@ function ProjectTape({
   );
 }
 
-/** Every aisle's face-out project tapes, plus the ledge they stand on along the wall. */
-export default function Aisles({ browse, here, onPick }: { browse: MutableRefObject<Browse>; here: AisleId | null; onPick: (slug: string) => void }) {
+/**
+ * Every genre's face-out project tapes. In the store (the default layout)
+ * also the ledge the wall run stands on; other rooms build their own shelves.
+ * `here` is the genre you are browsing (its tapes take clicks), or 'all'.
+ */
+export default function Aisles({
+  browse,
+  here,
+  onPick,
+  layout = STORE_TAPES,
+}: {
+  browse: MutableRefObject<Browse>;
+  here: AisleId | 'all' | null;
+  onPick: (slug: string) => void;
+  layout?: TapeLayout;
+}) {
   const wall = AISLE_STOPS.client;
   const wallN = aisleProjects('client').length;
   return (
     <group>
-      <TBox p={[wall.faceX + 0.05, wall.base - 0.015, wall.z]} s={[0.14, 0.03, wallN * SPACING + 0.2]} c="#9a5a3a" />
+      {layout === STORE_TAPES && <TBox p={[wall.faceX + 0.05, wall.base - 0.015, wall.z]} s={[0.14, 0.03, wallN * SPACING + 0.2]} c="#9a5a3a" />}
       {(['client', 'platforms', 'experiments'] as AisleId[]).map((a) => {
         const list = aisleProjects(a);
-        return list.map((p, i) => <ProjectTape key={p.id} id={p.id} aisle={a} i={i} n={list.length} browse={browse} interactive={here === a} onPick={onPick} />);
+        return list.map((p, i) => (
+          <ProjectTape key={p.id} id={p.id} aisle={a} row={layout[a]} i={i} n={list.length} browse={browse} interactive={here === a || here === 'all'} onPick={onPick} />
+        ));
       })}
     </group>
   );
 }
+
+/** Spacing between neighbouring face-out tapes (for rooms laying out their own shelves). */
+export const TAPE_SPACING = SPACING;

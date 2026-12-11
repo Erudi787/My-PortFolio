@@ -30,6 +30,9 @@ const CSS = `
 .crt-glow{text-shadow:0 0 6px rgba(255,190,120,.4),1px 0 rgba(255,90,60,.22),-1px 0 rgba(120,220,200,.18)}
 `;
 
+/** Every project tape, in the order the projects screen lists them. */
+const PROJECT_ORDER = CATEGORY_ORDER.flatMap((c) => catalog.projects.filter((p) => p.category === c));
+
 function useCounter(key: string) {
   const [s, setS] = useState(0);
   useEffect(() => {
@@ -318,6 +321,7 @@ export default function Crt({
   onEject,
   onGone,
   onGo,
+  only,
 }: {
   section: SectionId;
   project: string | null;
@@ -328,11 +332,21 @@ export default function Crt({
   onGone: () => void;
   /** Leave the TV and walk somewhere: a genre aisle, or the counter. */
   onGo: (id: StopId) => void;
+  /**
+   * A TV that only plays one kind of tape (the hybrid's rental corner plays
+   * projects): REW / FF step through those tapes instead of the sections.
+   */
+  only?: 'projects';
 }) {
   const body = useRef<HTMLDivElement>(null);
-  const at = PICKS.findIndex((p) => p.id === section);
-  const prev = at > 0 ? PICKS[at - 1].id : null;
-  const next = at < PICKS.length - 1 ? PICKS[at + 1].id : null;
+  // What REW / FF step through: the section tapes, or the project tapes.
+  const tapes: { key: string; label: string; play: () => void }[] =
+    only === 'projects'
+      ? PROJECT_ORDER.map((p) => ({ key: p.id, label: shortTitle(p.title), play: () => onProject(p.id) }))
+      : PICKS.map((p) => ({ key: p.id, label: vocab.sections[p.id], play: () => onChange(p.id) }));
+  const at = tapes.findIndex((t) => t.key === (only ? project : section));
+  const prev = at > 0 ? tapes[at - 1] : null;
+  const next = at < tapes.length - 1 ? tapes[at + 1] : null;
   const counter = useCounter(section);
 
   useEffect(() => {
@@ -380,7 +394,7 @@ export default function Crt({
           <span>
             <span style={{ animation: 'crt-blink 1.2s steps(1) infinite' }}>▶</span> PLAY
           </span>
-          <span>SP · CH {String(at + 3).padStart(2, '0')}</span>
+          <span>SP · CH {String(Math.max(at, 0) + 3).padStart(2, '0')}</span>
         </div>
 
         <div ref={body} tabIndex={-1} className="crt-glow min-h-0 flex-1 overflow-y-auto px-6 pb-6 pt-3 focus:outline-none sm:px-9" style={{ scrollbarColor: `${SAGE} transparent` }}>
@@ -395,17 +409,17 @@ export default function Crt({
 
         {/* Transport */}
         <nav aria-label="Tapes" className="flex items-center justify-between gap-2 border-t px-3 py-2 sm:px-6" style={{ borderColor: 'rgba(243,230,204,0.15)', background: 'rgba(0,0,0,0.25)' }}>
-          <button type="button" disabled={!prev} onClick={() => prev && onChange(prev)} className={btn} style={{ color: PHOSPHOR }}>
+          <button type="button" disabled={!prev} onClick={() => prev?.play()} className={btn} style={{ color: PHOSPHOR }}>
             <Rewind size={14} aria-hidden="true" /> <span className="hidden sm:inline">REW</span>
-            {prev && <span className="sr-only sm:not-sr-only sm:opacity-70">· {label(prev)}</span>}
+            {prev && <span className="sr-only sm:not-sr-only sm:opacity-70">· {prev.label}</span>}
             {!prev && <span className="sr-only">No earlier tape</span>}
           </button>
           <button type="button" onClick={onEject} className={btn} style={{ color: AMBER }}>
             <Square size={13} aria-hidden="true" /> Eject
           </button>
           <span className={`${OSD} hidden text-xs sm:inline`} style={{ color: OSD_TINT }} aria-hidden="true">{counter}</span>
-          <button type="button" disabled={!next} onClick={() => next && onChange(next)} className={btn} style={{ color: PHOSPHOR }}>
-            {next && <span className="sr-only sm:not-sr-only sm:opacity-70">{label(next)} ·</span>}
+          <button type="button" disabled={!next} onClick={() => next?.play()} className={btn} style={{ color: PHOSPHOR }}>
+            {next && <span className="sr-only sm:not-sr-only sm:opacity-70">{next.label} ·</span>}
             {!next && <span className="sr-only">No later tape</span>}
             <span className="hidden sm:inline">FF</span> <FastForward size={14} aria-hidden="true" />
           </button>

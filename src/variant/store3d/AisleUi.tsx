@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import { ArrowLeft, Play } from 'lucide-react';
-import { shortTitle } from '@/scene-core/content/catalog';
+import { CATEGORY_ORDER, shortTitle } from '@/scene-core/content/catalog';
 import { vocab } from '@/variant/vocab';
 import { projectsData } from '../../../lib/data';
 import { aisleProjects, GENRE_COLOR } from './store-content';
@@ -73,12 +73,18 @@ export default function AisleUi({
   onInspect,
   onPlay,
   onCouch,
+  onAisle,
+  backLabel = 'Back to the couch',
 }: {
   aisle: AisleId;
   inspect: string | null;
   onInspect: (slug: string | null) => void;
   onPlay: (slug: string) => void;
   onCouch: () => void;
+  /** Browse another genre from where you stand (one wall of all three, as in the hybrid's rental corner). */
+  onAisle?: (id: AisleId) => void;
+  /** The way back out, for rooms where it is not the couch. */
+  backLabel?: string;
 }) {
   const list = aisleProjects(aisle);
   const color = GENRE_COLOR[aisle];
@@ -97,9 +103,27 @@ export default function AisleUi({
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-0 top-14 flex flex-col justify-end gap-3 p-4 sm:flex-row sm:items-end sm:justify-between sm:p-8" data-aisle={aisle}>
       <nav aria-label={`${vocab.categories[aisle]} aisle`} className="pointer-events-auto max-w-md">
-        <p className="mb-2 inline-block -rotate-2 px-2 py-0.5 text-[0.7rem] font-black uppercase tracking-[0.25em]" style={{ background: color, color: INK }}>
-          Aisle · {vocab.categories[aisle]}
-        </p>
+        {onAisle ? (
+          <ul className="mb-2 flex flex-wrap gap-1.5" aria-label="Genres">
+            {CATEGORY_ORDER.map((c) => (
+              <li key={c}>
+                <button
+                  type="button"
+                  aria-pressed={c === aisle}
+                  onClick={() => onAisle(c)}
+                  className="px-2 py-0.5 text-[0.7rem] font-black uppercase tracking-[0.25em] transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  style={{ background: GENRE_COLOR[c], color: INK, opacity: c === aisle ? 1 : 0.55, transform: c === aisle ? 'rotate(-2deg)' : undefined }}
+                >
+                  {vocab.categories[c]}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mb-2 inline-block -rotate-2 px-2 py-0.5 text-[0.7rem] font-black uppercase tracking-[0.25em]" style={{ background: color, color: INK }}>
+            Aisle · {vocab.categories[aisle]}
+          </p>
+        )}
         <ul className="flex flex-wrap gap-2">
           {list.map((p) => (
             <li key={p.id}>
@@ -116,7 +140,7 @@ export default function AisleUi({
           ))}
         </ul>
         <button type="button" onClick={onCouch} className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-[#efe6d2]/30 bg-[#2a1d16]/55 px-3 py-1.5 text-sm text-[#efe6d2] backdrop-blur hover:bg-[#2a1d16]/75 focus-visible:outline-2 focus-visible:outline-white">
-          <ArrowLeft size={14} aria-hidden="true" /> Back to the couch
+          <ArrowLeft size={14} aria-hidden="true" /> {backLabel}
         </button>
       </nav>
       {inspect && (

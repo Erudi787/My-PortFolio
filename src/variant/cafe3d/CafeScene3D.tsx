@@ -15,6 +15,9 @@ import SoundToggle from '@/scene-core/audio/SoundToggle';
 import { useSoundOn } from '@/scene-core/audio/sound-pref';
 import { catalog } from '@/scene-core/content/catalog';
 import { vocab } from '@/variant/vocab';
+import { ARCH } from '../hybrid3d/corner-data';
+import RentalCorner from '../hybrid3d/RentalCorner';
+import type { Browse } from '../store3d/Aisles';
 import {
   ARCADE_PLAY_FOV,
   ARCADE_SCREEN,
@@ -279,7 +282,19 @@ function Rig({
   return null;
 }
 
-export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leave' }: { onExit?: () => void; instant?: boolean; exitLabel?: string }) {
+export default function CafeScene3D({
+  onExit,
+  instant = false,
+  exitLabel = 'Leave',
+  hybrid = false,
+}: {
+  onExit?: () => void;
+  instant?: boolean;
+  exitLabel?: string;
+  /** The hybrid design: an arch in the right wall onto a video-rental corner. */
+  hybrid?: boolean;
+}) {
+  const browse = useRef<Browse>({ inspect: null, t: 0 });
   // ?t0=<seconds> starts the walk-in part-way (handy for reviewing a view mid-aisle).
   const journey = useRef<Journey>({
     t: instant ? JOURNEY_SECONDS : Number(new URLSearchParams(window.location.search).get('t0')) || 0,
@@ -576,10 +591,12 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
         <JukeboxModel playing={jukePlaying} />
         <ArcadeScreen playing={arcadeOpen && station === 'arcade' && !moving} muted={!soundOn} controls={arcadeControls} />
         <Suspense fallback={null}>
-          <Room tier={tier} doorRef={door} brewRef={brew} onReady={() => {
+          <Room tier={tier} doorRef={door} brewRef={brew} archRight={hybrid ? ARCH : undefined} onReady={() => {
             journey.current.ready = true;
             setLoaded(true);
           }} />
+          {/* Same boundary as the room, so the room is only ready once the corner is too. */}
+          {hybrid && <RentalCorner browse={browse} here={null} onPick={() => {}} />}
         </Suspense>
         <Motes count={tier === 'high' ? 110 : 50} area={MOTE_AREA} center={[0, 0, 0]} />
         <EffectComposer multisampling={0} enableNormalPass={false}>
@@ -766,3 +783,5 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
     host,
   );
 }
+
+// TMP-CAMPEEK: screen
