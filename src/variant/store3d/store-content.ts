@@ -11,3 +11,12 @@ export const GENRE_COLOR: Record<CategoryId, string> = { client: '#d1a447', plat
 export function aisleProjects(id: AisleId) {
   return catalog.projects.filter((p) => p.category === id);
 }
+
+/** A tape with no screenshot shows its title's initials instead (up to three). */
+export const initialsOf = (title: string) =>
+  title
+    .split(/[\s-]+/)
+    .map((w) => w[0])
+    .join('')
+    .slice(0, 3)
+    .toUpperCase();

@@ -7,7 +7,7 @@ import { catalog, CATEGORY_ORDER, shortTitle } from '@/scene-core/content/catalo
 import { vocab } from '@/variant/vocab';
 import AisleUi from '../store3d/AisleUi';
 import Crt from '../store3d/Crt';
-import { aisleProjects, GENRE_COLOR } from '../store3d/store-content';
+import { aisleProjects, GENRE_COLOR, initialsOf } from '../store3d/store-content';
 import type { AisleId, StopId } from '../store3d/store-data';
 import './rentals.css';
 
@@ -91,7 +91,14 @@ export default function RentalWall2D({
                     data-here={c === genre ? 'yes' : undefined}
                     onClick={() => !project && pick(p.id)}
                   >
-                    {p.image && <span className="rent2d-cover" style={{ backgroundImage: `url(${p.image})` }} />}
+                    {p.image ? (
+                      <span className="rent2d-cover" style={{ backgroundImage: `url(${p.image})` }} />
+                    ) : (
+                      // No screenshot: the genre's halftone and the title's initials, as on the 3D tape.
+                      <span className="rent2d-cover" data-blank="">
+                        <b>{initialsOf(shortTitle(p.title))}</b>
+                      </span>
+                    )}
                     <span className="rent2d-title">{shortTitle(p.title)}</span>
                   </button>
                 ))}

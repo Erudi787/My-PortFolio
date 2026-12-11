@@ -80,6 +80,7 @@ export function JukeboxPlayer({
   hideBar = false,
   dock = 'bottom',
   name = 'Jukebox',
+  ducked = false,
 }: {
   /** You are standing at the jukebox: the full player is shown. */
   open: boolean;
@@ -103,6 +104,8 @@ export function JukeboxPlayer({
   onDock?: (docked: boolean) => void;
   /** Keep playing but take the now-playing bar off the screen (the arcade needs the bottom for its controls). */
   hideBar?: boolean;
+  /** Something else is playing (a tape on the TV): the music drops under it. */
+  ducked?: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const player = useRef<YTPlayer | null>(null);
@@ -271,7 +274,7 @@ export function JukeboxPlayer({
   useEffect(() => {
     const p = player.current;
     if (!ready || !p) return;
-    const target = indoors ? 100 : 35;
+    const target = (indoors ? 100 : 35) * (ducked ? 0.25 : 1);
     if (volume.current < 0) {
       volume.current = target;
       p.setVolume(target);
@@ -285,7 +288,7 @@ export function JukeboxPlayer({
       if (next === target) window.clearInterval(id);
     }, 70);
     return () => window.clearInterval(id);
-  }, [indoors, ready]);
+  }, [indoors, ready, ducked]);
 
   // At the jukebox you are choosing to play, so it shows even if it was put away.
   useEffect(() => {

@@ -7,7 +7,7 @@ import { catalog, shortTitle } from '@/scene-core/content/catalog';
 import { AISLE_STOPS, type AisleId, CASE, INSPECT_SECONDS } from './store-data';
 import { TBox, paint } from './paint';
 import { age } from './store-textures';
-import { aisleProjects, GENRE_COLOR } from './store-content';
+import { aisleProjects, GENRE_COLOR, initialsOf } from './store-content';
 
 // The project tapes, face out at eye level in their genre's aisle. Click one
 // (or pick it from the list on screen) and it comes off the shelf and turns
@@ -108,7 +108,7 @@ function frontCover(title: string, year: string | undefined, bg: string, image: 
           g.fill();
         }
       }
-      const initials = title.split(/[\s-]+/).map((w) => w[0]).join('').slice(0, 3).toUpperCase();
+      const initials = initialsOf(title);
       g.fillStyle = '#efe6d2';
       g.font = '900 96px "Arial Black", Impact, sans-serif';
       g.textAlign = 'center';

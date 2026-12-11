@@ -778,6 +778,7 @@ export default function CafeScene3D({
           hideBar={arcadeOpen || station === 'arcade'}
           soundOn={soundOn}
           onPlaying={setJukePlaying}
+          ducked={tv === 'on'}
           onLeave={() => {
             setJukeboxOpen(false);
             walkTo('seat');

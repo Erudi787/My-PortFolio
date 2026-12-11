@@ -308,6 +308,7 @@ export default function CafeTable({ hybrid = false }: { hybrid?: boolean }) {
           indoors
           soundOn={soundOn}
           onPlaying={setJukePlaying}
+          ducked={rentals && !!project}
           onLeave={() => setWalk(null)}
           onDock={setJukeDocked}
         />
