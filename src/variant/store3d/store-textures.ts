@@ -744,3 +744,82 @@ export function rug() {
   }
   return tex(c);
 }
+
+/**
+ * Rain on a window pane: beads and a few runs, on clear. Tiles vertically so
+ * the runs can be scrolled slowly down the glass.
+ */
+export function rainGlass() {
+  const { c, g } = canvas(256, 256);
+  const r = rng(71);
+  for (let i = 0; i < 260; i++) {
+    const x = r() * 256;
+    const y = r() * 256;
+    const s = 0.8 + r() * 2.6;
+    // A bead is mostly clear: a faint body, a darker lower rim, one glint.
+    g.fillStyle = `rgba(215,225,235,${0.08 + r() * 0.12})`;
+    g.beginPath();
+    g.ellipse(x, y, s, s * 1.25, 0, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = 'rgba(60,70,80,0.25)';
+    g.lineWidth = 0.7;
+    g.beginPath();
+    g.ellipse(x, y, s, s * 1.25, 0, 0.2, Math.PI - 0.2);
+    g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.7)';
+    g.fillRect(x - s * 0.4, y - s * 0.65, 1, 1);
+  }
+  g.lineCap = 'round';
+  for (let i = 0; i < 14; i++) {
+    const x = r() * 256;
+    const y = r() * 256;
+    g.strokeStyle = `rgba(225,233,242,${0.12 + r() * 0.15})`;
+    g.lineWidth = 1 + r() * 1.5;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.bezierCurveTo(x + (r() - 0.5) * 8, y + 30, x + (r() - 0.5) * 8, y + 60, x + (r() - 0.5) * 6, y + 70 + r() * 60);
+    g.stroke();
+  }
+  return tex(c, [1, 1]);
+}
+
+/** Frost creeping in from a pane's edges, clear in the middle. */
+export function frostGlass() {
+  const { c, g } = canvas(256, 256);
+  const r = rng(73);
+  const grad = g.createRadialGradient(128, 128, 40, 128, 128, 182);
+  grad.addColorStop(0, 'rgba(240,246,252,0)');
+  grad.addColorStop(0.6, 'rgba(240,246,252,0.35)');
+  grad.addColorStop(1, 'rgba(248,252,255,0.9)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 256, 256);
+  // Feathery crystals reaching in from the edges.
+  g.strokeStyle = 'rgba(255,255,255,0.5)';
+  g.lineWidth = 0.8;
+  for (let i = 0; i < 90; i++) {
+    const edge = Math.floor(r() * 4);
+    let x = edge === 0 ? 0 : edge === 1 ? 256 : r() * 256;
+    let y = edge === 2 ? 0 : edge === 3 ? 256 : r() * 256;
+    let a = Math.atan2(128 - y, 128 - x) + (r() - 0.5) * 0.9;
+    const len = 14 + r() * 40;
+    for (let s = 0; s < len; s += 4) {
+      const nx = x + Math.cos(a) * 4;
+      const ny = y + Math.sin(a) * 4;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(nx, ny);
+      g.stroke();
+      if (r() < 0.35) {
+        const b = a + (r() < 0.5 ? 0.9 : -0.9);
+        g.beginPath();
+        g.moveTo(nx, ny);
+        g.lineTo(nx + Math.cos(b) * 6, ny + Math.sin(b) * 6);
+        g.stroke();
+      }
+      x = nx;
+      y = ny;
+      a += (r() - 0.5) * 0.3;
+    }
+  }
+  return tex(c);
+}

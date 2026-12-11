@@ -55,6 +55,7 @@ import {
   WALK_SECONDS,
 } from './store-data';
 import Street from './Street';
+import Weather from './Weather';
 
 // The video store in 3D: the street at dusk (or night), the shopfront, the
 // door with its bell, the walk in past the counter and the shelves, and the
@@ -197,11 +198,17 @@ function Rig({
       camera.position.lerpVectors(start, v.set(...PATH[0]), h);
       look.copy(doorLook).lerp(v.set(...LOOK_BEATS[0]), h * 0.3);
     } else if (!j.done) {
-      const e = ease(Math.min((j.t - HOLD_SECONDS) / WALK_SECONDS, 1));
+      const u = Math.min((j.t - HOLD_SECONDS) / WALK_SECONDS, 1);
+      const e = ease(u);
       camera.position.copy(walk.getPoint(e));
       look.copy(gaze.getPoint(e));
+      // The hold ends still looking up at the nameboard: bring the eyes down
+      // to the walk's gaze over its first stretch, rather than snapping them
+      // there on the first step, and let the stride's bob start gently.
+      const settle = smooth(u / 0.3);
+      if (settle < 1) look.lerpVectors(v.copy(doorLook).lerp(gaze.points[0], 0.3), look, settle);
       fov = 62 - 8 * e;
-      bob = 1 - e;
+      bob = (1 - e) * smooth(u / 0.15);
     } else {
       // Seated, or up and browsing an aisle.
       const p = play.current;
@@ -489,6 +496,7 @@ export default function StoreScene3D({ onExit, exitLabel = 'Leave' }: { onExit?:
         {/* Everything waits for its textures; Ready marks the walk-in able to start once they are in */}
         <Suspense fallback={null}>
         <Street time={state.time} door={door} />
+        <Weather dense={tier === 'high'} />
         <Shop />
         <PickRack play={play} interactive={idle} onPick={pick} />
         <Aisles browse={browse} here={seat === 'aisle' ? here : null} onPick={inspectTape} />

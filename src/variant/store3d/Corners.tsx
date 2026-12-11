@@ -126,12 +126,13 @@ function Cabinet({ playing, interactive, onPick }: { playing: boolean; interacti
       {[-1, 1].map((s) => (
         <TBox key={s} p={[x + s * 0.362, 1.0, back]} s={[0.006, 1.7, 0.5]} c="#b5615a" />
       ))}
-      {/* Screen bezel and the screen */}
-      <TBox p={[x, CABINET_SCREEN.y, z - 0.01]} s={[CABINET_SCREEN.w + 0.1, CABINET_SCREEN.h + 0.1, 0.02]} c={INK} />
+      {/* Screen bezel and the screen. The bezel stands 2 mm proud of the body and
+          the screen 4 mm proud of the bezel: coplanar faces z-fight and flicker. */}
+      <TBox p={[x, CABINET_SCREEN.y, z - 0.008]} s={[CABINET_SCREEN.w + 0.1, CABINET_SCREEN.h + 0.1, 0.02]} c={INK} />
       <mesh position={CABINET_SCREEN_POS} material={playing ? paint('#05061a') : glow('#ffffff', hover ? 1.25 : 1.0, T.screen)}>
         <planeGeometry args={[CABINET_SCREEN.w, CABINET_SCREEN.h]} />
       </mesh>
-      <mesh ref={blink} position={[x, CABINET_SCREEN.y - CABINET_SCREEN.h / 2 + 0.035, CABINET_SCREEN_POS[2] + 0.001]} material={glow('#05061a')}>
+      <mesh ref={blink} position={[x, CABINET_SCREEN.y - CABINET_SCREEN.h / 2 + 0.035, CABINET_SCREEN_POS[2] + 0.002]} material={glow('#05061a')}>
         <planeGeometry args={[CABINET_SCREEN.w * 0.8, 0.05]} />
       </mesh>
       {/* Marquee */}

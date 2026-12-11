@@ -17,6 +17,9 @@ import { SHOP } from './store-data';
 // rest of the room into shade); by night the street darkens and the shop runs
 // on its pendant lamps and the glow of the TV. Storms flash.
 
+/** Lightning, shared so the street's sky flashes with the room's lights (0 = none, 1 = strike). */
+export const lightning = { level: 0 };
+
 /** Where the sun shines from: front right, low, so it reaches deep through the window. */
 const SUN: [number, number, number] = [6, 7.5, 12];
 /** The pendant lamps: over the counter, down the aisles, and over the couch. */
@@ -87,6 +90,7 @@ export default function Lights({ shadows, dust }: { shadows: boolean; dust: numb
       }
     }
     f.level *= Math.pow(0.02, dt);
+    lightning.level = f.level;
     if (hemi.current) {
       const target = (day ? 1.6 : 0.3) * Math.max(open, 0.45) + f.level * 0.8;
       hemi.current.intensity += (target - hemi.current.intensity) * k;

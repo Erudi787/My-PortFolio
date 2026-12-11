@@ -1,10 +1,13 @@
 'use client';
 
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { TimeOfDay } from '@/scene-core/scene/scene-types';
+import type { TimeOfDay, Weather } from '@/scene-core/scene/scene-types';
+import { useScene } from '@/scene-core/scene/useScene';
+import { skyFor } from '@/scene-core/three/sky';
 import { usePbr } from '../cafe3d/pbr';
+import { lightning } from './Lights';
 import { DISPLAY, DOOR, FACADE_HEIGHT, HALF_W, SHOP, STREET } from './store-data';
 import { awning, doorCard, iconSign, paving, shopSign, shutter, valance, windows } from './store-textures';
 import { useSurface } from './surfaces';
@@ -18,8 +21,23 @@ const KERB = 0.12;
 const BRICK = 1.1;
 const BOARDS = 1.4;
 
-/** Sky dome: a painted gradient, dusk by day and deep violet by night. */
+/** Sky dome: a painted gradient, dusk by day and deep violet by night, greyed
+ * and dimmed by the weather and lit by lightning. */
 function Sky({ time }: { time: TimeOfDay }) {
+  const { state } = useScene();
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const mat = useRef<THREE.MeshBasicMaterial>(null);
+  const grey = useMemo(() => new THREE.Color(), []);
+  const tint = useMemo(() => new THREE.Color(), []);
+  useFrame((_, dt) => {
+    if (!mat.current) return;
+    const sk = skyFor(stateRef.current);
+    const k = 1 - Math.pow(0.002, Math.min(dt, 0.1));
+    grey.set('#ffffff').lerp(tint.set(sk.night ? '#3a3f4a' : '#9aa1aa'), sk.grey).multiplyScalar(1 - sk.dim);
+    mat.current.color.lerp(grey, k);
+    if (lightning.level > 0.02) mat.current.color.lerp(tint.set('#ffffff'), lightning.level * 0.6);
+  });
   const map = useMemo(() => {
     const c = document.createElement('canvas');
     c.width = 4;
@@ -47,9 +65,30 @@ function Sky({ time }: { time: TimeOfDay }) {
   return (
     <mesh>
       <sphereGeometry args={[90, 24, 16]} />
-      <meshBasicMaterial map={map} side={THREE.BackSide} depthWrite={false} fog={false} />
+      <meshBasicMaterial ref={mat} map={map} side={THREE.BackSide} depthWrite={false} fog={false} />
     </mesh>
   );
+}
+
+/**
+ * Rain darkens the pavement and road and makes them glossy, so the lamps and
+ * the shop's windows shine in them; snow lays a pale dusting over both.
+ */
+function useGround(weather: Weather, pave: THREE.MeshStandardMaterial, road: THREE.MeshStandardMaterial) {
+  useEffect(() => {
+    const wet = weather === 'rain' || weather === 'storm';
+    const snow = weather === 'snow';
+    const set = (m: THREE.MeshStandardMaterial, dry: string) => {
+      const c = new THREE.Color(dry);
+      if (wet) c.multiplyScalar(0.62);
+      if (snow) c.lerp(new THREE.Color('#eef2f6'), 0.55).multiplyScalar(1.15);
+      m.color.copy(c);
+      m.roughness = wet ? 0.32 : snow ? 0.85 : 1;
+      m.metalness = wet ? 0.1 : 0;
+    };
+    set(pave, '#f2ece2');
+    set(road, '#9a9aa0');
+  }, [weather, pave, road]);
 }
 
 /** The glass door: hinged on its left edge, it swings into the shop as `open` goes 0 → 1. */
@@ -207,6 +246,8 @@ export default function Street({ time, door }: { time: TimeOfDay; door: React.Re
     () => new THREE.MeshStandardMaterial({ map: T.pave, normalMap: grain.normalMap, roughnessMap: grain.roughnessMap, color: '#f2ece2' }),
     [T.pave, grain],
   );
+  const { state: scene } = useScene();
+  useGround(scene.weather, pave, M.road);
   const flats = useMemo(() => new THREE.MeshStandardMaterial({ map: T.flats, alphaTest: 0.5, roughness: 0.6 }), [T.flats]);
   const canvas = useMemo(() => new THREE.MeshStandardMaterial({ map: T.awning, roughness: 0.9 }), [T.awning]);
   const frill = useMemo(() => {

@@ -5,7 +5,9 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CATEGORY_ORDER } from '@/scene-core/content/catalog';
 import { vocab } from '@/variant/vocab';
-import { COUCH, DISPLAY, HALF_W, SHOP, TV } from './store-data';
+import { BACK_WINDOW, COUCH, DISPLAY, HALF_W, SHOP, TV } from './store-data';
+import BackWindow from './BackWindow';
+import Seasonal from './Seasonal';
 import { aisleSign, neonText, poster, rug, tvBadge, vcrClock } from './store-textures';
 import { useSurface } from './surfaces';
 import Prop, { MODELS } from '../cafe3d/Prop';
@@ -270,6 +272,7 @@ export default function Shop() {
   const M = {
     floor: useSurface('floor', [3, 3.5], { color: '#f0d2ae' }),
     plaster: useSurface('wall', [3, 1.2], { color: '#f3dcb4', bright: 1.45 }),
+    backWall: useSurface('wall', [1, 1], { color: '#f3dcb4', bright: 1.45 }),
     ceiling: useSurface('wall', [3, 3], { color: '#f6e8cc', bright: 1.5 }),
     wainscot: useSurface('beam', [8, 1], { color: '#a9c2b0', bright: 1.6, rotation: Math.PI / 2 }),
     beam: useSurface('floor', [0.4, 4], { color: '#8a6040', rotation: Math.PI / 2 }),
@@ -293,7 +296,22 @@ export default function Shop() {
           <TBox p={[s * (W - 0.03), 0.05, -D / 2]} s={[0.06, 0.1, D]} mat={M.beam} />
         </group>
       ))}
-      <TBox cast p={[0, H / 2, -D - 0.1]} s={[SHOP.width + 0.4, H, 0.2]} mat={M.plaster} />
+      {/* Back wall, around the high window over the TV (world-mapped so the plaster runs on unbroken) */}
+      {(() => {
+        const { x0, x1, y0, y1 } = BACK_WINDOW;
+        const L = -W - 0.2;
+        const R = W + 0.2;
+        const z = -D - 0.1;
+        return (
+          <>
+            <TBox cast p={[(L + x0) / 2, H / 2, z]} s={[x0 - L, H, 0.2]} mat={M.backWall} tile={2.5} />
+            <TBox cast p={[(x1 + R) / 2, H / 2, z]} s={[R - x1, H, 0.2]} mat={M.backWall} tile={2.5} />
+            <TBox cast p={[(x0 + x1) / 2, y0 / 2, z]} s={[x1 - x0, y0, 0.2]} mat={M.backWall} tile={2.5} />
+            <TBox cast p={[(x0 + x1) / 2, (y1 + H) / 2, z]} s={[x1 - x0, H - y1, 0.2]} mat={M.backWall} tile={2.5} />
+          </>
+        );
+      })()}
+      <BackWindow />
       <TBox p={[0, 0.5, -D + 0.02]} s={[SHOP.width, 1.0, 0.04]} mat={M.wainscot} />
       <TBox p={[0, 1.01, -D + 0.04]} s={[SHOP.width, 0.04, 0.05]} mat={M.beam} />
       <TBox cast p={[0, H + 0.05, -D / 2]} s={[SHOP.width + 0.4, 0.1, D + 0.2]} mat={M.ceiling} />
@@ -336,8 +354,9 @@ export default function Shop() {
         <planeGeometry args={[0.3, 0.05]} />
       </mesh>
       <TvCorner clock={T.clock} wood={M.wood} badge={T.badge} />
-      {/* The clock over the TV, always a little slow */}
-      <Prop url={STORE_MODELS.clock} height={0.36} position={[TV[0], 2.35, -D + 0.01]} shadows={false} />
+      <Seasonal />
+      {/* The clock beside the TV (the back window is over it), always a little slow */}
+      <Prop url={STORE_MODELS.clock} height={0.32} position={[-1.1, 2.02, -D + 0.01]} shadows={false} />
       {/* Stock still in its boxes, stacked in the front corner */}
       <Prop url={STORE_MODELS.box} height={0.34} position={[W - 0.38, 0, -1.4]} rotation={[0, 0.2, 0]} cast={false} />
       <Prop url={STORE_MODELS.box} height={0.34} position={[W - 0.36, 0.34, -1.42]} rotation={[0, -0.25, 0]} cast={false} />

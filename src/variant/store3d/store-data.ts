@@ -12,6 +12,14 @@ export const HALF_W = SHOP.width / 2;
 export const DOOR = { x0: -1.75, x1: -0.75, height: 2.25 } as const;
 /** Display window in the front wall (x range, sill and head heights). */
 export const DISPLAY = { x0: -0.2, x1: 3.0, sill: 0.55, head: 2.55 } as const;
+/**
+ * A high window in the back wall over the TV, onto the alley behind the shop:
+ * the one view of the weather from the couch (seated, the frame's top edge
+ * meets the back wall at about y 2.43).
+ */
+export const BACK_WINDOW = { x0: -2.5, x1: -1.5, y0: 1.72, y1: 2.3 } as const;
+/** The building across the alley, facing the back window. */
+export const ALLEY_WALL_Z = -10.6;
 /** Upper storey of the building (the shop is the ground floor). */
 export const FACADE_HEIGHT = 7.2;
 
