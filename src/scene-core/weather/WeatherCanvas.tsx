@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { useScene } from '../scene/useScene';
 import { PARTICLE_CAP, particleMode, type ParticleMode } from './particle-mode';
+import { BLOSSOM_COLORS, drawShape, LEAF_COLORS, LEAF_SHAPES } from './shapes';
 
 interface P {
   x: number;
@@ -11,17 +12,28 @@ interface P {
   vy: number;
   r: number;
   phase: number;
+  /** Blossom and leaves: which colour and leaf, a spin rate and a flip rate. */
+  pick: number;
+  spin: number;
+  flip: number;
 }
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
 function spawn(mode: ParticleMode, w: number, h: number, anywhere: boolean): P {
-  const base = { x: rand(0, w), y: anywhere ? rand(0, h) : -10, phase: rand(0, Math.PI * 2) };
+  const base = {
+    x: rand(0, w),
+    y: anywhere ? rand(0, h) : -20,
+    phase: rand(0, Math.PI * 2),
+    pick: Math.floor(rand(0, 60)),
+    spin: rand(-0.04, 0.04),
+    flip: rand(0.02, 0.06),
+  };
   switch (mode) {
     case 'rain': return { ...base, vx: -1.5, vy: rand(12, 18), r: rand(8, 16) };
     case 'snow': return { ...base, vx: rand(-0.3, 0.3), vy: rand(0.6, 1.6), r: rand(1, 3) };
-    case 'petals': return { ...base, vx: rand(0.3, 1), vy: rand(0.6, 1.3), r: rand(3, 5) };
-    case 'leaves': return { ...base, vx: rand(-0.8, 0.8), vy: rand(0.8, 1.8), r: rand(4, 7) };
+    case 'petals': return { ...base, vx: rand(0.3, 1), vy: rand(0.6, 1.3), r: rand(12, 18) };
+    case 'leaves': return { ...base, vx: rand(-0.8, 0.8), vy: rand(0.8, 1.8), r: rand(16, 26) };
     case 'fireflies': return { ...base, y: rand(0, h), vx: rand(-0.3, 0.3), vy: rand(-0.3, 0.3), r: rand(1.5, 3) };
     default: return { ...base, vx: 0, vy: 0, r: 0 };
   }
@@ -76,7 +88,7 @@ export default function WeatherCanvas({ className = '' }: { className?: string }
     // palette they would otherwise draw as dark specks.
     const rainColor = 'rgba(225, 238, 255, 0.6)';
     const snowColor = 'rgba(255, 255, 255, 0.9)';
-    const accent = hsl('--primary', 0.85);
+    const night = state.time === 'night';
 
     const step = (now: number) => {
       raf = requestAnimationFrame(step);
@@ -93,7 +105,7 @@ export default function WeatherCanvas({ className = '' }: { className?: string }
           p.vy = Math.max(-0.5, Math.min(0.5, p.vy));
           if (p.x < 0) p.x = w; else if (p.x > w) p.x = 0;
           if (p.y < 0) p.y = h; else if (p.y > h) p.y = 0;
-        } else if (p.y > h + 10 || p.x > w + 10 || p.x < -10) {
+        } else if (p.y > h + 20 || p.x > w + 20 || p.x < -20) {
           Object.assign(p, spawn(mode, w, h, false));
         }
         if (mode === 'rain') {
@@ -114,10 +126,16 @@ export default function WeatherCanvas({ className = '' }: { className?: string }
           ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
           ctx.fill();
         } else {
-          ctx.fillStyle = accent;
-          ctx.beginPath();
-          ctx.ellipse(p.x, p.y, p.r, p.r * 0.6, p.phase, 0, Math.PI * 2);
-          ctx.fill();
+          // A blossom or a leaf, turning as it falls and flipping face to face.
+          const blossom = mode === 'petals';
+          const pal = blossom ? BLOSSOM_COLORS : LEAF_COLORS;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.phase * 0.6 + now * p.spin * 0.06);
+          ctx.scale(Math.max(0.15, Math.abs(Math.cos(now * p.flip * 0.05 + p.pick))), 1);
+          ctx.globalAlpha = night ? 0.7 : 0.92;
+          drawShape(ctx, blossom ? 'blossom' : LEAF_SHAPES[p.pick % LEAF_SHAPES.length], p.r, pal[p.pick % pal.length], blossom ? '#c45a7c' : 'rgba(80,45,20,0.5)');
+          ctx.restore();
         }
       }
       if (storm) {

@@ -165,8 +165,9 @@ export function TvCorner({ clock, wood, badge }: { clock: THREE.Texture; wood: T
       </group>
       {/* A crate for a side table, the boombox on it */}
       <group position={[-HALF_W + 0.3, 0, COUCH[1] + 0.1]} rotation={[0, Math.PI / 2, 0]}>
-        <Prop url={STORE_MODELS.crate} height={0.42} fit={0.62} cast={false} />
-        <Prop url={STORE_MODELS.boombox} height={0.26} position={[0, 0.42, 0]} rotation={[0, 0.15, 0]} cast={false} />
+        {/* the crate model is about 2.4 times as long as it is tall: 0.9 m long puts its top at 0.38 m */}
+        <Prop url={STORE_MODELS.crate} height={0.38} fit={0.9} cast={false} />
+        <Prop url={STORE_MODELS.boombox} height={0.26} position={[0, 0.38, 0]} rotation={[0, 0.15, 0]} cast={false} />
       </group>
       {/* Low table */}
       <group position={[TV[0], 0, -6.4]}>

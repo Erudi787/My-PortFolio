@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Expand, ExternalLink, FastForward, Github, Rewind, Square } from 'lucide-react';
 import Lightbox from 'yet-another-react-lightbox';
 import { catalog, CATEGORY_ORDER, shortTitle } from '@/scene-core/content/catalog';
@@ -15,6 +15,8 @@ import { type AisleId, PICKS, type SectionId, type StopId } from './store-data';
 
 const PHOSPHOR = '#f3e6cc';
 const AMBER = '#ffc857';
+const EJECT = '#d23b2e';
+const EJECT_EDGE = '#ff8a7a';
 const ROSE = '#f0937a';
 const SAGE = '#9ed6c4';
 const OSD_TINT = '#ffb86b';
@@ -33,15 +35,24 @@ const CSS = `
 /** Every project tape, in the order the projects screen lists them. */
 const PROJECT_ORDER = CATEGORY_ORDER.flatMap((c) => catalog.projects.filter((p) => p.category === c));
 
-function useCounter(key: string) {
+/**
+ * The VCR's running time, restarting with each section. Its own component, so
+ * the tick re-renders only the counter and not the page on the screen (which
+ * would also send the picture viewer back to its first picture every second).
+ */
+function Counter({ run, className, style }: { run: string; className: string; style: CSSProperties }) {
   const [s, setS] = useState(0);
   useEffect(() => {
     setS(0);
     const id = window.setInterval(() => setS((v) => v + 1), 1000);
     return () => window.clearInterval(id);
-  }, [key]);
+  }, [run]);
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `0:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
+  return (
+    <span className={className} style={style} aria-hidden="true">
+      0:{pad(Math.floor(s / 60) % 60)}:{pad(s % 60)}
+    </span>
+  );
 }
 
 function Heading({ kicker, children }: { kicker: string; children: ReactNode }) {
@@ -125,13 +136,19 @@ function SkillsScreen() {
 function ProjectDetail({ slug, onBack }: { slug: string; onBack: () => void }) {
   const [viewing, setViewing] = useState<number | null>(null);
   const p = projectsData.find((x) => x.slug === slug);
+  // Every picture of the project, for the full-size viewer: the main one, then
+  // the screens. Memoised: the viewer goes back to its starting picture
+  // whenever it is handed a new slides array.
+  const shots = useMemo(() => {
+    if (!p) return [];
+    const t = shortTitle(p.title);
+    return [
+      ...(p.imageUrl ? [{ src: p.imageUrl, alt: `${t}, main screen`, title: undefined as string | undefined }] : []),
+      ...(p.carouselImages ?? []).filter((c) => c.src !== p.imageUrl).map((c) => ({ src: c.src, alt: c.alt, title: c.caption })),
+    ];
+  }, [p]);
   if (!p) return null;
   const title = shortTitle(p.title);
-  // Every picture of the project, for the full-size viewer: the main one, then the screens.
-  const shots = [
-    ...(p.imageUrl ? [{ src: p.imageUrl, alt: `${title}, main screen`, caption: undefined as string | undefined }] : []),
-    ...(p.carouselImages ?? []).filter((c) => c.src !== p.imageUrl),
-  ];
   const view = (src: string) => setViewing(Math.max(0, shots.findIndex((x) => x.src === src)));
   const zoom = 'group relative block w-full cursor-zoom-in overflow-hidden rounded-sm border focus-visible:outline-2 focus-visible:outline-offset-2';
   const frame = { borderColor: 'rgba(243,230,204,0.25)' };
@@ -217,7 +234,7 @@ function ProjectDetail({ slug, onBack }: { slug: string; onBack: () => void }) {
         </div>
       )}
       {viewing !== null && (
-        <Lightbox open close={() => setViewing(null)} index={viewing} slides={shots.map((x) => ({ src: x.src, alt: x.alt, title: x.caption }))} styles={{ root: { zIndex: 120 } }} />
+        <Lightbox open close={() => setViewing(null)} index={viewing} on={{ view: ({ index }) => setViewing(index) }} slides={shots} styles={{ root: { zIndex: 120 } }} />
       )}
     </article>
   );
@@ -347,7 +364,6 @@ export default function Crt({
   const at = tapes.findIndex((t) => t.key === (only ? project : section));
   const prev = at > 0 ? tapes[at - 1] : null;
   const next = at < tapes.length - 1 ? tapes[at + 1] : null;
-  const counter = useCounter(section);
 
   useEffect(() => {
     body.current?.scrollTo({ top: 0 });
@@ -414,10 +430,11 @@ export default function Crt({
             {prev && <span className="sr-only sm:not-sr-only sm:opacity-70">· {prev.label}</span>}
             {!prev && <span className="sr-only">No earlier tape</span>}
           </button>
-          <button type="button" onClick={onEject} className={btn} style={{ color: AMBER }}>
-            <Square size={13} aria-hidden="true" /> Eject
+          {/* Red, so the way out is the first thing found */}
+          <button type="button" onClick={onEject} className={`${btn} !opacity-100`} style={{ color: '#fff', background: EJECT, boxShadow: `0 0 0 1px ${EJECT_EDGE}, 0 0 14px rgba(226,74,58,0.45)` }}>
+            <Square size={13} aria-hidden="true" fill="currentColor" /> Eject
           </button>
-          <span className={`${OSD} hidden text-xs sm:inline`} style={{ color: OSD_TINT }} aria-hidden="true">{counter}</span>
+          <Counter run={section} className={`${OSD} hidden text-xs sm:inline`} style={{ color: OSD_TINT }} />
           <button type="button" disabled={!next} onClick={() => next?.play()} className={btn} style={{ color: PHOSPHOR }}>
             {next && <span className="sr-only sm:not-sr-only sm:opacity-70">{next.label} ·</span>}
             {!next && <span className="sr-only">No later tape</span>}

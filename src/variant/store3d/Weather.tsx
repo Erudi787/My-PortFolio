@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useScene } from '@/scene-core/scene/useScene';
+import FallingShapes, { type FallControl } from '@/scene-core/three/FallingShapes';
 import { skyFor } from '@/scene-core/three/sky';
 import type { Season } from '@/scene-core/scene/scene-types';
 import { mulberry32 } from '../cafe3d/room-data';
@@ -117,6 +118,10 @@ function Fall({ v, counts, outside, street = false, rainOpacity = 0.55, nightRai
     return { n: nDrift, base, g, tex: sprite(true) };
   }, [v, nDrift, street]);
 
+  // Blossom and leaves fall as tumbling shapes; the drift points are for fireflies and flurries.
+  const shapes = useMemo(() => field(v, nDrift, 19, street ? (x, z) => streetBlocked(x, z, true) : undefined), [v, nDrift, street]);
+  const fallCtl = useRef<FallControl>({ kind: null, dim: 0 });
+
   useFrame((s, dt) => {
     const st = stateRef.current;
     const sk = skyFor(st);
@@ -162,7 +167,10 @@ function Fall({ v, counts, outside, street = false, rainOpacity = 0.55, nightRai
 
     const d = DRIFT[st.season];
     const fair = !wet && st.weather !== 'snow';
-    const showDrift = fair && here && (!d.nightOnly || sk.night);
+    const shaped = st.season === 'spring' ? 'blossom' : st.season === 'autumn' ? 'leaves' : null;
+    fallCtl.current.kind = fair && here ? shaped : null;
+    fallCtl.current.dim = sk.night ? 0.55 : 0;
+    const showDrift = fair && here && !shaped && (!d.nightOnly || sk.night);
     if (driftRef.current && driftMat.current) {
       driftRef.current.visible = showDrift;
       if (showDrift) {
@@ -206,6 +214,7 @@ function Fall({ v, counts, outside, street = false, rainOpacity = 0.55, nightRai
       <points ref={driftRef} geometry={drift.g} visible={false} frustumCulled={false}>
         <pointsMaterial ref={driftMat} map={drift.tex} size={0.12} sizeAttenuation transparent alphaTest={0.02} depthWrite={false} />
       </points>
+      <FallingShapes base={shapes} y0={v.y0} span={span} size={0.14} fall={0.55} sway={0.8} control={fallCtl} />
     </group>
   );
 }

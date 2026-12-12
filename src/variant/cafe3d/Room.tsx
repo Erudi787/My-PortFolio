@@ -6,6 +6,7 @@ import { MeshReflectorMaterial, RoundedBox, SpotLight } from '@react-three/drei'
 import * as THREE from 'three';
 import { useScene } from '@/scene-core/scene/useScene';
 import type { Tier } from '@/scene-core/three/capability';
+import { precompile } from '@/scene-core/three/precompile';
 import { skyFor } from '@/scene-core/three/sky';
 import { ambience } from '@/scene-core/audio/AmbienceEngine';
 import { vocab } from '@/variant/vocab';
@@ -261,14 +262,26 @@ export default function Room({
    */
   archRight?: { z0: number; z1: number; h: number };
 }) {
-  // Runs once everything inside has resolved (models and textures suspend until loaded).
+  // Runs once everything inside has resolved (models and textures suspend until
+  // loaded). Every shader is compiled before the room reports ready, so the
+  // walk-in never stops to compile one as it comes into view.
   const gl = useThree((st) => st.gl);
+  const scene = useThree((st) => st.scene);
+  const camera = useThree((st) => st.camera);
+  const readyRef = useRef(onReady);
+  readyRef.current = onReady;
   useEffect(() => {
     // The room is static: draw its shadows once rather than every frame.
     gl.shadowMap.autoUpdate = false;
     gl.shadowMap.needsUpdate = true;
-    onReady?.();
-  }, [onReady, gl]);
+    let live = true;
+    precompile(gl, scene, camera, scene).then(() => {
+      if (live) readyRef.current?.();
+    });
+    return () => {
+      live = false;
+    };
+  }, [gl, scene, camera]);
   const { state } = useScene();
   const sky = skyFor(state);
   const skyRef = useRef(sky);

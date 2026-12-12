@@ -75,8 +75,8 @@ export function Cup({
         <circleGeometry args={[0.04, 24]} />
         <meshStandardMaterial color="#3a2214" roughness={0.3} />
       </mesh>}
-      {/* handle */}
-      <mesh position={[0.05, 0.045, 0]} rotation={[0, 0, Math.PI / 2]} material={glaze}>
+      {/* handle: the half ring opens toward the cup, its ends against the wall */}
+      <mesh position={[0.041, 0.045, 0]} rotation={[0, 0, -Math.PI / 2]} material={glaze}>
         <torusGeometry args={[0.016, 0.005, 8, 16, Math.PI]} />
       </mesh>
       {steam && <Steam position={[0, 0.08, 0]} count={36} height={0.3} size={0.11} />}

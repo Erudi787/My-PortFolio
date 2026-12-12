@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef } from 'react';
+import { createContext, type MutableRefObject, useContext, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { Cup, useStudioEnv } from './Espresso';
@@ -18,6 +18,21 @@ import { paperSlip } from './textures';
 // At 0 only the base is there (an empty cup, a bare board, a folded napkin);
 // without `build` the order is finished.
 type Build = React.RefObject<number> | undefined;
+
+/**
+ * The server's free hand while they finish an order at your table: where it
+ * reaches this frame (the pitcher's handle, a pastry on its way to the board),
+ * and where their tray is. Only the order being served at the table has it;
+ * elsewhere (the pass, your own hands, the table between orders) things move
+ * on their own as before.
+ */
+interface Hand {
+  tray: THREE.Vector3;
+  reach: THREE.Vector3;
+  on: boolean;
+}
+const HandCtx = createContext<MutableRefObject<Hand> | null>(null);
+const tmp = new THREE.Vector3();
 
 const clamp01 = (x: number) => Math.min(Math.max(x, 0), 1);
 const seg = (b: number, from: number, to: number) => clamp01((b - from) / (to - from));
@@ -42,15 +57,44 @@ function Board({ w, d }: { w: number; d: number }) {
   );
 }
 
-/** Set down from above by hand, between `from` and `to`. */
-function Drop({ build, from, to, children }: { build: Build; from: number; to: number; children: React.ReactNode }) {
+/**
+ * Set down at `at` between `from` and `to`. With the server's hand (at your
+ * table) it waits on their tray and is carried over; otherwise it is lowered
+ * into place.
+ */
+function Drop({ build, from, to, at, children }: { build: Build; from: number; to: number; at: [number, number, number]; children: React.ReactNode }) {
   const g = useRef<THREE.Group>(null);
+  const hand = useContext(HandCtx);
+  const home = useMemo(() => new THREE.Vector3(...at), [at]);
+  const onTray = useMemo(() => new THREE.Vector3(), []);
   useFrame(() => {
     const o = g.current;
     if (!o) return;
     const e = seg(build?.current ?? 1, from, to);
+    const h = hand?.current;
+    if (h && o.parent && e < 1) {
+      // The tray, in the board's own frame (a little spread so they don't stack).
+      o.parent.updateWorldMatrix(true, false);
+      onTray.copy(h.tray);
+      o.parent.worldToLocal(onTray);
+      onTray.x += at[0] * 0.45;
+      onTray.z += at[2] * 0.45;
+      onTray.y += 0.012;
+      const k = ease(e);
+      o.visible = true;
+      o.position.lerpVectors(onTray, home, k);
+      o.position.y += Math.sin(k * Math.PI) * 0.08;
+      o.rotation.y = (1 - k) * 0.5;
+      if (e > 0) {
+        o.getWorldPosition(h.reach);
+        h.reach.y += 0.03;
+        h.on = true;
+      }
+      return;
+    }
     o.visible = e > 0;
-    o.position.y = (1 - ease(e)) * 0.14;
+    o.position.copy(home);
+    o.position.y += (1 - ease(e)) * 0.14;
     o.rotation.y = (1 - ease(e)) * 0.5;
   });
   return <group ref={g}>{children}</group>;
@@ -88,6 +132,7 @@ const cupRadius = (y: number) => (y < 0.038 ? 0.03 + ((y - 0.014) / 0.024) * 0.0
 /** A cup filled from a small pitcher between `from` and `to`, then it steams. */
 function BrewCup({ position, rotation = 0, scale = 1, steam = false, build, from, to }: { position: [number, number, number]; rotation?: number; scale?: number; steam?: boolean; build: Build; from: number; to: number }) {
   const env = useStudioEnv();
+  const hand = useContext(HandCtx);
   const coffee = useRef<THREE.Mesh>(null);
   const stream = useRef<THREE.Mesh>(null);
   const pitcher = useRef<THREE.Group>(null);
@@ -120,6 +165,12 @@ function BrewCup({ position, rotation = 0, scale = 1, steam = false, build, from
       // Pivot on the rim: upright and higher on the way in, tipped over the cup to pour.
       pitcher.current.position.y = SPOUT + (1 - near) * 0.12;
       pitcher.current.rotation.z = 0.3 + 1.57 * near;
+      // At your table the server holds it, by its handle.
+      const h = hand?.current;
+      if (h && near > 0.01) {
+        pitcher.current.localToWorld(h.reach.set(0.054, -0.04, 0));
+        h.on = true;
+      }
     }
     if (wisp.current) wisp.current.visible = f >= 1;
   });
@@ -182,14 +233,14 @@ export function OrderItem({ section, build }: { section: SectionId; build?: Buil
       return (
         <group rotation={[0, 0.35, 0]}>
           <Board w={0.4} d={0.18} />
-          <Drop build={build} from={0.05} to={0.38}>
-            <Prop url={MODELS.croissant} height={0.06} fit={0.13} position={[-0.115, 0.02, 0]} rotation={[0, 0.6, 0]} shadows={false} />
+          <Drop build={build} from={0.05} to={0.38} at={[-0.115, 0.02, 0]}>
+            <Prop url={MODELS.croissant} height={0.06} fit={0.13} rotation={[0, 0.6, 0]} shadows={false} />
           </Drop>
-          <Drop build={build} from={0.35} to={0.68}>
-            <Prop url={MODELS.croissant} height={0.06} fit={0.13} position={[0.0, 0.02, 0.01]} rotation={[0, 2.1, 0]} shadows={false} />
+          <Drop build={build} from={0.35} to={0.68} at={[0.0, 0.02, 0.01]}>
+            <Prop url={MODELS.croissant} height={0.06} fit={0.13} rotation={[0, 2.1, 0]} shadows={false} />
           </Drop>
-          <Drop build={build} from={0.65} to={0.98}>
-            <Prop url={MODELS.buns} height={0.07} fit={0.12} position={[0.12, 0.02, 0]} shadows={false} />
+          <Drop build={build} from={0.65} to={0.98} at={[0.12, 0.02, 0]}>
+            <Prop url={MODELS.buns} height={0.07} fit={0.12} shadows={false} />
           </Drop>
         </group>
       );
@@ -280,6 +331,57 @@ const smooth = (x: number) => {
   return c * c * (3 - 2 * c);
 };
 
+/**
+ * The server's arm, from the shoulder nearer the work to wherever their hand is
+ * this frame (pouring, or carrying a pastry over). Drawn in world space; it
+ * lives inside the moving order so it runs after the order has said where the
+ * hand is, then clears it for the next frame.
+ */
+function ReachingArm({ hand, server }: { hand: MutableRefObject<Hand>; server: React.RefObject<THREE.Group | null> }) {
+  const arm = useRef<THREE.Mesh>(null);
+  const palm = useRef<THREE.Mesh>(null);
+  const v = useMemo(() => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), mid: new THREE.Vector3(), dir: new THREE.Vector3(), q: new THREE.Quaternion(), pq: new THREE.Quaternion(), up: new THREE.Vector3(0, 1, 0) }), []);
+  const skin = useMemo(() => new THREE.MeshStandardMaterial({ color: '#a8775a', roughness: 0.65 }), []);
+  const sleeve = useMemo(() => new THREE.MeshStandardMaterial({ color: '#e6dccb', roughness: 0.8 }), []);
+  useFrame(() => {
+    const h = hand.current;
+    const s = server.current;
+    const m = arm.current;
+    const p = palm.current;
+    if (!m || !p) return;
+    const on = h.on && !!s?.visible;
+    h.on = false;
+    m.visible = p.visible = on;
+    if (!on || !s || !m.parent) return;
+    // The nearer shoulder.
+    s.updateMatrixWorld();
+    v.a.set(0.19, 1.34, 0.04).applyMatrix4(s.matrixWorld);
+    v.b.set(-0.19, 1.34, 0.04).applyMatrix4(s.matrixWorld);
+    const shoulder = v.a.distanceToSquared(h.reach) < v.b.distanceToSquared(h.reach) ? v.a : v.b;
+    v.dir.subVectors(h.reach, shoulder);
+    const len = Math.max(v.dir.length(), 0.05);
+    v.mid.copy(shoulder).addScaledVector(v.dir, 0.5);
+    v.q.setFromUnitVectors(v.up, v.dir.normalize());
+    // Into the parent's frame (the order moves; the arm is placed in world terms).
+    m.parent.updateWorldMatrix(true, false);
+    m.parent.getWorldQuaternion(v.pq).invert();
+    m.position.copy(m.parent.worldToLocal(tmp.copy(v.mid)));
+    m.quaternion.copy(v.pq).multiply(v.q);
+    m.scale.set(1, len, 1);
+    p.position.copy(m.parent.worldToLocal(tmp.copy(h.reach)));
+  });
+  return (
+    <>
+      <mesh ref={arm} visible={false} material={sleeve}>
+        <cylinderGeometry args={[0.04, 0.034, 1, 10]} />
+      </mesh>
+      <mesh ref={palm} visible={false} material={skin}>
+        <sphereGeometry args={[0.035, 12, 10]} />
+      </mesh>
+    </>
+  );
+}
+
 /** Your first order, carried back from the bar in front of you. */
 function InHands({ section }: { section: SectionId }) {
   const { camera } = useThree();
@@ -339,6 +441,7 @@ export default function Delivery({
   const done = useRef(false);
   const current = useRef<SectionId | null>(null);
   const walk = useRef(0);
+  const hand = useRef<Hand>({ tray: new THREE.Vector3(), reach: new THREE.Vector3(), on: false });
   const server = useRef<THREE.Group>(null);
   const carried = useRef<THREE.Group>(null);
   const onTable = useRef<THREE.Group>(null);
@@ -400,6 +503,9 @@ export default function Delivery({
     }
     walk.current = walking;
     s.position.y = walking ? Math.abs(Math.sin(k * 7)) * 0.02 : 0;
+    // Where the tray is this frame, for the hand that finishes the order.
+    s.updateMatrixWorld();
+    hand.current.tray.set(0, 1.075, 0.36).applyMatrix4(s.matrixWorld);
 
     // The old order is cleared when the new one arrives; the new one travels
     // from the tray to the table.
@@ -445,7 +551,11 @@ export default function Delivery({
       </group>
       {ordering && (
         <group ref={carried} visible={false}>
-          <OrderItem section={ordering} build={tableBuild} />
+          <HandCtx.Provider value={hand}>
+            <OrderItem section={ordering} build={tableBuild} />
+          </HandCtx.Provider>
+          {/* After the order, so it draws where the hand reached this frame */}
+          <ReachingArm hand={hand} server={server} />
         </group>
       )}
       {served && !carrying && (

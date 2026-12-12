@@ -297,3 +297,15 @@ html[data-time='night'] .rent2d-room { filter: brightness(0.82) saturate(0.95); 
   .rent-arch-bulbs { animation: none; }
   .rent2d-tape, .rent2d-room { transition: none; }
 }
+
+/* A tape on its way from the shelf into the set (Play). */
+.rent2d-flight {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  border-radius: 3px;
+  background: #2a1d16 center / cover no-repeat;
+  border: 2px solid #1a120d;
+  box-shadow: 0 10px 24px rgb(0 0 0 / 0.5);
+  transform-origin: center;
+}

@@ -15,10 +15,10 @@ import SoundToggle from '@/scene-core/audio/SoundToggle';
 import { useSoundOn } from '@/scene-core/audio/sound-pref';
 import { catalog } from '@/scene-core/content/catalog';
 import { vocab } from '@/variant/vocab';
-import { ARCH, CORNER_STATIONS } from '../hybrid3d/corner-data';
-import RentalCorner, { AnnexStandIn, TvDeck } from '../hybrid3d/RentalCorner';
+import { ARCH, CORNER_STATIONS, CORNER_VCR } from '../hybrid3d/corner-data';
+import RentalCorner, { AnnexStandIn, CornerLights, TvDeck } from '../hybrid3d/RentalCorner';
 import AisleUi from '../store3d/AisleUi';
-import type { Browse } from '../store3d/Aisles';
+import { type Browse, INSERT_SECONDS } from '../store3d/Aisles';
 import Crt from '../store3d/Crt';
 import type { Play } from '../store3d/PlayDeck';
 import { type AisleId, LOAD } from '../store3d/store-data';
@@ -319,7 +319,7 @@ export default function CafeScene3D({
 }) {
   const stations = useMemo<StationTable>(() => (hybrid ? { ...STATIONS, ...CORNER_STATIONS } : STATIONS), [hybrid]);
   // The rental corner: the tape in your hands, the genre on the panel, and the TV.
-  const browse = useRef<Browse>({ inspect: null, t: 0 });
+  const browse = useRef<Browse>({ inspect: null, t: 0, vcr: CORNER_VCR, insert: 0 });
   const play = useRef<Play>({ phase: 'idle', t: 0, section: null });
   const [inspect, setInspect] = useState<string | null>(null);
   const [genre, setGenre] = useState<AisleId>('client');
@@ -335,6 +335,7 @@ export default function CafeScene3D({
     window.clearTimeout(tvTimer.current);
     if (play.current.phase === 'watching') ambience.crt(false);
     Object.assign(play.current, { phase: 'idle', t: 0 });
+    browse.current.insert = 0;
     setTv('off');
   };
   // ?t0=<seconds> starts the walk-in part-way (handy for reviewing a view mid-aisle).
@@ -484,14 +485,18 @@ export default function CafeScene3D({
     if (at === 'arcade') setArcadeOpen(true);
     if (at === 'jukebox') setJukeboxOpen(true);
     if (at === 'couch') {
-      // The tape goes in (clunk), snow on the tube, then the picture.
-      ambience.clunk();
-      Object.assign(play.current, { phase: 'loading', t: LOAD.insert - 0.15 });
+      // The tape goes from your hands into the deck (clunk as it seats), snow
+      // on the tube, then the picture.
+      browse.current.insert = 1;
       tvTimer.current = window.setTimeout(() => {
-        Object.assign(play.current, { phase: 'watching', t: 0 });
-        ambience.crt(true);
-        setTv('on');
-      }, 750);
+        ambience.clunk();
+        Object.assign(play.current, { phase: 'loading', t: LOAD.insert - 0.15 });
+        tvTimer.current = window.setTimeout(() => {
+          Object.assign(play.current, { phase: 'watching', t: 0 });
+          ambience.crt(true);
+          setTv('on');
+        }, 750);
+      }, INSERT_SECONDS * 1000);
     }
     if (at === 'seat' && queued.current) {
       const q = queued.current;
@@ -605,6 +610,8 @@ export default function CafeScene3D({
   const ejected = () => {
     ambience.crt(false);
     Object.assign(play.current, { phase: 'leaving', t: 0 });
+    // The tape comes back out to your hands as you get up.
+    browse.current.insert = 0;
     setTv('off');
     tvTimer.current = window.setTimeout(() => {
       Object.assign(play.current, { phase: 'idle', t: 0 });
@@ -649,7 +656,7 @@ export default function CafeScene3D({
   const seated = inRoom && station === 'seat' && !moving;
   // Free at the table: nothing in your hands and nothing on its way.
   const idle = seated && !menuOpen && !reading && !ordering;
-  const navBtn = 'rounded-full px-3 py-1.5 text-sm text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-white';
+  const navBtn = 'rounded-full px-2.5 py-1.5 text-sm sm:px-3 text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-white';
 
   const [host, setHost] = useState<HTMLElement | null>(null);
   useEffect(() => setHost(document.body), []);
@@ -694,6 +701,7 @@ export default function CafeScene3D({
         </Suspense>
         {/* The corner streams in on its own, so the walk-in does not wait for it;
             until it has, plain walls stand behind the arch (never the sky). */}
+        {hybrid && <CornerLights />}
         {hybrid && (
           <Suspense fallback={<AnnexStandIn />}>
             <RentalCorner browse={browse} here={station === 'rentals' && !moving ? 'all' : null} onPick={pickFromShelf} onArch={idle ? rentals : undefined}>
@@ -805,6 +813,7 @@ export default function CafeScene3D({
             onPlay={playTape}
             onCouch={() => walkTo('seat')}
             backLabel="Back to the table"
+            inScene
           />
         </div>
       )}
@@ -831,7 +840,7 @@ export default function CafeScene3D({
           back to the seat first if you are over at the arcade) */}
       <header
         inert={!inRoom}
-        className="absolute inset-x-0 top-0 flex h-14 items-center gap-2 px-3 sm:px-5"
+        className="absolute inset-x-0 top-0 flex h-14 items-center gap-1 px-2.5 sm:gap-2 sm:px-5"
         style={{
           background: 'linear-gradient(180deg, rgba(10,6,4,0.75), rgba(10,6,4,0))',
           opacity: inRoom ? 1 : 0,

@@ -14,12 +14,13 @@ import type { Weather } from '../scene/scene-types';
 
 type LayerName = 'room' | 'rain' | 'wind';
 
-// Target gain per layer for each weather.
+// Target gain per layer for each weather. Rain is kept low: at the door it is
+// heard unfiltered while the room loads, and full-band noise tires the ear fast.
 const MIX: Record<Weather, Record<LayerName, number>> = {
   clear: { room: 0.5, rain: 0, wind: 0 },
   cloudy: { room: 0.45, rain: 0, wind: 0.12 },
-  rain: { room: 0.35, rain: 0.5, wind: 0.05 },
-  storm: { room: 0.25, rain: 0.8, wind: 0.2 },
+  rain: { room: 0.35, rain: 0.2, wind: 0.05 },
+  storm: { room: 0.25, rain: 0.32, wind: 0.14 },
   fog: { room: 0.5, rain: 0, wind: 0.08 },
   snow: { room: 0.4, rain: 0, wind: 0.14 },
   meteors: { room: 0.3, rain: 0, wind: 0.05 },
@@ -28,8 +29,8 @@ const MIX: Record<Weather, Record<LayerName, number>> = {
 const FADE_S = 1.2;
 
 // Weather heard from inside: a low-pass at roughly what a window lets through,
-// and a lower level.
-const OUTSIDE = { open: { cutoff: 12000, level: 1 }, indoors: { cutoff: 1100, level: 0.42 } };
+// and a lower level (relative to the already quiet layers above).
+const OUTSIDE = { open: { cutoff: 12000, level: 1 }, indoors: { cutoff: 1100, level: 0.6 } };
 
 class AmbienceEngine {
   private ctx: AudioContext | null = null;
@@ -421,7 +422,7 @@ class AmbienceEngine {
     lp.frequency.value = 140;
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.9, t + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.55, t + 0.08);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 2.6);
     src.connect(lp).connect(g).connect(this.outside?.lp ?? this.master);
     src.start(t);
