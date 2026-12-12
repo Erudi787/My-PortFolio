@@ -13,7 +13,8 @@ const CafeScene3D = dynamic(() => import('./CafeScene3D'), { ssr: false, loading
 // the SEO surface and the fallback. Where WebGL2 works the 3D room covers it.
 // There is no sound prompt: sound is on by default and starts at the visitor's
 // first click or key press (browsers require one); the top bar can turn it off.
-export default function CafeHomeEntry() {
+/** `hybrid`: the cafe with the rental corner through the arch (the hybrid design). */
+export default function CafeHomeEntry({ hybrid = false }: { hybrid?: boolean }) {
   const cap = useCapability();
   const view = useCafeView();
   const [ready, setReady] = useState(false);
@@ -38,5 +39,5 @@ export default function CafeHomeEntry() {
     };
   }, [show3d]);
 
-  return show3d ? <CafeScene3D instant={view.walked} onExit={cafeView.leave3d} /> : null;
+  return show3d ? <CafeScene3D hybrid={hybrid} instant={view.walked} onExit={cafeView.leave3d} /> : null;
 }

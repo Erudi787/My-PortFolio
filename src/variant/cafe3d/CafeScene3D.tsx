@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -15,6 +15,13 @@ import SoundToggle from '@/scene-core/audio/SoundToggle';
 import { useSoundOn } from '@/scene-core/audio/sound-pref';
 import { catalog } from '@/scene-core/content/catalog';
 import { vocab } from '@/variant/vocab';
+import { ARCH, CORNER_STATIONS } from '../hybrid3d/corner-data';
+import RentalCorner, { AnnexStandIn, TvDeck } from '../hybrid3d/RentalCorner';
+import AisleUi from '../store3d/AisleUi';
+import type { Browse } from '../store3d/Aisles';
+import Crt from '../store3d/Crt';
+import type { Play } from '../store3d/PlayDeck';
+import { type AisleId, LOAD } from '../store3d/store-data';
 import {
   ARCADE_PLAY_FOV,
   ARCADE_SCREEN,
@@ -32,6 +39,7 @@ import {
   START,
   STATIONS,
   type StationId,
+  type StationTable,
   WALK_SECONDS,
   type WalkId,
 } from './room-data';
@@ -64,7 +72,8 @@ interface Journey {
   arrived: boolean;
   /** Once seated: where you are, and a walk to another station if one is under way. */
   station: StationId;
-  move: { from: StationId; to: StationId; t: number } | null;
+  /** The leg under way; `then` holds the legs after it (the corner's couch is reached through the rental wall). */
+  move: { from: StationId; to: StationId; t: number; then: StationId[] } | null;
   /** 1 while an order is coming or being read: the eyes drop to the table. */
   dip: number;
 }
@@ -98,13 +107,28 @@ const smooth = (x: number) => {
   return c * c * (3 - 2 * c);
 };
 
+/** The walk from one station to another, leg by leg: up toward the seat, then out to the destination. */
+function legs(stations: StationTable, a: StationId, b: StationId): StationId[] {
+  const up = (s: StationId) => {
+    const out: StationId[] = [s];
+    while (out[out.length - 1] !== 'seat') out.push(stations[out[out.length - 1]]?.from ?? 'seat');
+    return out;
+  };
+  const ua = up(a);
+  const ub = up(b);
+  const meet = ua.find((s) => ub.includes(s))!;
+  return [...ua.slice(1, ua.indexOf(meet) + 1), ...ub.slice(0, ub.indexOf(meet)).reverse()];
+}
+
 function Rig({
   refs,
+  stations,
   onArrive,
   onStation,
   onIndoors,
 }: {
   refs: RigRefs;
+  stations: StationTable;
   onArrive: () => void;
   onStation: (at: StationId) => void;
   /** Through the door (or back out on the doorstep for a replay). */
@@ -133,18 +157,18 @@ function Rig({
   const look = useMemo(() => new THREE.Vector3(), []);
   const v = useMemo(() => new THREE.Vector3(), []);
   const yaw = useRef(0);
-  // Seat → station and back, through the station's waypoints.
+  // Each station from the one it hangs off (the seat, mostly) and back, through its waypoints.
   const routes = useMemo(() => {
-    const out = new Map<string, THREE.CatmullRomCurve3>();
-    const seat = STATIONS.seat.pos;
-    for (const [id, st] of Object.entries(STATIONS) as [StationId, (typeof STATIONS)[StationId]][]) {
+    const out = new Map<string, { curve: THREE.CatmullRomCurve3; seconds: number }>();
+    for (const [id, st] of Object.entries(stations) as [StationId, NonNullable<StationTable[StationId]>][]) {
       if (id === 'seat') continue;
-      const pts = [seat, ...st.via, st.pos].map((p) => new THREE.Vector3(...p));
-      out.set(`seat>${id}`, new THREE.CatmullRomCurve3(pts));
-      out.set(`${id}>seat`, new THREE.CatmullRomCurve3([...pts].reverse()));
+      const from = st.from ?? 'seat';
+      const pts = [stations[from]!.pos, ...st.via, st.pos].map((p) => new THREE.Vector3(...p));
+      out.set(`${from}>${id}`, { curve: new THREE.CatmullRomCurve3(pts), seconds: st.seconds });
+      out.set(`${id}>${from}`, { curve: new THREE.CatmullRomCurve3([...pts].reverse()), seconds: st.seconds });
     }
     return out;
-  }, []);
+  }, [stations]);
   const lookA = useMemo(() => new THREE.Vector3(), []);
   const dipLook = useMemo(() => new THREE.Vector3(...SERVE_SPOT), []);
   const dipV = useRef(0);
@@ -205,11 +229,12 @@ function Rig({
       // Up from the chair and over to a station (or back to the seat).
       const m = j.move;
       m.t += Math.min(dt, 0.1);
-      const k = Math.min(m.t / STATIONS[m.to === 'seat' ? m.from : m.to].seconds, 1);
+      const route = routes.get(`${m.from}>${m.to}`)!;
+      const k = Math.min(m.t / route.seconds, 1);
       const e = ease(k);
-      const a = STATIONS[m.from];
-      const b = STATIONS[m.to];
-      camera.position.copy(routes.get(`${m.from}>${m.to}`)!.getPoint(e));
+      const a = stations[m.from]!;
+      const b = stations[m.to]!;
+      camera.position.copy(route.curve.getPoint(e));
       look.lerpVectors(lookA.set(...a.look), lookB.set(...b.look), smooth(k * 1.35));
       fov = fitFov(a.fov + (b.fov - a.fov) * e, cam.aspect);
       bobAmp = Math.sin(k * Math.PI) * 0.8;
@@ -223,11 +248,12 @@ function Rig({
       }
       if (k >= 1) {
         j.station = m.to;
-        j.move = null;
-        onStation(m.to);
+        const [next, ...rest] = m.then;
+        j.move = next ? { from: m.to, to: next, t: 0, then: rest } : null;
+        if (!next) onStation(m.to);
       }
     } else {
-      const st = STATIONS[j.station];
+      const st = stations[j.station]!;
       camera.position.set(...st.pos);
       look.set(...st.look);
       fov = fitFov(st.fov, cam.aspect);
@@ -279,7 +305,38 @@ function Rig({
   return null;
 }
 
-export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leave' }: { onExit?: () => void; instant?: boolean; exitLabel?: string }) {
+export default function CafeScene3D({
+  onExit,
+  instant = false,
+  exitLabel = 'Leave',
+  hybrid = false,
+}: {
+  onExit?: () => void;
+  instant?: boolean;
+  exitLabel?: string;
+  /** The hybrid design: an arch in the right wall onto a video-rental corner. */
+  hybrid?: boolean;
+}) {
+  const stations = useMemo<StationTable>(() => (hybrid ? { ...STATIONS, ...CORNER_STATIONS } : STATIONS), [hybrid]);
+  // The rental corner: the tape in your hands, the genre on the panel, and the TV.
+  const browse = useRef<Browse>({ inspect: null, t: 0 });
+  const play = useRef<Play>({ phase: 'idle', t: 0, section: null });
+  const [inspect, setInspect] = useState<string | null>(null);
+  const [genre, setGenre] = useState<AisleId>('client');
+  const [tv, setTv] = useState<'off' | 'on' | 'ejecting'>('off');
+  const [tape, setTape] = useState<string | null>(null);
+  const tvTimer = useRef(0);
+  const inspectTape = (slug: string | null) => {
+    browse.current.inspect = slug;
+    setInspect(slug);
+  };
+  /** The set goes dark (walking off, or a replay): no picture, no snow. */
+  const tvOff = () => {
+    window.clearTimeout(tvTimer.current);
+    if (play.current.phase === 'watching') ambience.crt(false);
+    Object.assign(play.current, { phase: 'idle', t: 0 });
+    setTv('off');
+  };
   // ?t0=<seconds> starts the walk-in part-way (handy for reviewing a view mid-aisle).
   const journey = useRef<Journey>({
     t: instant ? JOURNEY_SECONDS : Number(new URLSearchParams(window.location.search).get('t0')) || 0,
@@ -382,12 +439,15 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
   const walkTo = (to: StationId) => {
     const j = journey.current;
     if (!j.done || j.move || j.station === to) return;
-    if (j.station !== 'seat' && to !== 'seat') return; // routes run through the seat
     setArcadeOpen(false);
     setJukeboxOpen(false);
     setMenuOpen(false);
     setReading(null);
-    j.move = { from: j.station, to, t: 0 };
+    if (j.station === 'couch') tvOff();
+    // The tape stays in your hands between the wall and the sofa; anywhere else it goes back.
+    if (to !== 'rentals' && to !== 'couch') inspectTape(null);
+    const [first, ...then] = legs(stations, j.station, to);
+    j.move = { from: j.station, to: first, t: 0, then };
     setMoving(true);
   };
   const onStation = (at: StationId) => {
@@ -423,6 +483,16 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
     }
     if (at === 'arcade') setArcadeOpen(true);
     if (at === 'jukebox') setJukeboxOpen(true);
+    if (at === 'couch') {
+      // The tape goes in (clunk), snow on the tube, then the picture.
+      ambience.clunk();
+      Object.assign(play.current, { phase: 'loading', t: LOAD.insert - 0.15 });
+      tvTimer.current = window.setTimeout(() => {
+        Object.assign(play.current, { phase: 'watching', t: 0 });
+        ambience.crt(true);
+        setTv('on');
+      }, 750);
+    }
     if (at === 'seat' && queued.current) {
       const q = queued.current;
       queued.current = null;
@@ -450,6 +520,11 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
   // Choosing a section is an order. New ones are brought to the table; ones
   // you have already had this visit are simply there again.
   const order = (id: SectionId) => {
+    // In the hybrid, projects are tapes in the rental corner.
+    if (hybrid && id === 'projects') {
+      rentals();
+      return;
+    }
     if (walkUp.current || !atSeat({ kind: 'section', id })) return;
     setMenuOpen(false);
     setReading(null);
@@ -507,6 +582,40 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
     }
   };
 
+  // The rental corner: over to the wall (from wherever you are), a tape to the
+  // sofa, and the TV's eject back to the wall.
+  const rentals = () => {
+    const j = journey.current;
+    if (walkUp.current || j.move || !j.done) return;
+    queued.current = null;
+    if (j.station === 'couch') setTv('ejecting');
+    else walkTo('rentals');
+  };
+  /** A tape taken off the shelf itself: the panel turns to its genre. */
+  const pickFromShelf = (slug: string) => {
+    const p = catalog.projects.find((x) => x.id === slug);
+    if (p?.category) setGenre(p.category);
+    inspectTape(slug);
+  };
+  const playTape = (slug: string) => {
+    setTape(slug);
+    inspectTape(slug);
+    walkTo('couch');
+  };
+  const ejected = () => {
+    ambience.crt(false);
+    Object.assign(play.current, { phase: 'leaving', t: 0 });
+    setTv('off');
+    tvTimer.current = window.setTimeout(() => {
+      Object.assign(play.current, { phase: 'idle', t: 0 });
+      walkTo('rentals');
+    }, 450);
+  };
+  // The TV's timers hold on to this; keep its identity steady across renders.
+  const ejectedRef = useRef(ejected);
+  ejectedRef.current = ejected;
+  const onEjected = useCallback(() => ejectedRef.current(), []);
+
   // Replay: back out to the doorstep and walk in again.
   const replay = () => {
     window.clearTimeout(readTimer.current);
@@ -527,6 +636,8 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
     setMoving(false);
     setStation('seat');
     queued.current = null;
+    tvOff();
+    inspectTape(null);
     if (fade.current) {
       fade.current.style.transition = 'none';
       fade.current.style.opacity = '1';
@@ -569,18 +680,27 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
           gl.toneMapping = THREE.NoToneMapping;
         }}
       >
-        <Rig refs={{ journey, door, fade }} onArrive={() => setArrived(true)} onStation={onStation} onIndoors={setIndoors} />
+        <Rig refs={{ journey, door, fade }} stations={stations} onArrive={() => setArrived(true)} onStation={onStation} onIndoors={setIndoors} />
         <TableMenu held={menuOpen} active={idle} onPick={openMenu} />
         <Delivery ordering={ordering} served={served} pickup={pickup} carrying={carrying} onSet={() => ambience.clink()} onPlaced={onPlaced} onDone={onDelivered} />
         <Outside />
         <JukeboxModel playing={jukePlaying} />
         <ArcadeScreen playing={arcadeOpen && station === 'arcade' && !moving} muted={!soundOn} controls={arcadeControls} />
         <Suspense fallback={null}>
-          <Room tier={tier} doorRef={door} brewRef={brew} onReady={() => {
+          <Room tier={tier} doorRef={door} brewRef={brew} archRight={hybrid ? ARCH : undefined} onReady={() => {
             journey.current.ready = true;
             setLoaded(true);
           }} />
         </Suspense>
+        {/* The corner streams in on its own, so the walk-in does not wait for it;
+            until it has, plain walls stand behind the arch (never the sky). */}
+        {hybrid && (
+          <Suspense fallback={<AnnexStandIn />}>
+            <RentalCorner browse={browse} here={station === 'rentals' && !moving ? 'all' : null} onPick={pickFromShelf} onArch={idle ? rentals : undefined}>
+              <TvDeck play={play} />
+            </RentalCorner>
+          </Suspense>
+        )}
         <Motes count={tier === 'high' ? 110 : 50} area={MOTE_AREA} center={[0, 0, 0]} />
         <EffectComposer multisampling={0} enableNormalPass={false}>
           {tier === 'high' ? <N8AO aoRadius={0.7} distanceFalloff={1} intensity={2.2} quality="performance" halfRes /> : <></>}
@@ -658,6 +778,7 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
           hideBar={arcadeOpen || station === 'arcade'}
           soundOn={soundOn}
           onPlaying={setJukePlaying}
+          ducked={tv === 'on'}
           onLeave={() => {
             setJukeboxOpen(false);
             walkTo('seat');
@@ -672,6 +793,39 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
           walkTo('seat');
         }}
       />
+
+      {hybrid && station === 'rentals' && !moving && (
+        // Clicks pass through to the tapes on the shelf; the panel's own buttons take theirs.
+        <div className="pointer-events-none absolute inset-x-0 top-0" style={{ bottom: 'var(--juke-bar)' }}>
+          <AisleUi
+            aisle={genre}
+            onAisle={setGenre}
+            inspect={inspect}
+            onInspect={inspectTape}
+            onPlay={playTape}
+            onCouch={() => walkTo('seat')}
+            backLabel="Back to the table"
+          />
+        </div>
+      )}
+      {hybrid && tv !== 'off' && tape && (
+        <div className="absolute inset-x-0 top-0" style={{ bottom: 'var(--juke-bar)' }}>
+          <Crt
+            section="projects"
+            project={tape}
+            only="projects"
+            on={tv === 'on'}
+            onProject={(slug) => (slug ? setTape(slug) : setTv('ejecting'))}
+            onChange={() => {}}
+            onEject={() => setTv('ejecting')}
+            onGone={onEjected}
+            onGo={(to) => {
+              if (to !== 'counter' && to !== 'records' && to !== 'arcade') setGenre(to as AisleId);
+              setTv('ejecting');
+            }}
+          />
+        </div>
+      )}
 
       {/* Top bar once inside: plain links that open the book at a page (walking
           back to the seat first if you are over at the arcade) */}
@@ -690,7 +844,7 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
         </button>
         <nav aria-label="Sections" className="hidden items-center md:flex">
           {SECTIONS.map((s) => {
-            const here = reading?.section === s.id;
+            const here = reading?.section === s.id || (hybrid && s.id === 'projects' && (station === 'rentals' || station === 'couch'));
             return (
               <Fragment key={s.id}>
               {s.id === 'contact' && (
@@ -766,3 +920,4 @@ export default function CafeScene3D({ onExit, instant = false, exitLabel = 'Leav
     host,
   );
 }
+

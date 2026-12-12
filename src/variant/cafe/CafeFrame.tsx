@@ -7,12 +7,12 @@ import TopBar from './TopBar';
 // Home and the section pages are the table by the window. Anything else (the
 // changelog, a missing page, the scene lab) is a plain page under the same
 // top bar, with the footer.
-export default function CafeFrame({ children, footer }: { children: React.ReactNode; footer: React.ReactNode }) {
+export default function CafeFrame({ children, footer, hybrid = false }: { children: React.ReactNode; footer: React.ReactNode; hybrid?: boolean }) {
   const pathname = usePathname();
   if (pathname === '/' || servedAt(pathname).section) {
     return (
       <>
-        <CafeTable />
+        <CafeTable hybrid={hybrid} />
         {children}
       </>
     );

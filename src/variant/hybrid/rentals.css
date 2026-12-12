@@ -1,0 +1,299 @@
+/* The hybrid's rental corner in 2D (RentalWall2D) and the arch that leads to it
+   from the cafe table (CafeTable with `hybrid`). The video store's palette:
+   warm plaster, sage boards, oak shelves, genre-coloured tapes. */
+
+/* ---- The arch, cafe side ---- */
+
+/* The cafe's window gives up the right of the wall to the arch. */
+.cafe2d[data-hybrid] .cafe2d-window { right: 27%; }
+.cafe2d[data-hybrid] .cafe2d-sill { right: calc(27% - 18px); }
+.cafe2d[data-hybrid] .cafe2d-shaft { right: 22%; }
+
+.rent-arch {
+  position: absolute;
+  top: 17%;
+  right: 4.5%;
+  width: 18%;
+  bottom: 29%;
+  border: 12px solid #8a5a36;
+  border-bottom: 0;
+  border-radius: 3px 3px 0 0;
+  box-shadow:
+    inset 0 0 0 2px #5b3a20,
+    0 18px 40px rgb(0 0 0 / 0.45),
+    inset 18px 0 30px rgb(0 0 0 / 0.35);
+  overflow: hidden;
+  cursor: pointer;
+  background:
+    /* tube light spilling down the far wall */
+    radial-gradient(ellipse 70% 40% at 50% 0%, rgb(255 236 200 / 0.55), transparent 70%),
+    linear-gradient(to bottom, #e9cfa3 0 58%, #8fae9a 58% 100%);
+  transition: filter 0.2s ease;
+}
+.rent-arch:hover { filter: brightness(1.12); }
+/* A glimpse of the tape wall through the opening */
+.rent-arch::before {
+  content: '';
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  top: 22%;
+  height: 34%;
+  background:
+    repeating-linear-gradient(90deg, #d1a447 0 9%, transparent 9% 14%) 0 0 / 100% 30% no-repeat,
+    repeating-linear-gradient(90deg, #b5615a 0 9%, transparent 9% 14%) 0 50% / 100% 30% no-repeat,
+    repeating-linear-gradient(90deg, #5f8f88 0 9%, transparent 9% 14%) 0 100% / 100% 30% no-repeat,
+    #7a4a2c;
+  box-shadow: 0 0 0 4px #7a4a2c;
+  opacity: 0.9;
+}
+/* The floor beyond */
+.rent-arch::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 14%;
+  background: linear-gradient(to bottom, #6a3f24, #4a2a16);
+}
+.rent-arch-sign {
+  position: absolute;
+  top: calc(17% - 3.4rem);
+  right: calc(4.5% + 9% );
+  transform: translateX(50%) rotate(-1.5deg);
+  padding: 0.25rem 0.9rem;
+  border: 3px double #2a1d16;
+  background: #d1a447;
+  color: #2a1d16;
+  font: 900 0.85rem/1.2 ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  box-shadow: 0 8px 18px rgb(0 0 0 / 0.4);
+  pointer-events: none;
+  white-space: nowrap;
+}
+/* A string of bulbs along the top of the frame */
+.rent-arch-bulbs {
+  position: absolute;
+  top: calc(17% - 0.9rem);
+  right: 4.5%;
+  width: 18%;
+  height: 0.6rem;
+  background: radial-gradient(circle, #ffe9bf 0 35%, rgb(255 210 140 / 0.45) 45%, transparent 62%) 0 0 / 11% 100% repeat-x;
+  filter: drop-shadow(0 0 6px rgb(255 200 120 / 0.8));
+  pointer-events: none;
+  animation: rent-bulbs 3.2s ease-in-out infinite;
+}
+@keyframes rent-bulbs {
+  50% { opacity: 0.78; }
+}
+
+@media (max-width: 767px) {
+  .cafe2d[data-hybrid] .cafe2d-window { right: 40%; }
+  .cafe2d[data-hybrid] .cafe2d-sill { right: calc(40% - 12px); }
+  .rent-arch { top: 15%; right: 5%; width: 30%; bottom: auto; height: 27%; border-width: 8px; }
+  .rent-arch-sign { top: calc(15% - 2.4rem); right: calc(5% + 15%); font-size: 0.65rem; letter-spacing: 0.18em; }
+  .rent-arch-bulbs { top: calc(15% - 0.7rem); right: 5%; width: 30%; }
+}
+
+/* ---- The corner ---- */
+
+.rent2d {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  overflow: hidden;
+  background: #1c120b;
+}
+.rent2d-room {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 60% 40% at 50% 0%, rgb(255 230 190 / 0.35), transparent 70%),
+    linear-gradient(to bottom, #e3c79b 0 62%, #8fae9a 62% 100%);
+  transition: filter 0.6s ease;
+}
+html[data-time='night'] .rent2d-room { filter: brightness(0.82) saturate(0.95); }
+.rent2d-room[data-soft] { filter: blur(3px) brightness(0.62); }
+/* Sage boards below the rail, oak floor at the foot */
+.rent2d-room::before {
+  content: '';
+  position: absolute;
+  inset: 62% 0 0 0;
+  background: repeating-linear-gradient(90deg, transparent 0 64px, rgb(0 0 0 / 0.16) 64px 66px);
+  border-top: 6px solid #6a4428;
+}
+.rent2d-room::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 9%;
+  background: linear-gradient(to bottom, #7a4a2c, #4f2d18);
+}
+.rent2d-tube {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 220px;
+  height: 10px;
+  transform: translateX(-50%);
+  background: #fff6e4;
+  border-radius: 0 0 4px 4px;
+  box-shadow: 0 0 40px 12px rgb(255 240 210 / 0.55);
+}
+
+/* The tape wall: a backboard with a shelf per genre */
+.rent2d-wall {
+  position: absolute;
+  top: 10%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(46rem, 58vw);
+  display: flex;
+  flex-direction: column;
+  gap: 1.6rem;
+  padding: 1.4rem 1.6rem 1.8rem;
+  background:
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.08) 0 2px, transparent 2px 46px),
+    linear-gradient(#7a4a2c, #6a3f24);
+  border: 10px solid #9a6a42;
+  box-shadow: 0 24px 50px rgb(0 0 0 / 0.45), inset 0 0 30px rgb(0 0 0 / 0.35);
+}
+.rent2d-shelf {
+  position: relative;
+  border-bottom: 10px solid #d8a878;
+  box-shadow: 0 8px 10px -4px rgb(0 0 0 / 0.45);
+  padding-bottom: 2px;
+}
+.rent2d-row {
+  display: flex;
+  justify-content: center;
+  gap: 0.9rem;
+  min-height: 6.2rem;
+  align-items: flex-end;
+}
+.rent2d-tape {
+  position: relative;
+  width: 4rem;
+  height: 6rem;
+  border-radius: 2px;
+  background: var(--genre);
+  border: 2px solid #2a1d16;
+  box-shadow: 0 4px 0 rgb(0 0 0 / 0.35);
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.2s ease, opacity 0.3s ease;
+}
+.rent2d-tape:hover { transform: translateY(-4px); }
+.rent2d-tape[data-out] { opacity: 0.18; transform: translateY(-10px); }
+.rent2d-cover {
+  position: absolute;
+  inset: 0.35rem 0.3rem 1.5rem;
+  background: #111 center / cover no-repeat;
+  border: 1px solid rgb(0 0 0 / 0.5);
+}
+.rent2d-cover[data-blank] {
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle, var(--genre) 0 38%, transparent 42%) 0 0 / 7px 7px,
+    #2a1d16;
+}
+.rent2d-cover[data-blank] b {
+  padding: 0 0.15rem;
+  background: #2a1d16;
+  color: #efe6d2;
+  font: 900 1.05rem/1 'Arial Black', Impact, sans-serif;
+  letter-spacing: 0.02em;
+}
+.rent2d-title {
+  position: absolute;
+  inset: auto 0.15rem 0.2rem;
+  color: #2a1d16;
+  font: 900 0.5rem/1.1 ui-sans-serif, system-ui, sans-serif;
+  text-transform: uppercase;
+  text-align: center;
+  letter-spacing: 0.02em;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.rent2d-sign {
+  position: absolute;
+  left: -0.6rem;
+  bottom: -1.45rem;
+  padding: 0.1rem 0.5rem;
+  background: var(--genre);
+  border: 2px solid #2a1d16;
+  color: #2a1d16;
+  font: 900 0.6rem/1.2 ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  transform: rotate(-2deg);
+}
+
+/* The set at the corner's end, on its stand */
+.rent2d-tv {
+  position: absolute;
+  right: 5%;
+  bottom: calc(9% + 34px);
+  width: clamp(110px, 12vw, 170px);
+  aspect-ratio: 4 / 3.4;
+  background: linear-gradient(#4a3a30, #2c221c);
+  border-radius: 10px;
+  /* fixed, not %: padding percentages follow the page's width, not the set's */
+  padding: 10px 34px 12px 10px;
+  box-shadow: 0 14px 30px rgb(0 0 0 / 0.5);
+}
+/* two knobs down the right of the set, and its low stand */
+.rent2d-tv::before {
+  content: '';
+  position: absolute;
+  top: 16px;
+  right: 10px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #8a7a6a;
+  box-shadow: 0 24px 0 #8a7a6a;
+}
+.rent2d-tv::after {
+  content: '';
+  position: absolute;
+  left: -8%;
+  right: -8%;
+  top: 100%;
+  height: 34px;
+  background: linear-gradient(#5b3a22, #3f2716);
+  border-radius: 2px;
+}
+.rent2d-screen {
+  display: block;
+  height: 100%;
+  border-radius: 12px / 10px;
+  background: radial-gradient(ellipse at 40% 35%, #2a3238, #0d1114 75%);
+}
+.rent2d-screen[data-on='yes'] {
+  background: radial-gradient(ellipse at 45% 40%, #ffe2a8, #c98a4a 55%, #3a2414);
+  box-shadow: 0 0 30px rgb(255 190 110 / 0.5);
+}
+
+/* The panel and the TV picture: clear of the jukebox's now-playing bar */
+.rent2d-panel { position: absolute; inset: 0 0 max(3rem, var(--juke-bar, 0px)) 0; z-index: 20; pointer-events: none; }
+.rent2d-reader { position: absolute; inset: 0 0 var(--juke-bar, 0px) 0; z-index: 20; }
+
+@media (max-width: 767px) {
+  .rent2d-wall { top: 9%; width: 94vw; gap: 1.3rem; padding: 0.9rem 0.6rem 1.4rem; border-width: 7px; }
+  .rent2d-row { gap: 0.4rem; min-height: 4.4rem; }
+  .rent2d-tape { width: 2.7rem; height: 4.2rem; }
+  .rent2d-cover { inset: 0.25rem 0.2rem 1.1rem; }
+  .rent2d-title { font-size: 0.4rem; }
+  .rent2d-cover[data-blank] b { font-size: 0.7rem; }
+  .rent2d-sign { font-size: 0.5rem; bottom: -1.25rem; }
+  .rent2d-tv { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rent-arch-bulbs { animation: none; }
+  .rent2d-tape, .rent2d-room { transition: none; }
+}

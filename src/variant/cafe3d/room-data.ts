@@ -66,7 +66,9 @@ export const SERVE_GONE = 5.0;
 
 // Stations you can walk to once seated. Each has where you stand, where you
 // look, the lens, and the waypoints out from the seat (walked in reverse to come back).
-export type StationId = 'seat' | 'arcade' | 'counter' | 'jukebox';
+export type CafeStationId = 'seat' | 'arcade' | 'counter' | 'jukebox';
+/** The cafe's stations, and the hybrid's two in the rental corner. */
+export type StationId = CafeStationId | 'rentals' | 'couch';
 export interface Station {
   pos: [number, number, number];
   look: [number, number, number];
@@ -75,8 +77,12 @@ export interface Station {
   via: [number, number, number][];
   /** How long the walk from the seat takes (and back). */
   seconds: number;
+  /** The station the waypoints start from, if not the seat (the walk is from there, and back). */
+  from?: StationId;
 }
-export const STATIONS: Record<StationId, Station> = {
+/** Every station a room has: the cafe's always, the corner's in the hybrid. */
+export type StationTable = Record<CafeStationId, Station> & Partial<Record<StationId, Station>>;
+export const STATIONS: Record<CafeStationId, Station> = {
   seat: { pos: [-2.0, 1.2, -1.95], look: SEAT_LOOK, fov: 56, via: [], seconds: 0 },
   // In front of the cabinet on the left wall, eyes on its screen.
   arcade: {

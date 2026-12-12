@@ -17,7 +17,6 @@ const PacmanGame = dynamic(() => import('@/components/PacmanGame'), {
 
 /** CSS width of the game on the screen; drei maps distanceFactor / 400 m to 1 px. */
 const CONTENT_W = 340;
-const DISTANCE = (400 * ARCADE_SCREEN.w) / CONTENT_W;
 
 // Arcade colours for the game, which reads its palette from CSS variables.
 const PALETTE = {
@@ -29,13 +28,31 @@ const PALETTE = {
   '--game-wall': '230 95% 60%',
 } as React.CSSProperties;
 
-export function ArcadeScreen({ playing, muted, controls }: { playing: boolean; muted: boolean; controls: React.MutableRefObject<PacmanControls | null> }) {
+/**
+ * The game on a cabinet's screen. Defaults to the cafe's cabinet; the video
+ * store passes its own screen's centre, turn and size.
+ */
+export function ArcadeScreen({
+  playing,
+  muted,
+  controls,
+  position = ARCADE_SCREEN_POS,
+  rotation = [0, Math.PI / 2, 0],
+  size = ARCADE_SCREEN,
+}: {
+  playing: boolean;
+  muted: boolean;
+  controls: React.MutableRefObject<PacmanControls | null>;
+  position?: [number, number, number];
+  rotation?: [number, number, number];
+  size?: { w: number; h: number };
+}) {
   if (!playing) return null;
   return (
-    <Html transform position={ARCADE_SCREEN_POS} rotation={[0, Math.PI / 2, 0]} distanceFactor={DISTANCE} zIndexRange={[10, 0]}>
+    <Html transform position={position} rotation={rotation} distanceFactor={(400 * size.w) / CONTENT_W} zIndexRange={[10, 0]}>
       <div
         className="flex flex-col items-center justify-center overflow-hidden bg-[hsl(232_60%_4%)] px-3 py-3 text-white"
-        style={{ ...PALETTE, width: CONTENT_W, height: (CONTENT_W * ARCADE_SCREEN.h) / ARCADE_SCREEN.w, boxShadow: 'inset 0 0 40px rgba(60,90,255,0.25)' }}
+        style={{ ...PALETTE, width: CONTENT_W, height: (CONTENT_W * size.h) / size.w, boxShadow: 'inset 0 0 40px rgba(60,90,255,0.25)' }}
       >
         <PacmanGame cabinet cellSize={15} initialMuted={muted} controls={controls} />
       </div>

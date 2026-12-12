@@ -9,7 +9,7 @@ import CafeFrame from './CafeFrame';
 // weather; the frame draws the table by the window for home and the sections.
 // The project modal slot is not used: projects open on the table's tasting
 // board instead (see CafeTable).
-export default function CafeShell({ children }: { children: React.ReactNode; modal?: React.ReactNode }) {
+export default function CafeShell({ children, hybrid = false }: { children: React.ReactNode; modal?: React.ReactNode; hybrid?: boolean }) {
   return (
     <>
       <SceneScript ownsTheme />
@@ -21,7 +21,9 @@ export default function CafeShell({ children }: { children: React.ReactNode; mod
       >
         Skip to main content
       </a>
-      <CafeFrame footer={<Footer />}>{children}</CafeFrame>
+      <CafeFrame footer={<Footer />} hybrid={hybrid}>
+        {children}
+      </CafeFrame>
       <Analytics />
     </>
   );

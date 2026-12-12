@@ -24,5 +24,6 @@ export default function Cafe3DLab() {
       </div>
     );
   }
-  return <CafeScene3D onExit={() => (window.location.href = '/')} />;
+  const hybrid = new URLSearchParams(window.location.search).has('hybrid');
+  return <CafeScene3D hybrid={hybrid} onExit={() => (window.location.href = '/')} />;
 }

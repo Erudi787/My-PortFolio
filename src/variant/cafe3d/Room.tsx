@@ -10,6 +10,7 @@ import { skyFor } from '@/scene-core/three/sky';
 import { ambience } from '@/scene-core/audio/AmbienceEngine';
 import { vocab } from '@/variant/vocab';
 import { Cup, EspressoBar } from './Espresso';
+import Shafts from './Shafts';
 import PastryCase from './PastryCase';
 import { Barista, Reader } from './People';
 import Prop, { MODELS } from './Prop';
@@ -74,84 +75,6 @@ function Instances({
     <instancedMesh ref={ref} args={[geometry, undefined, items.length]} castShadow={false}>
       <meshStandardMaterial map={map} roughness={0.55} />
     </instancedMesh>
-  );
-}
-
-// Light shafts from the window: crossed, additive, soft-edged planes. Strength
-// follows the sky (bright and hazy on clear days and fog, faint at night).
-function shaftStrength(night: boolean, weather: string) {
-  if (night) return 0.025;
-  switch (weather) {
-    case 'clear': return 0.13;
-    case 'fog': return 0.15;
-    case 'cloudy': return 0.06;
-    case 'snow': return 0.08;
-    case 'rain': return 0.07;
-    default: return 0.03;
-  }
-}
-
-function Shafts({ z, top, run, drop, spread, cx = 0 }: { z: number; top: number; run: number; drop: number; spread: number; cx?: number }) {
-  const { state } = useScene();
-  const stateRef = useRef(state);
-  stateRef.current = state;
-  const tex = useMemo(() => {
-    const c = document.createElement('canvas');
-    c.width = 64;
-    c.height = 256;
-    const g = c.getContext('2d')!;
-    const img = g.createImageData(64, 256);
-    for (let y = 0; y < 256; y++) {
-      const along = Math.sin((y / 255) * Math.PI) * (1 - y / 360); // fade at both ends, stronger near the window
-      for (let x = 0; x < 64; x++) {
-        const across = Math.pow(Math.sin((x / 63) * Math.PI), 1.6);
-        const a = Math.max(0, along * across);
-        const i = (y * 64 + x) * 4;
-        img.data[i] = 255;
-        img.data[i + 1] = 236;
-        img.data[i + 2] = 200;
-        img.data[i + 3] = Math.round(a * 255);
-      }
-    }
-    g.putImageData(img, 0, 0);
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  }, []);
-  const mat = useMemo(
-    () =>
-      new THREE.MeshBasicMaterial({
-        map: tex,
-        transparent: true,
-        opacity: 0.3,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-        toneMapped: false,
-      }),
-    [tex],
-  );
-  useFrame((_, dt) => {
-    const st = stateRef.current;
-    const target = shaftStrength(skyFor(st).night, st.weather);
-    mat.opacity += (target - mat.opacity) * (1 - Math.pow(0.01, dt));
-  });
-  const len = Math.hypot(run, drop);
-  const phi = Math.atan2(run / len, -drop / len);
-  const xs = [-1, -0.5, 0, 0.5, 1].map((f) => cx + f * spread);
-  return (
-    <group>
-      {xs.map((x, i) => (
-        <group key={x} position={[x, top - drop / 2, z + run / 2]} rotation={[phi, (i - 2) * 0.05, 0]}>
-          {[0, Math.PI / 2].map((r) => (
-            <mesh key={r} rotation={[0, r, 0]} renderOrder={5}>
-              <planeGeometry args={[0.85, len]} />
-              <primitive object={mat} attach="material" />
-            </mesh>
-          ))}
-        </group>
-      ))}
-    </group>
   );
 }
 
@@ -325,12 +248,18 @@ export default function Room({
   doorRef,
   brewRef,
   onReady,
+  archRight,
 }: {
   tier: Tier;
   doorRef: React.MutableRefObject<number>;
   /** Bumped when the barista pulls your order: the steam wand bursts now. */
   brewRef?: React.RefObject<number>;
   onReady?: () => void;
+  /**
+   * An opening in the right wall (the hybrid's way through to its rental
+   * corner): its z span and height. The reading nook that stands there goes.
+   */
+  archRight?: { z0: number; z1: number; h: number };
 }) {
   // Runs once everything inside has resolved (models and textures suspend until loaded).
   const gl = useThree((st) => st.gl);
@@ -435,6 +364,18 @@ export default function Room({
   }, [W, wz, counter.z0, counter.z1]);
   const boxGeo = useMemo(() => new THREE.BoxGeometry(1, 1, 1), []);
   const cylGeo = useMemo(() => new THREE.CylinderGeometry(0.5, 0.5, 1, 18), []);
+  // The right wall around the arch, in pieces whose UVs sit where they would on
+  // the whole wall, so the plaster runs on unbroken.
+  const archPieces = useMemo(() => {
+    if (!archRight) return null;
+    const piece = (a: number, b: number, y0: number, y1: number) => {
+      const g = new THREE.PlaneGeometry(b - a, y1 - y0);
+      const uv = g.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, (a - wz + uv.getX(i) * (b - a)) / D, (y0 + uv.getY(i) * (y1 - y0)) / H);
+      return { g, z: (a + b) / 2, y: (y0 + y1) / 2 };
+    };
+    return [piece(wz, archRight.z0, 0, H), piece(archRight.z1, fz, 0, H), piece(archRight.z0, archRight.z1, archRight.h, H)];
+  }, [archRight, wz, fz, D, H]);
 
   useFrame((_, dt) => {
     const sk = skyRef.current;
@@ -535,8 +476,26 @@ export default function Room({
         </mesh>
       ))}
 
-      {/* Side walls with a wainscot */}
-      {[-1, 1].map((s) => (
+      {/* Side walls with a wainscot (the right one around the arch, if there is one) */}
+      {archRight && archPieces && (
+        <group>
+          {archPieces.map((p) => (
+            <mesh key={p.z + p.y} geometry={p.g} position={[W, p.y, p.z]} rotation={[0, -Math.PI / 2, 0]} receiveShadow>
+              <meshStandardMaterial {...pWall} color="#f1e2c6" />
+            </mesh>
+          ))}
+          {[
+            [wz, archRight.z0],
+            [archRight.z1, fz],
+          ].map(([a, b]) => (
+            <group key={a}>
+              <Box p={[W - 0.04, 0.5, (a + b) / 2]} s={[0.08, 1.0, b - a]} map={T.dark} r={0.6} />
+              <Box p={[W - 0.05, 1.02, (a + b) / 2]} s={[0.12, 0.05, b - a]} map={T.warm} r={0.5} />
+            </group>
+          ))}
+        </group>
+      )}
+      {(archRight ? [-1] : [-1, 1]).map((s) => (
         <group key={s}>
           <mesh position={[W * s, H / 2, midZ]} rotation={[0, (-s * Math.PI) / 2, 0]} receiveShadow>
             <planeGeometry args={[D, H]} />
@@ -593,12 +552,16 @@ export default function Room({
       ))}
       <Board side={1} z={counterMid} y={2.95} w={2.8} h={1.05} tex={T.menu} />
 
-      {/* Reading nook by the window: one short shelf of books and the lounge chair */}
-      {[1.25, 1.65].map((y) => (
-        <Box key={y} p={[W - 0.17, y, (wz + 0.5 + counter.z0 - 0.6) / 2]} s={[0.3, 0.04, counter.z0 - 0.6 - wz - 0.5]} map={T.warm} r={0.5} />
-      ))}
-      <Instances geometry={boxGeo} items={stock.books} map={T.spine} />
-      <Prop url={MODELS.lounge} height={0.85} position={[W - 0.85, 0, -2.7]} rotation={[0, -1.9, 0]} />
+      {/* Reading nook by the window: one short shelf of books and the lounge chair (the arch stands there instead, if there is one) */}
+      {!archRight && (
+        <>
+          {[1.25, 1.65].map((y) => (
+            <Box key={y} p={[W - 0.17, y, (wz + 0.5 + counter.z0 - 0.6) / 2]} s={[0.3, 0.04, counter.z0 - 0.6 - wz - 0.5]} map={T.warm} r={0.5} />
+          ))}
+          <Instances geometry={boxGeo} items={stock.books} map={T.spine} />
+          <Prop url={MODELS.lounge} height={0.85} position={[W - 0.85, 0, -2.7]} rotation={[0, -1.9, 0]} />
+        </>
+      )}
 
       {/* Tables */}
       <Table x={-2.3} z={3.6} />
@@ -618,7 +581,7 @@ export default function Room({
       <Board z={3.6} y={1.85} w={0.62} h={0.78} tex={T.prints.cup} />
       <Board z={1.1} y={1.85} w={1.2} h={0.85} tex={T.beans} />
       <Board z={-2.0} y={1.95} w={0.62} h={0.78} tex={T.prints.map} />
-      <Board side={1} z={-3.6} y={2.3} w={0.62} h={0.78} tex={T.prints.beans} />
+      <Board side={1} z={archRight ? -4.95 : -3.6} y={2.3} w={0.62} h={0.78} tex={T.prints.beans} />
 
       {/* Plants in the corners */}
       <Prop url={MODELS.plant} height={1.4} position={[-W + 0.45, 0, fz - 0.5]} />

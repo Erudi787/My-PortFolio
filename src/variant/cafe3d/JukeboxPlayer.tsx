@@ -78,6 +78,9 @@ export function JukeboxPlayer({
   onPlaying,
   onDock,
   hideBar = false,
+  dock = 'bottom',
+  name = 'Jukebox',
+  ducked = false,
 }: {
   /** You are standing at the jukebox: the full player is shown. */
   open: boolean;
@@ -87,11 +90,22 @@ export function JukeboxPlayer({
   indoors: boolean;
   soundOn: boolean;
   onLeave: () => void;
+  /**
+   * Where the now-playing bar sits: along the bottom (the cafe, whose menus
+   * and pages keep clear of it via --juke-bar), or under the header (the video
+   * store, whose menus run along the bottom). The button that brings a
+   * put-away player back follows it.
+   */
+  dock?: 'bottom' | 'top';
+  /** What the music comes from, for headings and button labels ("Turntable" in the video store). */
+  name?: string;
   onPlaying: (playing: boolean) => void;
   /** The slim now-playing bar is up (true) or gone: the scene keeps its panels clear of it. */
   onDock?: (docked: boolean) => void;
   /** Keep playing but take the now-playing bar off the screen (the arcade needs the bottom for its controls). */
   hideBar?: boolean;
+  /** Something else is playing (a tape on the TV): the music drops under it. */
+  ducked?: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const player = useRef<YTPlayer | null>(null);
@@ -260,7 +274,7 @@ export function JukeboxPlayer({
   useEffect(() => {
     const p = player.current;
     if (!ready || !p) return;
-    const target = indoors ? 100 : 35;
+    const target = (indoors ? 100 : 35) * (ducked ? 0.25 : 1);
     if (volume.current < 0) {
       volume.current = target;
       p.setVolume(target);
@@ -274,7 +288,7 @@ export function JukeboxPlayer({
       if (next === target) window.clearInterval(id);
     }, 70);
     return () => window.clearInterval(id);
-  }, [indoors, ready]);
+  }, [indoors, ready, ducked]);
 
   // At the jukebox you are choosing to play, so it shows even if it was put away.
   useEffect(() => {
@@ -296,20 +310,25 @@ export function JukeboxPlayer({
           jukebox (with the video) when you stand at it, a slim now-playing bar
           along the bottom when you walk away. */}
       <section
-        aria-label="Jukebox"
+        aria-label={name}
         aria-hidden={!shown || (docked && hideBar)}
         inert={!shown || (docked && hideBar)}
         className={
           open
             ? 'absolute bottom-3 left-1/2 w-[min(26rem,calc(100vw-1.5rem))] -translate-x-1/2 rounded-2xl border border-amber-100/25 bg-[rgba(30,14,8,0.88)] p-4 text-amber-50 shadow-2xl backdrop-blur-lg sm:bottom-6 md:left-auto md:right-6 md:translate-x-0'
-            : // The menu, the pages and the menu button sit above it (see --juke-bar).
-              'absolute inset-x-3 bottom-3 overflow-hidden rounded-full border border-amber-100/25 bg-[rgba(30,14,8,0.9)] text-amber-50 shadow-2xl backdrop-blur-lg sm:inset-x-auto sm:bottom-5 sm:left-5 sm:w-80'
+            : `absolute overflow-hidden rounded-full border border-amber-100/25 bg-[rgba(30,14,8,0.9)] text-amber-50 shadow-2xl backdrop-blur-lg ${
+                dock === 'top'
+                  ? // Under the header, clear of the menus along the bottom.
+                    'inset-x-3 top-16 sm:inset-x-auto sm:left-5 sm:top-20 sm:w-80'
+                  : // The menu, the pages and the menu button sit above it (see --juke-bar).
+                    'inset-x-3 bottom-3 sm:inset-x-auto sm:bottom-5 sm:left-5 sm:w-80'
+              }`
         }
         style={{ visibility: shown && !(docked && hideBar) ? 'visible' : 'hidden' }}
       >
         {open && (
           <>
-            <p className="font-serif text-xs uppercase tracking-[0.3em] text-amber-100/70">Jukebox</p>
+            <p className="font-serif text-xs uppercase tracking-[0.3em] text-amber-100/70">{name}</p>
             <p className="mt-1 truncate font-serif text-xl" aria-live="polite">{track?.title}</p>
             <p className="truncate text-sm text-amber-50/70">{track?.artist}</p>
             <div className="mb-3 mt-3 flex flex-wrap items-center gap-2">
@@ -349,13 +368,13 @@ export function JukeboxPlayer({
               <p className="truncate text-xs">{track?.title}</p>
               <p className="truncate text-[11px] text-amber-50/60">{track?.artist}</p>
             </div>
-            <button type="button" aria-label={playing ? 'Pause the jukebox' : 'Play the jukebox'} disabled={!ready} onClick={toggle} className={iconBtn}>
+            <button type="button" aria-label={playing ? `Pause the ${name.toLowerCase()}` : `Play the ${name.toLowerCase()}`} disabled={!ready} onClick={toggle} className={iconBtn}>
               {playing ? <Pause size={13} aria-hidden="true" /> : <Play size={13} aria-hidden="true" />}
             </button>
             <button type="button" aria-label="Another song" disabled={!ready || switching} onClick={another} className={iconBtn}>
               <Shuffle size={13} aria-hidden="true" />
             </button>
-            <button type="button" aria-label="Hide the jukebox (stops the music)" onClick={() => setTucked(true)} className={iconBtn}>
+            <button type="button" aria-label={`Hide the ${name.toLowerCase()} (stops the music)`} onClick={() => setTucked(true)} className={iconBtn}>
               <EyeOff size={13} aria-hidden="true" />
             </button>
           </div>
@@ -373,10 +392,10 @@ export function JukeboxPlayer({
               player.current?.playVideo();
             }
           }}
-          className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/50 px-3 py-1.5 text-xs text-white/85 backdrop-blur hover:bg-black/70 focus-visible:outline-2 focus-visible:outline-white sm:bottom-5 sm:left-5"
+          className={`absolute inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/50 px-3 py-1.5 text-xs text-white/85 backdrop-blur hover:bg-black/70 focus-visible:outline-2 focus-visible:outline-white ${dock === 'top' ? 'left-3 top-16 sm:left-5' : 'bottom-3 left-3 sm:bottom-5 sm:left-5'}`}
         >
           <Music2 size={13} aria-hidden="true" className="text-amber-200" />
-          Jukebox
+          {name}
         </button>
       )}
       {docked && <span className="sr-only" aria-live="polite">{playing && track ? `Now playing ${track.title} by ${track.artist}` : ''}</span>}
