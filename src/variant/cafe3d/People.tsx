@@ -20,6 +20,13 @@ function useMats(shirt: string) {
   );
 }
 
+/**
+ * The barista's working shoulder (world), kept up to date each frame, and
+ * whether a reaching arm (pouring your order on the pass) has taken over from
+ * the animated one this frame. See Orders' ReachingArm.
+ */
+export const baristaReach = { shoulder: new THREE.Vector3(), busy: false };
+
 /** Standing behind the counter, facing -x, working at the machine. */
 export function Barista({ position, rotation = 0 }: { position: [number, number, number]; rotation?: number }) {
   const m = useMats('#e9e1d2');
@@ -28,7 +35,11 @@ export function Barista({ position, rotation = 0 }: { position: [number, number,
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     if (body.current) body.current.rotation.y = Math.sin(t * 0.35) * 0.25;
-    if (arm.current) arm.current.rotation.z = -0.9 + Math.sin(t * 1.4) * 0.15;
+    if (arm.current) {
+      arm.current.rotation.z = -0.9 + Math.sin(t * 1.4) * 0.15;
+      arm.current.getWorldPosition(baristaReach.shoulder);
+      arm.current.visible = !baristaReach.busy;
+    }
   });
   return (
     <group position={position} rotation={[0, rotation, 0]}>

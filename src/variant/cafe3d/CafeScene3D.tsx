@@ -135,21 +135,65 @@ function Rig({
   onIndoors: (indoors: boolean) => void;
 }) {
   const { journey, door, fade } = refs;
-  const { camera } = useThree();
+  const { camera, gl } = useThree();
   // Window-level pointer: the overlays above the canvas would otherwise swallow it.
   const pointer = useRef({ x: 0, y: 0 }).current;
   useEffect(() => {
-    const move = (e: PointerEvent) => {
-      // Only a mouse looks around. A finger has no hover: the last tap (on a
-      // button at the edge of the screen) would stay put and leave the head
-      // turned away from the table.
-      if (e.pointerType !== 'mouse') return;
-      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
-      pointer.y = -((e.clientY / window.innerHeight) * 2 - 1);
+    // A mouse looks where it points. A finger has no hover (the last tap would
+    // leave the head turned), so on a touch screen you drag the view instead:
+    // it stays where you leave it, and a drag is never taken as a tap.
+    const drag = { id: -1, x: 0, y: 0, moved: 0 };
+    const canvas = gl.domElement;
+    // The drag is ours: without this the browser takes a sideways swipe as its
+    // own (back navigation, panning) and cancels the pointer mid-drag.
+    const touchAction = canvas.style.touchAction;
+    canvas.style.touchAction = 'none';
+    const down = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' || e.target !== canvas) return;
+      Object.assign(drag, { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 });
     };
+    const move = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse') {
+        pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+        pointer.y = -((e.clientY / window.innerHeight) * 2 - 1);
+        return;
+      }
+      if (e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x;
+      const dy = e.clientY - drag.y;
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      drag.moved += Math.abs(dx) + Math.abs(dy);
+      // Drag the room: finger right turns the head left. A full screen's width is about a quarter turn.
+      // Left stops with the window in view (past it is bare wall); right goes round to the counter and the rentals.
+      pointer.x = THREE.MathUtils.clamp(pointer.x - (dx / window.innerWidth) * 2.4, -0.5, 1);
+      pointer.y = THREE.MathUtils.clamp(pointer.y + (dy / window.innerHeight) * 1.6, -0.6, 0.6);
+    };
+    const up = (e: PointerEvent) => {
+      if (e.pointerId === drag.id) drag.id = -1;
+    };
+    // The click that ends a drag is not a tap on whatever is under the finger.
+    const click = (e: MouseEvent) => {
+      if (drag.moved > 12) {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+      drag.moved = 0;
+    };
+    window.addEventListener('pointerdown', down);
     window.addEventListener('pointermove', move);
-    return () => window.removeEventListener('pointermove', move);
-  }, [pointer]);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    window.addEventListener('click', click, true);
+    return () => {
+      canvas.style.touchAction = touchAction;
+      window.removeEventListener('pointerdown', down);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      window.removeEventListener('click', click, true);
+    };
+  }, [pointer, gl]);
   const walk = useMemo(() => new THREE.CatmullRomCurve3(PATH.map((p) => new THREE.Vector3(...p))), []);
   const gaze = useMemo(() => new THREE.CatmullRomCurve3(LOOK_BEATS.map((p) => new THREE.Vector3(...p))), []);
   const start = useMemo(() => new THREE.Vector3(...START), []);

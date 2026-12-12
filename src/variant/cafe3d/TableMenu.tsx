@@ -80,6 +80,9 @@ export default function TableMenu({ held, active, onPick }: { held: boolean; act
     // An arc, not a straight line: up off the table first.
     g.position.y += Math.sin(e * Math.PI) * 0.12;
     g.quaternion.slerpQuaternions(rest.q, tmp.q, e);
+    // Once it is in your hands the readable book has taken over: the board
+    // itself would only show as a dark edge below it.
+    g.visible = !(held && p.current > 0.9);
 
     // A slow glow while it waits on the table, brighter on hover.
     if (glow.current) {

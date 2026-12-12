@@ -1,10 +1,11 @@
 'use client';
 
-import { createContext, type MutableRefObject, useContext, useMemo, useRef } from 'react';
+import { createContext, type MutableRefObject, useContext, useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { Cup, useStudioEnv } from './Espresso';
 import type { SectionId } from './pages';
+import { baristaReach } from './People';
 import Prop, { MODELS } from './Prop';
 import { BREW_SECONDS, PICKUP_SPOT, SERVE_ARRIVE, SERVE_BUILT, SERVE_GONE, SERVE_PLACED, SERVE_SPOT, SERVER_FROM, SERVER_STAND } from './room-data';
 import Steam from './Steam';
@@ -27,7 +28,8 @@ type Build = React.RefObject<number> | undefined;
  * on their own as before.
  */
 interface Hand {
-  tray: THREE.Vector3;
+  /** Null for the barista at the pass: they work at the bar, not off a tray. */
+  tray: THREE.Vector3 | null;
   reach: THREE.Vector3;
   on: boolean;
 }
@@ -72,7 +74,7 @@ function Drop({ build, from, to, at, children }: { build: Build; from: number; t
     if (!o) return;
     const e = seg(build?.current ?? 1, from, to);
     const h = hand?.current;
-    if (h && o.parent && e < 1) {
+    if (h?.tray && o.parent && e < 1) {
       // The tray, in the board's own frame (a little spread so they don't stack).
       o.parent.updateWorldMatrix(true, false);
       onTray.copy(h.tray);
@@ -96,6 +98,12 @@ function Drop({ build, from, to, at, children }: { build: Build; from: number; t
     o.position.copy(home);
     o.position.y += (1 - ease(e)) * 0.14;
     o.rotation.y = (1 - ease(e)) * 0.5;
+    // The barista at the pass lowers it by hand.
+    if (h && e > 0 && e < 1) {
+      o.getWorldPosition(h.reach);
+      h.reach.y += 0.03;
+      h.on = true;
+    }
   });
   return <group ref={g}>{children}</group>;
 }
@@ -245,13 +253,19 @@ export function OrderItem({ section, build }: { section: SectionId; build?: Buil
         </group>
       );
     case 'skills':
-      // A tasting flight: three small cups on a paddle, poured in turn.
+      // A plate of pastries, set down one at a time.
       return (
         <group rotation={[0, -0.25, 0]}>
-          <Board w={0.32} d={0.1} />
-          {[-0.1, 0, 0.1].map((x, i) => (
-            <BrewCup key={x} position={[x, 0.02, 0]} scale={0.62} build={build} from={0.06 + i * 0.31} to={0.32 + i * 0.31} />
-          ))}
+          <mesh position={[0, 0.006, 0]}>
+            <cylinderGeometry args={[0.14, 0.11, 0.012, 32]} />
+            <meshStandardMaterial color="#f1ece2" roughness={0.35} />
+          </mesh>
+          <Drop build={build} from={0.08} to={0.5} at={[-0.05, 0.012, 0.01]}>
+            <Prop url={MODELS.croissant} height={0.06} fit={0.13} rotation={[0, 1.2, 0]} shadows={false} />
+          </Drop>
+          <Drop build={build} from={0.5} to={0.95} at={[0.06, 0.012, -0.015]}>
+            <Prop url={MODELS.buns} height={0.07} fit={0.11} shadows={false} />
+          </Drop>
         </group>
       );
     case 'contact':
@@ -273,7 +287,7 @@ export function OrderItem({ section, build }: { section: SectionId; build?: Buil
 }
 
 /** A placeholder server like the barista: walks in with a tray, sets it down, walks out. */
-function ServerFigure({ walk, tray }: { walk: React.RefObject<number>; tray: React.ReactNode }) {
+function ServerFigure({ walk, tray, forearms }: { walk: React.RefObject<number>; tray: React.ReactNode; forearms?: MutableRefObject<(THREE.Mesh | null)[]> }) {
   const legs = [useRef<THREE.Mesh>(null), useRef<THREE.Mesh>(null)];
   const mats = useMemo(
     () => ({
@@ -309,9 +323,17 @@ function ServerFigure({ walk, tray }: { walk: React.RefObject<number>; tray: Rea
       <mesh position={[0, 1.63, -0.01]} material={mats.hair}>
         <sphereGeometry args={[0.11, 20, 16, 0, Math.PI * 2, 0, Math.PI / 2]} />
       </mesh>
-      {/* Forearms out to the tray */}
-      {[-0.13, 0.13].map((x) => (
-        <mesh key={x} position={[x, 1.02, 0.2]} rotation={[Math.PI / 2, 0, 0]} material={mats.shirt}>
+      {/* Forearms out to the tray (the one nearer the work leaves it to reach: see ReachingArm) */}
+      {[-0.13, 0.13].map((x, i) => (
+        <mesh
+          key={x}
+          ref={(m) => {
+            if (forearms) forearms.current[i] = m;
+          }}
+          position={[x, 1.02, 0.2]}
+          rotation={[Math.PI / 2, 0, 0]}
+          material={mats.shirt}
+        >
           <capsuleGeometry args={[0.045, 0.24, 4, 10]} />
         </mesh>
       ))}
@@ -337,27 +359,63 @@ const smooth = (x: number) => {
  * lives inside the moving order so it runs after the order has said where the
  * hand is, then clears it for the next frame.
  */
-function ReachingArm({ hand, server }: { hand: MutableRefObject<Hand>; server: React.RefObject<THREE.Group | null> }) {
+function ReachingArm({
+  hand,
+  server,
+  forearms,
+  barista = false,
+}: {
+  hand: MutableRefObject<Hand>;
+  server?: React.RefObject<THREE.Group | null>;
+  /** The server's own forearms (left, right): the reaching side's is hidden, so there are never three hands. */
+  forearms?: MutableRefObject<(THREE.Mesh | null)[]>;
+  /** The barista at the pass: reach from their shoulder, and their own arm steps aside. */
+  barista?: boolean;
+}) {
   const arm = useRef<THREE.Mesh>(null);
   const palm = useRef<THREE.Mesh>(null);
   const v = useMemo(() => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), mid: new THREE.Vector3(), dir: new THREE.Vector3(), q: new THREE.Quaternion(), pq: new THREE.Quaternion(), up: new THREE.Vector3(0, 1, 0) }), []);
   const skin = useMemo(() => new THREE.MeshStandardMaterial({ color: '#a8775a', roughness: 0.65 }), []);
   const sleeve = useMemo(() => new THREE.MeshStandardMaterial({ color: '#e6dccb', roughness: 0.8 }), []);
+  // Gone with the order: both forearms back on the tray.
+  useEffect(
+    () => () => {
+      forearms?.current.forEach((f) => {
+        if (f) f.visible = true;
+      });
+      if (barista) baristaReach.busy = false;
+    },
+    [forearms, barista],
+  );
   useFrame(() => {
     const h = hand.current;
-    const s = server.current;
+    const s = server?.current;
     const m = arm.current;
     const p = palm.current;
     if (!m || !p) return;
-    const on = h.on && !!s?.visible;
+    const on = h.on && (barista || !!s?.visible);
     h.on = false;
     m.visible = p.visible = on;
-    if (!on || !s || !m.parent) return;
-    // The nearer shoulder.
-    s.updateMatrixWorld();
-    v.a.set(0.19, 1.34, 0.04).applyMatrix4(s.matrixWorld);
-    v.b.set(-0.19, 1.34, 0.04).applyMatrix4(s.matrixWorld);
-    const shoulder = v.a.distanceToSquared(h.reach) < v.b.distanceToSquared(h.reach) ? v.a : v.b;
+    if (barista) baristaReach.busy = on;
+    const [left, right] = forearms?.current ?? [];
+    if (left) left.visible = true;
+    if (right) right.visible = true;
+    if (!on || !m.parent) return;
+    let shoulder: THREE.Vector3;
+    if (barista) {
+      shoulder = v.a.copy(baristaReach.shoulder);
+    } else {
+      if (!s) return;
+      // The nearer shoulder.
+      s.updateMatrixWorld();
+      v.a.set(0.19, 1.34, 0.04).applyMatrix4(s.matrixWorld);
+      v.b.set(-0.19, 1.34, 0.04).applyMatrix4(s.matrixWorld);
+      const rightSide = v.a.distanceToSquared(h.reach) < v.b.distanceToSquared(h.reach);
+      shoulder = rightSide ? v.a : v.b;
+      // That arm comes off the tray to do the work; the other one holds it.
+      if (rightSide && right) right.visible = false;
+      if (!rightSide && left) left.visible = false;
+    }
     v.dir.subVectors(h.reach, shoulder);
     const len = Math.max(v.dir.length(), 0.05);
     v.mid.copy(shoulder).addScaledVector(v.dir, 0.5);
@@ -443,6 +501,9 @@ export default function Delivery({
   const walk = useRef(0);
   const hand = useRef<Hand>({ tray: new THREE.Vector3(), reach: new THREE.Vector3(), on: false });
   const server = useRef<THREE.Group>(null);
+  const forearms = useRef<(THREE.Mesh | null)[]>([]);
+  // The barista's hand, for the order made on the pass while you wait at the bar.
+  const passHand = useRef<Hand>({ tray: null, reach: new THREE.Vector3(), on: false });
   const carried = useRef<THREE.Group>(null);
   const onTable = useRef<THREE.Group>(null);
   const v = useMemo(
@@ -505,7 +566,7 @@ export default function Delivery({
     s.position.y = walking ? Math.abs(Math.sin(k * 7)) * 0.02 : 0;
     // Where the tray is this frame, for the hand that finishes the order.
     s.updateMatrixWorld();
-    hand.current.tray.set(0, 1.075, 0.36).applyMatrix4(s.matrixWorld);
+    hand.current.tray?.set(0, 1.075, 0.36).applyMatrix4(s.matrixWorld);
 
     // The old order is cleared when the new one arrives; the new one travels
     // from the tray to the table.
@@ -547,7 +608,7 @@ export default function Delivery({
   return (
     <>
       <group ref={server} visible={false}>
-        <ServerFigure walk={walk} tray={null} />
+        <ServerFigure walk={walk} tray={null} forearms={forearms} />
       </group>
       {ordering && (
         <group ref={carried} visible={false}>
@@ -555,7 +616,7 @@ export default function Delivery({
             <OrderItem section={ordering} build={tableBuild} />
           </HandCtx.Provider>
           {/* After the order, so it draws where the hand reached this frame */}
-          <ReachingArm hand={hand} server={server} />
+          <ReachingArm hand={hand} server={server} forearms={forearms} />
         </group>
       )}
       {served && !carrying && (
@@ -565,7 +626,10 @@ export default function Delivery({
       )}
       {pickup && (
         <group position={PICKUP_SPOT} rotation={[0, -Math.PI / 2, 0]}>
-          <OrderItem section={pickup} build={passBuild} />
+          <HandCtx.Provider value={passHand}>
+            <OrderItem section={pickup} build={passBuild} />
+          </HandCtx.Provider>
+          <ReachingArm hand={passHand} barista />
         </group>
       )}
       {carrying && <InHands section={carrying} />}
