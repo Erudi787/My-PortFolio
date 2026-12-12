@@ -7,7 +7,7 @@ html {
   --sky-bottom: #f6dfe6;
 }
 /* The sky is the same blue in every season (mirrors scene-core/three/sky.ts); the land carries the season. */
-html[data-time="day"] { --sky-top: #5aa9e0; --sky-bottom: #d3e9f6; }
+html[data-time="day"] { --sky-top: #3f88c9; --sky-bottom: #9ec4e0; }
 /* Night is the same deep blue in every season (mirrors scene-core/three/sky.ts). */
 html[data-time="night"] { --sky-top: #0a1428; --sky-bottom: #24365a; }
 
@@ -36,9 +36,10 @@ html[data-time="night"] { --sky-top: #0a1428; --sky-bottom: #24365a; }
 html[data-time="day"] .cafe-moon { opacity: 0; }
 html[data-time="night"] .cafe-sun { opacity: 0; }
 html[data-weather="cloudy"] .cafe-sun, html[data-weather="cloudy"] .cafe-moon { opacity: 0.55; }
+html[data-weather="fog"] .cafe-sun, html[data-weather="fog"] .cafe-moon { opacity: 0.2; }
+/* Rain, snow and storms fall from a solid overcast: no sun or moon. */
 html[data-weather="rain"] .cafe-sun, html[data-weather="rain"] .cafe-moon,
-html[data-weather="fog"] .cafe-sun, html[data-weather="fog"] .cafe-moon,
-html[data-weather="snow"] .cafe-sun, html[data-weather="snow"] .cafe-moon { opacity: 0.2; }
+html[data-weather="snow"] .cafe-sun, html[data-weather="snow"] .cafe-moon,
 html[data-weather="storm"] .cafe-sun, html[data-weather="storm"] .cafe-moon { opacity: 0; }
 
 /* Stars, night only and only when the sky is open */
@@ -95,7 +96,7 @@ html[data-weather="meteors"] .cafe-meteor:nth-of-type(3) { animation-delay: 3.4s
 .cafe-cloud:nth-of-type(1) { top: 8%;  left: -10%; }
 .cafe-cloud:nth-of-type(2) { top: 22%; left: 40%; animation-duration: 85s; animation-delay: -30s; }
 .cafe-cloud:nth-of-type(3) { top: 4%;  left: 70%; animation-duration: 100s; animation-delay: -55s; }
-html[data-weather="clear"] .cafe-cloud { opacity: 0.22; }
+html[data-weather="clear"] .cafe-cloud { opacity: 0.7; }
 html[data-weather="cloudy"] .cafe-cloud { opacity: 0.85; }
 html[data-weather="rain"] .cafe-cloud { opacity: 0.9; background: #b8c2cc; }
 html[data-weather="storm"] .cafe-cloud { opacity: 1; background: #5b6572; }

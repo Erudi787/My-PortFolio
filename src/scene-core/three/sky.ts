@@ -4,12 +4,14 @@ import type { SceneState, Season, TimeOfDay, Weather } from '../scene/scene-type
 // cafe.css so both renderings of a scene state read the same.
 const SKY: Record<TimeOfDay, Record<Season, [string, string]>> = {
   // The sky is the sky's colour in every season: no pink spring, orange
-  // autumn or white winter. The season shows in the land and the tree.
+  // autumn or white winter. The season shows in the land and the tree. Kept a
+  // clear mid blue down to the horizon (under the bloom threshold), so the
+  // view isn't a white glare and the tree and hills read against it.
   day: {
-    spring: ['#5aa9e0', '#d3e9f6'],
-    summer: ['#5aa9e0', '#d3e9f6'],
-    autumn: ['#5aa9e0', '#d3e9f6'],
-    winter: ['#5aa9e0', '#d3e9f6'],
+    spring: ['#3f88c9', '#9ec4e0'],
+    summer: ['#3f88c9', '#9ec4e0'],
+    autumn: ['#3f88c9', '#9ec4e0'],
+    winter: ['#3f88c9', '#9ec4e0'],
   },
   // A night sky is the same deep blue whatever the season: no pink spring or
   // brown autumn nights. (The weather still greys it.)
@@ -23,12 +25,13 @@ const SKY: Record<TimeOfDay, Record<Season, [string, string]>> = {
 
 // How much the weather greys and darkens the sky, and how thick the haze is.
 const WEATHER: Record<Weather, { grey: number; dim: number; haze: number; cloud: number; sky: number }> = {
-  clear: { grey: 0, dim: 0, haze: 0, cloud: 0.25, sky: 1 },
+  clear: { grey: 0, dim: 0, haze: 0, cloud: 0.8, sky: 1 },
   cloudy: { grey: 0.45, dim: 0.08, haze: 0.1, cloud: 0.85, sky: 0.55 },
-  rain: { grey: 0.6, dim: 0.16, haze: 0.2, cloud: 0.9, sky: 0.2 },
+  // Rain and snow fall from a solid overcast: no sun or moon (fog and thin cloud let a pale disc through).
+  rain: { grey: 0.6, dim: 0.16, haze: 0.2, cloud: 0.9, sky: 0 },
   storm: { grey: 0.75, dim: 0.3, haze: 0.25, cloud: 1, sky: 0 },
   fog: { grey: 0.5, dim: 0.12, haze: 0.7, cloud: 0.55, sky: 0.2 },
-  snow: { grey: 0.35, dim: 0.06, haze: 0.3, cloud: 0.75, sky: 0.2 },
+  snow: { grey: 0.35, dim: 0.06, haze: 0.3, cloud: 0.75, sky: 0 },
   meteors: { grey: 0, dim: 0, haze: 0, cloud: 0.1, sky: 1 },
 };
 
