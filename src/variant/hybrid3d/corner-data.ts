@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Station } from '../cafe3d/room-data';
 import type { TapeLayout, TapeRow } from '../store3d/Aisles';
-import { CASE, SEAT_LOOK as STORE_SEAT_LOOK, SEAT_POS as STORE_SEAT_POS } from '../store3d/store-data';
+import { CASE, SEAT_LOOK as STORE_SEAT_LOOK, SEAT_POS as STORE_SEAT_POS, VCR_SLOT } from '../store3d/store-data';
 
 // The hybrid: the cafe with a video-rental corner. An archway in the cafe's
 // right wall, between the window and the counter, opens onto a small annex in
@@ -29,6 +29,12 @@ export function toCorner(p: readonly [number, number, number]): [number, number,
   const v = new THREE.Vector3(...p).applyMatrix4(CORNER_M);
   return [v.x, v.y, v.z];
 }
+
+/** The VCR's slot in the corner, and the way the deck faces (the store's +z, turned). */
+export const CORNER_VCR = {
+  slot: new THREE.Vector3(...toCorner(VCR_SLOT)),
+  out: new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), TV_CORNER.rotY),
+};
 
 /**
  * The rental wall: the annex's back wall (z = ANNEX.z0), one shelf per genre,

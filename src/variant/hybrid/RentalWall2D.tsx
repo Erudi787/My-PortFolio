@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
 import { ambience } from '@/scene-core/audio/AmbienceEngine';
 import { catalog, CATEGORY_ORDER, shortTitle } from '@/scene-core/content/catalog';
@@ -35,6 +36,9 @@ export default function RentalWall2D({
   // The TV's picture: off as the tape comes out.
   const [on, setOn] = useState(true);
   const watched = useRef<string | null>(project);
+  // Play: the tape flies from the shelf into the set before the TV comes on.
+  const tvRef = useRef<HTMLDivElement>(null);
+  const [flight, setFlight] = useState<{ slug: string; image: string | null; from: DOMRect; to: DOMRect } | null>(null);
 
   useEffect(() => {
     if (project) {
@@ -56,9 +60,20 @@ export default function RentalWall2D({
     if (g) setGenre(g);
     setInspect((s) => (s === slug ? null : slug));
   };
-  const play = (slug: string) => {
+  const insert = (slug: string) => {
+    setFlight(null);
     ambience.clunk();
     onProject(slug);
+  };
+  const play = (slug: string) => {
+    const from = document.querySelector('.rent2d-tape[data-out="yes"]')?.getBoundingClientRect();
+    const to = tvRef.current?.getBoundingClientRect();
+    if (!from || !to || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      insert(slug);
+      return;
+    }
+    setInspect(null);
+    setFlight({ slug, image: catalog.projects.find((x) => x.id === slug)?.image ?? null, from, to });
   };
   const eject = useCallback(() => {
     ambience.crt(false);
@@ -108,7 +123,7 @@ export default function RentalWall2D({
           ))}
         </div>
         {/* The sofa and the set at the corner's end */}
-        <div className="rent2d-tv">
+        <div className="rent2d-tv" ref={tvRef}>
           <span className="rent2d-screen" data-on={project ? 'yes' : 'no'} />
         </div>
       </div>
@@ -125,6 +140,27 @@ export default function RentalWall2D({
           ))}
         </ul>
       </nav>
+
+      {/* On the page itself: inside the room a fixed box would follow its transform and scroll it */}
+      {flight &&
+        createPortal(
+          <motion.div
+            aria-hidden="true"
+            className="rent2d-flight"
+            style={{ backgroundImage: flight.image ? `url(${flight.image})` : undefined, left: 0, top: 0, width: flight.from.width, height: flight.from.height }}
+            initial={{ x: flight.from.left, y: flight.from.top, scale: 1, rotate: 0, opacity: 1 }}
+            animate={{
+              x: flight.to.left + flight.to.width / 2 - flight.from.width / 2,
+              y: flight.to.top + flight.to.height * 0.75 - flight.from.height / 2,
+              scale: 0.35,
+              rotate: -90,
+              opacity: [1, 1, 0],
+            }}
+            transition={{ duration: 0.7, ease: [0.4, 0, 0.2, 1], opacity: { duration: 0.7, times: [0, 0.8, 1] } }}
+            onAnimationComplete={() => insert(flight.slug)}
+          />,
+          document.body,
+        )}
 
       {project ? (
         <div className="rent2d-reader">

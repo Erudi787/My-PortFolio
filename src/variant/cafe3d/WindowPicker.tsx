@@ -77,7 +77,7 @@ export default function WindowPicker({ className = '' }: { className?: string })
         aria-haspopup="dialog"
         aria-label={`Out the window: ${state.season}, ${state.time}, ${WEATHER_LABEL[state.weather].toLowerCase()}`}
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-black/30 px-3 py-1.5 text-sm text-white/85 backdrop-blur transition-colors hover:border-white/60 focus-visible:outline-2 focus-visible:outline-white"
+        className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-black/30 px-2.5 py-1.5 sm:px-3 text-sm text-white/85 backdrop-blur transition-colors hover:border-white/60 focus-visible:outline-2 focus-visible:outline-white"
       >
         <CloudSun size={15} aria-hidden="true" />
         <span aria-hidden="true" className="hidden h-2 w-2 rounded-full sm:block" style={{ background: SEASON_DOT[state.season] }} />
@@ -90,7 +90,8 @@ export default function WindowPicker({ className = '' }: { className?: string })
           ref={panel}
           role="dialog"
           aria-label="Out the window"
-          className="absolute right-0 z-20 mt-2 w-[min(20rem,calc(100vw-1.5rem))] rounded-2xl border border-white/15 bg-[rgba(18,12,8,0.88)] p-4 text-white shadow-2xl backdrop-blur-lg"
+          // On a phone the button sits mid-header: pin the panel to the screen's edges instead.
+          className="absolute right-0 z-20 mt-2 w-[min(20rem,calc(100vw-1.5rem))] max-sm:fixed max-sm:inset-x-3 max-sm:top-14 max-sm:mt-0 max-sm:w-auto max-sm:max-h-[calc(100dvh-4.5rem)] max-sm:overflow-y-auto rounded-2xl border border-white/15 bg-[rgba(18,12,8,0.88)] p-4 text-white shadow-2xl backdrop-blur-lg"
         >
           <p className="font-serif text-lg">Out the window</p>
           <p className="mb-3 text-xs text-white/60">The season, the hour and the weather past the glass.</p>

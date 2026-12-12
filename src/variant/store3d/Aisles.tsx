@@ -18,7 +18,17 @@ export interface Browse {
   inspect: string | null;
   /** Seconds since it was picked up (or put back, counting down). */
   t: number;
+  /**
+   * A VCR to put it in (the hybrid's TV corner): the slot's mouth in world
+   * space, and the way the deck faces. With `insert` at 1 the tape in your
+   * hands goes in; back at 0 it comes out to your hands again.
+   */
+  vcr?: { slot: THREE.Vector3; out: THREE.Vector3 };
+  insert?: number;
 }
+
+/** How long the tape takes from your hands to inside the deck. */
+export const INSERT_SECONDS = 0.7;
 
 const SPACING = 0.31;
 
@@ -239,6 +249,8 @@ function ProjectTape({
   const out = useMemo(() => new THREE.Vector3(), []);
   const turn = useMemo(() => new THREE.Quaternion(), []);
   const pull = useRef(0);
+  const ins = useRef(0);
+  const deck = useMemo(() => ({ front: new THREE.Vector3(), inside: new THREE.Vector3(), q: new THREE.Quaternion(), m: new THREE.Matrix4() }), []);
 
   useEffect(() => {
     if (!hover || !interactive) return;
@@ -266,6 +278,31 @@ function ProjectTape({
     if (!mine && hover && interactive) m.position.addScaledVector(row.out, 0.035);
     q.copy(row.q).slerp(handQ, k);
     m.quaternion.copy(q);
+
+    // Into the VCR: out of your hands to the slot's mouth, turned to lie flat
+    // with its short side to the slot, then slid in until it is gone.
+    const want = mine && b.vcr ? (b.insert ?? 0) : 0;
+    ins.current = THREE.MathUtils.clamp(ins.current + Math.sign(want - ins.current) * (dt / INSERT_SECONDS), 0, 1);
+    m.visible = ins.current < 0.995;
+    if (ins.current > 0 && b.vcr) {
+      const { slot, out: face } = b.vcr;
+      deck.front.copy(slot).addScaledVector(face, 0.2);
+      deck.inside.copy(slot).addScaledVector(face, -0.2);
+      // Lying flat: width along the slot, length pointing into the deck, face up.
+      const along = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), face).normalize();
+      deck.m.makeBasis(along, face.clone().negate(), new THREE.Vector3().crossVectors(along, face.clone().negate()));
+      deck.q.setFromRotationMatrix(deck.m);
+      const u = ins.current;
+      if (u < 0.7) {
+        const a = smooth(u / 0.7);
+        m.position.lerpVectors(hand, deck.front, a);
+        m.position.y += Math.sin(a * Math.PI) * 0.06;
+        m.quaternion.copy(handQ).slerp(deck.q, a);
+      } else {
+        m.position.lerpVectors(deck.front, deck.inside, smooth((u - 0.7) / 0.3));
+        m.quaternion.copy(deck.q);
+      }
+    }
   });
 
   return (

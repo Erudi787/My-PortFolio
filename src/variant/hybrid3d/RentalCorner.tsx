@@ -1,9 +1,10 @@
 'use client';
 
 import { type MutableRefObject, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { type ThreeEvent, useFrame } from '@react-three/fiber';
+import { type ThreeEvent, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CATEGORY_ORDER } from '@/scene-core/content/catalog';
+import { precompile } from '@/scene-core/three/precompile';
 import { vocab } from '@/variant/vocab';
 import Aisles, { type Browse } from '../store3d/Aisles';
 import { glow, TBox } from '../store3d/paint';
@@ -27,6 +28,8 @@ const CX = (ANNEX.x0 + ANNEX.x1) / 2;
 const CZ = (ANNEX.z0 + ANNEX.z1) / 2;
 const H = ANNEX.h;
 const T_ = ARCH.depth; // wall thickness at the arch
+/** The corner's side of the arch wall starts a centimetre behind the cafe's own wall face (x = 3.5), so the two never share a plane and flicker. */
+const GAP = 0.01;
 
 // The arch opening as a box, for the cull: from the cafe the corner can only be
 // seen through it, so while it is off screen the corner's meshes are hidden.
@@ -70,7 +73,46 @@ export default function RentalCorner({
     wood: useSurface('floor', [0.6, 2], { color: '#b07a52', rotation: Math.PI / 2 }),
     shelf: useSurface('floor', [0.5, 3], { color: '#d8a878', rotation: Math.PI / 2 }),
   };
-  const xw = ARCH.x + T_ / 2; // centre of the arch wall
+  const xw = ARCH.x + (T_ + GAP) / 2; // centre of the arch wall, clear of the cafe's face
+
+  // Its shaders compile (in parallel where the GPU allows) and its textures
+  // upload before it is shown: a first draw would otherwise do both there and
+  // then, freezing the walk for most of a second.
+  const gl = useThree((st) => st.gl);
+  const scene = useThree((st) => st.scene);
+  const camera = useThree((st) => st.camera);
+  const root = useRef<THREE.Group>(null);
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const g = root.current;
+    if (!g) return;
+    let live = true;
+    precompile(gl, g, camera, scene).then(() => {
+      if (!live) return;
+      // Then its textures go up to the GPU a few at a time, a frame apart, so
+      // the first sight of the corner does not upload them all in one frame.
+      const pending = new Set<THREE.Texture>();
+      g.traverse((o) => {
+        const m = (o as THREE.Mesh).material;
+        if (!m) return;
+        for (const mat of Array.isArray(m) ? m : [m]) {
+          for (const v of Object.values(mat)) if ((v as THREE.Texture | null)?.isTexture) pending.add(v as THREE.Texture);
+        }
+      });
+      const list = [...pending];
+      const upload = () => {
+        if (!live) return;
+        const t0 = performance.now();
+        while (list.length && performance.now() - t0 < 6) gl.initTexture(list.pop()!);
+        if (list.length) requestAnimationFrame(upload);
+        else setShown(true);
+      };
+      requestAnimationFrame(upload);
+    });
+    return () => {
+      live = false;
+    };
+  }, [gl, scene, camera]);
 
   const inside = useRef<THREE.Group>(null);
   useFrame(({ camera }) => {
@@ -86,7 +128,9 @@ export default function RentalCorner({
   });
 
   return (
-    <group>
+    <>
+    {!shown && <AnnexStandIn />}
+    <group ref={root} visible={shown}>
       <group ref={inside}>
         {/* Floor and ceiling */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[CX, 0.002, CZ]} material={M.floor} receiveShadow>
@@ -97,9 +141,9 @@ export default function RentalCorner({
         </mesh>
 
         {/* The arch wall (its thickness is the arch's reveal) and the other three */}
-        <TBox p={[xw, H / 2, (ANNEX.z0 + ARCH.z0) / 2]} s={[T_, H, ARCH.z0 - ANNEX.z0]} mat={M.plaster} />
-        <TBox p={[xw, H / 2, (ARCH.z1 + ANNEX.z1) / 2]} s={[T_, H, ANNEX.z1 - ARCH.z1]} mat={M.plaster} />
-        <TBox p={[xw, (ARCH.h + 3.6) / 2, ARCH_MID]} s={[T_, 3.6 - ARCH.h, ARCH.z1 - ARCH.z0]} mat={M.plaster} />
+        <TBox p={[xw, H / 2, (ANNEX.z0 + ARCH.z0) / 2]} s={[T_ - GAP, H, ARCH.z0 - ANNEX.z0]} mat={M.plaster} />
+        <TBox p={[xw, H / 2, (ARCH.z1 + ANNEX.z1) / 2]} s={[T_ - GAP, H, ANNEX.z1 - ARCH.z1]} mat={M.plaster} />
+        <TBox p={[xw, (ARCH.h + 3.6) / 2, ARCH_MID]} s={[T_ - GAP, 3.6 - ARCH.h, ARCH.z1 - ARCH.z0]} mat={M.plaster} />
         <TBox cast p={[ANNEX.x1 + 0.1, H / 2, CZ]} s={[0.2, H, D + 0.4]} mat={M.plaster} />
         <TBox cast p={[CX, H / 2, ANNEX.z0 - 0.1]} s={[W, H, 0.2]} mat={M.plaster} />
         <TBox cast p={[CX, H / 2, ANNEX.z1 + 0.1]} s={[W, H, 0.2]} mat={M.plaster} />
@@ -168,15 +212,27 @@ export default function RentalCorner({
           </mesh>
         );
       })}
-      <pointLight position={[ARCH.x - 0.35, ARCH.h + 0.1, ARCH_MID]} color="#ffcf8a" intensity={1.6} distance={2.6} decay={1.6} />
-
       {/* The opening itself takes a click from the cafe */}
       <ArchHotspot onArch={onArch} />
+    </group>
+    </>
+  );
+}
 
-      {/* The corner's own lights */}
+/**
+ * The corner's lights, mounted with the cafe rather than when the corner has
+ * loaded: a light arriving later changes every material's shader, and the
+ * whole room would recompile mid-walk.
+ */
+export function CornerLights() {
+  return (
+    <>
+      {/* over the arch, cafe side */}
+      <pointLight position={[ARCH.x - 0.35, ARCH.h + 0.1, ARCH_MID]} color="#ffcf8a" intensity={1.6} distance={2.6} decay={1.6} />
+      {/* the corner's own */}
       <pointLight position={[CX, H - 0.4, CZ]} color="#ffe6c2" intensity={7} distance={7} decay={1.5} />
       <pointLight position={[RENTAL_WALL.x, 2.2, RENTAL_WALL.z + 1.4]} color="#ffe2b8" intensity={2.5} distance={3.5} decay={1.6} />
-    </group>
+    </>
   );
 }
 

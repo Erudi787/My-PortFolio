@@ -16,7 +16,7 @@ import type { AisleId } from './store-data';
 const INK = '#2a1d16';
 const PAPER = '#efe6d2';
 
-function BackCover({ slug, color, onPlay, onPutBack }: { slug: string; color: string; onPlay: () => void; onPutBack: () => void }) {
+function BackCover({ slug, color, onPlay, onPutBack, inScene }: { slug: string; color: string; onPlay: () => void; onPutBack: () => void; inScene: boolean }) {
   const p = projectsData.find((x) => x.slug === slug);
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -56,9 +56,16 @@ function BackCover({ slug, color, onPlay, onPutBack }: { slug: string; color: st
         <button ref={first} type="button" onClick={onPlay} className="inline-flex items-center gap-1.5 rounded-sm border-2 px-3 py-1.5 text-sm font-black uppercase focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" style={{ background: color, color: INK, borderColor: INK }}>
           <Play size={14} aria-hidden="true" /> Play it on the TV
         </button>
-        <Link href={`/projects/${p.slug}`} className="rounded-sm border-2 px-3 py-1.5 text-sm font-bold hover:bg-[#efe6d2]/10 focus-visible:outline-2 focus-visible:outline-white" style={{ borderColor: PAPER }}>
-          Full case study
-        </Link>
+        {inScene ? (
+          // In 3D the TV plays the whole case study: going to its page would leave the room.
+          <button type="button" onClick={onPlay} className="rounded-sm border-2 px-3 py-1.5 text-sm font-bold hover:bg-[#efe6d2]/10 focus-visible:outline-2 focus-visible:outline-white" style={{ borderColor: PAPER }}>
+            Full case study
+          </button>
+        ) : (
+          <Link href={`/projects/${p.slug}`} className="rounded-sm border-2 px-3 py-1.5 text-sm font-bold hover:bg-[#efe6d2]/10 focus-visible:outline-2 focus-visible:outline-white" style={{ borderColor: PAPER }}>
+            Full case study
+          </Link>
+        )}
         <button type="button" onClick={onPutBack} className="rounded-sm px-3 py-1.5 text-sm underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-white">
           Put it back
         </button>
@@ -75,6 +82,7 @@ export default function AisleUi({
   onCouch,
   onAisle,
   backLabel = 'Back to the couch',
+  inScene = false,
 }: {
   aisle: AisleId;
   inspect: string | null;
@@ -85,6 +93,8 @@ export default function AisleUi({
   onAisle?: (id: AisleId) => void;
   /** The way back out, for rooms where it is not the couch. */
   backLabel?: string;
+  /** In a 3D room: the case study plays on the TV rather than opening its page (which leaves 3D). */
+  inScene?: boolean;
 }) {
   const list = aisleProjects(aisle);
   const color = GENRE_COLOR[aisle];
@@ -145,7 +155,7 @@ export default function AisleUi({
       </nav>
       {inspect && (
         <div className="order-first flex max-h-[55%] min-h-0 sm:order-none sm:max-h-full sm:items-center sm:self-stretch">
-          <BackCover slug={inspect} color={color} onPlay={() => onPlay(inspect)} onPutBack={() => onInspect(null)} />
+          <BackCover slug={inspect} color={color} onPlay={() => onPlay(inspect)} onPutBack={() => onInspect(null)} inScene={inScene} />
         </div>
       )}
     </div>

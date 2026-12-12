@@ -12,6 +12,7 @@ import { ambience } from '@/scene-core/audio/AmbienceEngine';
 import SoundToggle from '@/scene-core/audio/SoundToggle';
 import { useSoundOn } from '@/scene-core/audio/sound-pref';
 import { catalog, CATEGORY_ORDER } from '@/scene-core/content/catalog';
+import { precompile } from '@/scene-core/three/precompile';
 import { useScene } from '@/scene-core/scene/useScene';
 import { detectTier, type Tier } from '@/scene-core/three/capability';
 import { clearEnter3d } from '@/scene-core/three/enter3d';
@@ -322,14 +323,25 @@ function Rig({
   return null;
 }
 
-/** Marks the scene ready once React has committed it and a frame has rendered. */
+/**
+ * Marks the scene ready once React has committed it and every shader in it has
+ * compiled, so the walk-in never stops to compile one as it comes into view.
+ */
 function Ready({ onReady }: { onReady: () => void }) {
-  const done = useRef(false);
-  useFrame(() => {
-    if (done.current) return;
-    done.current = true;
-    onReady();
-  });
+  const gl = useThree((st) => st.gl);
+  const scene = useThree((st) => st.scene);
+  const camera = useThree((st) => st.camera);
+  const readyRef = useRef(onReady);
+  readyRef.current = onReady;
+  useEffect(() => {
+    let live = true;
+    precompile(gl, scene, camera, scene).then(() => {
+      if (live) readyRef.current();
+    });
+    return () => {
+      live = false;
+    };
+  }, [gl, scene, camera]);
   return null;
 }
 
@@ -631,6 +643,7 @@ export default function StoreScene3D({ onExit, exitLabel = 'Leave', instant = fa
             couch();
           }}
           onCouch={couch}
+          inScene
         />
       )}
 

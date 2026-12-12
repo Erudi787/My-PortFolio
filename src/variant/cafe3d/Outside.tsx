@@ -4,9 +4,11 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useScene } from '@/scene-core/scene/useScene';
+import FallingShapes, { type FallControl } from '@/scene-core/three/FallingShapes';
 import { skyFor } from '@/scene-core/three/sky';
 import type { Season } from '@/scene-core/scene/scene-types';
 import { mulberry32, ROOM } from './room-data';
+import SakuraTree from './SakuraTree';
 
 // What drifts past the glass in each season, in fair weather: blossom in
 // spring, fireflies on summer nights, leaves in autumn, a few flurries in winter.
@@ -136,6 +138,15 @@ export default function Outside() {
     return { n, base, g, tex: new THREE.CanvasTexture(c) };
   }, []);
 
+  // Blossom and leaves fall as tumbling shapes; the points above are for fireflies and flurries.
+  const shapes = useMemo(() => {
+    const r = mulberry32(19);
+    const base = new Float32Array(220 * 3);
+    for (let i = 0; i < 220; i++) base.set(dropletSpot(r), i * 3);
+    return base;
+  }, []);
+  const fallCtl = useRef<FallControl>({ kind: null, dim: 0 });
+
   // Meteors: a few streaks crossing the night sky, head bright, tail fading.
   const meteorRef = useRef<THREE.LineSegments>(null);
   const meteor = useMemo(() => {
@@ -223,7 +234,10 @@ export default function Outside() {
     // Seasonal drift past the window, in fair weather.
     const d = DRIFT[state.season];
     const fair = state.weather !== 'rain' && state.weather !== 'storm' && state.weather !== 'snow';
-    const showDrift = fair && (!d.nightOnly || sk.night);
+    const shaped = state.season === 'spring' ? 'blossom' : state.season === 'autumn' ? 'leaves' : null;
+    fallCtl.current.kind = fair ? shaped : null;
+    fallCtl.current.dim = sk.night ? 0.55 : 0;
+    const showDrift = fair && !shaped && (!d.nightOnly || sk.night);
     if (driftRef.current && driftMat.current) {
       driftRef.current.visible = showDrift;
       if (showDrift) {
@@ -362,12 +376,15 @@ export default function Outside() {
           </mesh>
         ))}
       </group>
+      {/* across the street, to the left of the view from the window table */}
+      <SakuraTree position={[-2.3, -0.9, -5.5]} />
       <lineSegments ref={rainRef} geometry={rain.g} visible={false} frustumCulled={false}>
         <lineBasicMaterial color="#dfeaff" transparent opacity={0.45} />
       </lineSegments>
       <points ref={driftRef} geometry={drift.g} visible={false} frustumCulled={false}>
         <pointsMaterial ref={driftMat} map={drift.tex} size={0.2} sizeAttenuation transparent alphaTest={0.02} depthWrite={false} />
       </points>
+      <FallingShapes base={shapes} y0={-1} span={15} size={0.24} fall={0.6} sway={1} control={fallCtl} />
       <lineSegments ref={meteorRef} geometry={meteor.g} visible={false} frustumCulled={false}>
         <lineBasicMaterial vertexColors transparent blending={THREE.AdditiveBlending} depthWrite={false} />
       </lineSegments>
