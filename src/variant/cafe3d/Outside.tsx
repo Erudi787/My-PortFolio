@@ -20,6 +20,8 @@ const DRIFT: Record<Season, { color: string; size: number; fall: number; sway: n
 };
 const METEORS = 4;
 /** The land across the valley through the year: fresh green, deep green, ochre, bare winter brown. */
+/** Clouds drift to +x and come round again from -x, out past the widest view. */
+const CLOUD_WRAP = 70;
 const LAND: Record<Season, string> = { spring: '#6f9a5a', summer: '#4f7d45', autumn: '#9a8a4e', winter: '#857c70' };
 
 const lerpColor = (c: THREE.Color, hex: string, grey: number, dim: number, k: number) => {
@@ -59,17 +61,53 @@ export default function Outside() {
   const rainRef = useRef<THREE.LineSegments>(null);
   const snowRef = useRef<THREE.Points>(null);
 
-  const cloudTex = useMemo(() => {
-    const c = document.createElement('canvas');
-    c.width = c.height = 128;
-    const g = c.getContext('2d')!;
-    const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-    grad.addColorStop(0, 'rgba(255,255,255,0.9)');
-    grad.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = grad;
-    g.fillRect(0, 0, 128, 128);
-    return new THREE.CanvasTexture(c);
-  }, []);
+  // Fair-weather cumulus: a row of puffs, heaped in the middle, on a flat
+  // base, lit from above and shaded underneath. A few shapes, from seeds.
+  const cloudTex = useMemo(
+    () =>
+      [5, 17, 29].map((seed) => {
+        const r = mulberry32(seed);
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 128;
+        const g = c.getContext('2d')!;
+        const base = 108;
+        const puffs: [number, number, number][] = [];
+        const n = 6 + Math.floor(r() * 3);
+        for (let i = 0; i < n; i++) {
+          const t = (i + 0.5) / n;
+          const x = 30 + t * 196 + (r() - 0.5) * 14;
+          const rad = 16 + Math.sin(t * Math.PI) * (18 + r() * 12);
+          puffs.push([x, base - rad * (0.45 + r() * 0.25), rad]);
+        }
+        g.filter = 'blur(2px)';
+        // Shade first (offset down), then the lit body over it.
+        for (const [shade, dy] of [['#97a3b2', 7], ['#ffffff', 0]] as const) {
+          for (const [x, y, rad] of puffs) {
+            const grad = g.createRadialGradient(x - rad * 0.2, y - rad * 0.35 + dy, rad * 0.1, x, y + dy, rad);
+            grad.addColorStop(0, shade === '#ffffff' ? '#ffffff' : shade);
+            grad.addColorStop(1, shade === '#ffffff' ? '#e4e9ef' : shade);
+            g.fillStyle = grad;
+            g.beginPath();
+            g.arc(x, y + dy, rad, 0, Math.PI * 2);
+            g.fill();
+          }
+        }
+        // The flat base: faded out below it, not cut.
+        g.filter = 'none';
+        g.globalCompositeOperation = 'destination-out';
+        const cut = g.createLinearGradient(0, base - 6, 0, base + 10);
+        cut.addColorStop(0, 'rgba(0,0,0,0)');
+        cut.addColorStop(1, 'rgba(0,0,0,1)');
+        g.fillStyle = cut;
+        g.fillRect(0, base - 6, 256, 128);
+        g.globalCompositeOperation = 'source-over';
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }),
+    [],
+  );
 
   const stars = useMemo(() => {
     const r = mulberry32(7);
@@ -200,22 +238,30 @@ export default function Outside() {
     // toward the sky with distance (the far ridge most): not shaded from the sky.
     hillMats.current.forEach((m, i) => {
       if (!m) return;
-      const c = new THREE.Color(LAND[state.season]).lerp(new THREE.Color(sk.bottom), [0.55, 0.35, 0.15][i] ?? 0.15);
+      const c = new THREE.Color(LAND[state.season]).lerp(new THREE.Color(sk.bottom), [0.4, 0.22, 0.1][i] ?? 0.1);
       if (sk.night) c.multiplyScalar(0.22 - i * 0.03);
       c.lerp(new THREE.Color('#7d8790'), sk.grey * 0.5);
       m.color.lerp(c.multiplyScalar(1 - sk.dim), k);
     });
-    cloudMats.current.forEach((m) => {
+    cloudMats.current.forEach((m, i) => {
       if (!m) return;
-      m.opacity += (sk.cloud - m.opacity) * k;
-      const c = new THREE.Color('#ffffff').lerp(new THREE.Color('#4d5662'), state.weather === 'storm' ? 0.8 : sk.grey * 0.6);
+      // Eased toward the weather's cover, then faded at the ends of the loop
+      // (close to the window you can see far enough out to catch the wrap).
+      const cover = (m.userData.cover ?? m.opacity) as number;
+      m.userData.cover = cover + (sk.cloud * (sk.night ? 0.5 : 1) - cover) * k;
+      const x = cloudsRef.current?.children[i]?.position.x ?? 0;
+      m.opacity = m.userData.cover * Math.min(Math.max((CLOUD_WRAP - Math.abs(x)) / 14, 0), 1);
+      // Off-white by day, so the clouds stay under the bloom and keep their shading.
+      const c = new THREE.Color('#e6e9ee').lerp(new THREE.Color('#4d5662'), state.weather === 'storm' ? 0.8 : sk.grey * 0.6);
       if (sk.night) c.multiplyScalar(0.4);
       m.color.lerp(c, k);
     });
     if (cloudsRef.current) {
+      // Drifting across the window on the wind, left to right, and round again
+      // from out of sight on the left (each crosses the view in half a minute or so).
       cloudsRef.current.children.forEach((c, i) => {
-        c.position.x += dt * (0.25 + i * 0.07);
-        if (c.position.x > 40) c.position.x = -40;
+        c.position.x += dt * (0.8 + (i % 3) * 0.25);
+        if (c.position.x > CLOUD_WRAP) c.position.x = -CLOUD_WRAP;
       });
     }
 
@@ -340,7 +386,7 @@ export default function Outside() {
           depthWrite={false}
           uniforms={uniforms}
           vertexShader={'varying float h; void main(){ h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }'}
-          fragmentShader={'uniform vec3 top; uniform vec3 bottom; varying float h; void main(){ gl_FragColor = vec4(mix(bottom, top, smoothstep(-0.05, 0.6, h)), 1.0); }'}
+          fragmentShader={'uniform vec3 top; uniform vec3 bottom; varying float h; void main(){ gl_FragColor = vec4(mix(bottom, top, smoothstep(-0.05, 0.4, h)), 1.0); }'}
         />
       </mesh>
       <points ref={starsRef} geometry={stars} position={[0, 0, 30]}>
@@ -352,20 +398,22 @@ export default function Outside() {
       </mesh>
       <group ref={cloudsRef}>
         {[
-          [-22, 14, -38, 26],
-          [-2, 18, -42, 32],
-          [18, 12, -36, 24],
-          [34, 16, -44, 30],
-          [-36, 20, -46, 34],
+          [-13, 13.5, -40, 15],
+          [3, 17, -42, 18],
+          [15, 11, -38, 12],
+          [-30, 15, -44, 18],
+          [30, 14.5, -44, 16],
+          [-3, 9.5, -38, 10],
+          [44, 12, -42, 15],
         ].map(([x, y, z, sc], i) => (
-          <sprite key={i} position={[x, y, z]} scale={[sc, sc * 0.45, 1]}>
+          <sprite key={i} position={[x, y, z]} scale={[sc, sc * 0.5, 1]}>
             <spriteMaterial
               ref={(m) => {
                 if (m) cloudMats.current[i] = m;
               }}
-              map={cloudTex}
+              map={cloudTex[i % cloudTex.length]}
               transparent
-              opacity={0.25}
+              opacity={0.8}
               depthWrite={false}
             />
           </sprite>

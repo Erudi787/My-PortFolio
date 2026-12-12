@@ -161,7 +161,10 @@ function BrewCup({ position, rotation = 0, scale = 1, steam = false, build, from
     // pours almost to the end, and the build stops at exactly 1).
     const out = Math.min(to + 0.08, 1);
     const leave = out > to ? seg(b, to, out) : b >= to ? 1 : 0;
-    const near = seg(b, from - 0.08, from) * (1 - leave);
+    // Never before the build starts: an order poured from the very start
+    // (from < 0.08) would otherwise show the pitcher, and the server's hand on
+    // it, while the order is still on its way over on the tray.
+    const near = b > 0 ? seg(b, Math.max(from - 0.08, 0), from) * (1 - leave) : 0;
     const y = 0.014 + 0.054 * f;
     if (coffee.current) {
       coffee.current.visible = f > 0.01;
