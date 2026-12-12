@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { vocab } from '@/variant/vocab';
 import { CASE, LOAD, LEAVE_SECONDS, PICKS, RACK, RACK_SLOTS, SCREEN, type SectionId, VCR_SLOT } from './store-data';
 import { aisleSign, sectionCover } from './store-textures';
-import { glow, TBox, paint } from './paint';
+import { TBox, paint } from './paint';
 
 // The Staff Picks rack and the tape you play from it. Seated, a tape can be
 // taken (click it, or use the buttons on screen): it lifts off the rack, arcs
@@ -160,7 +160,31 @@ export function PickRack({ play, interactive, onPick }: { play: MutableRefObject
 }
 
 /** Snow on the TV while a tape loads, and for a beat as you lean back. */
+/**
+ * The picture tube's opening in the scanned set: a touch left of and above
+ * SCREEN (which is where the camera looks), with rounded corners. Measured
+ * against the couch view; the snow and the dark tube are cut to it.
+ */
+const TUBE = { dx: -0.019, dy: 0.003, w: 0.79, h: 0.6, r: 0.11 } as const;
+
+/** A rounded-rectangle mask for the tube's face (white inside, black out). */
+function tubeMask() {
+  const c = document.createElement('canvas');
+  c.width = 158;
+  c.height = 120;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = '#fff';
+  g.beginPath();
+  g.roundRect(0, 0, c.width, c.height, TUBE.r * c.height);
+  g.fill();
+  return new THREE.CanvasTexture(c);
+}
+
 export function TvStatic({ play }: { play: MutableRefObject<Play> }) {
+  const mask = useMemo(() => tubeMask(), []);
+  const darkMat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#0b1a2e', alphaMap: mask, alphaTest: 0.5, toneMapped: false }), [mask]);
   const { tex, ctx, img } = useMemo(() => {
     const c = document.createElement('canvas');
     c.width = 160;
@@ -195,12 +219,12 @@ export function TvStatic({ play }: { play: MutableRefObject<Play> }) {
   });
   return (
     <>
-      <mesh ref={dark} position={[SCREEN[0], SCREEN[1], SCREEN[2] + 0.002]} visible={false} material={glow('#0b1a2e', 1)}>
-        <planeGeometry args={[0.76, 0.58]} />
+      <mesh ref={dark} position={[SCREEN[0] + TUBE.dx, SCREEN[1] + TUBE.dy, SCREEN[2] + 0.002]} visible={false} material={darkMat}>
+        <planeGeometry args={[TUBE.w, TUBE.h]} />
       </mesh>
-      <mesh ref={mesh} position={[SCREEN[0], SCREEN[1], SCREEN[2] + 0.003]} visible={false}>
-        <planeGeometry args={[0.76, 0.58]} />
-        <meshBasicMaterial map={tex} toneMapped={false} color={new THREE.Color(0.85, 0.85, 0.9)} />
+      <mesh ref={mesh} position={[SCREEN[0] + TUBE.dx, SCREEN[1] + TUBE.dy, SCREEN[2] + 0.003]} visible={false}>
+        <planeGeometry args={[TUBE.w, TUBE.h]} />
+        <meshBasicMaterial map={tex} alphaMap={mask} alphaTest={0.5} toneMapped={false} color={new THREE.Color(0.85, 0.85, 0.9)} />
       </mesh>
     </>
   );

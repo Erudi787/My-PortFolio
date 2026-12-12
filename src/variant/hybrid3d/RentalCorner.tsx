@@ -145,8 +145,8 @@ export default function RentalCorner({
         <TBox p={[xw, H / 2, (ARCH.z1 + ANNEX.z1) / 2]} s={[T_ - GAP, H, ANNEX.z1 - ARCH.z1]} mat={M.plaster} />
         <TBox p={[xw, (ARCH.h + 3.6) / 2, ARCH_MID]} s={[T_ - GAP, 3.6 - ARCH.h, ARCH.z1 - ARCH.z0]} mat={M.plaster} />
         <TBox cast p={[ANNEX.x1 + 0.1, H / 2, CZ]} s={[0.2, H, D + 0.4]} mat={M.plaster} />
-        <TBox cast p={[CX, H / 2, ANNEX.z0 - 0.1]} s={[W, H, 0.2]} mat={M.plaster} />
-        <TBox cast p={[CX, H / 2, ANNEX.z1 + 0.1]} s={[W, H, 0.2]} mat={M.plaster} />
+        <TBox cast p={[CX + GAP / 2, H / 2, ANNEX.z0 - 0.1]} s={[W - GAP, H, 0.2]} mat={M.plaster} />
+        <TBox cast p={[CX + GAP / 2, H / 2, ANNEX.z1 + 0.1]} s={[W - GAP, H, 0.2]} mat={M.plaster} />
         {/* Sage board wainscot and a skirting round the walls */}
         <TBox p={[ANNEX.x1 - 0.02, 0.5, CZ]} s={[0.04, 1.0, D]} mat={M.wainscot} />
         <TBox p={[CX, 0.5, ANNEX.z1 - 0.02]} s={[W, 1.0, 0.04]} mat={M.wainscot} />
@@ -290,8 +290,8 @@ export function AnnexStandIn() {
         <meshStandardMaterial color="#6a4229" roughness={1} />
       </mesh>
       <TBox p={[ANNEX.x1 + 0.1, H / 2, CZ]} s={[0.2, H, D + 0.4]} c="#d9bf95" />
-      <TBox p={[CX, H / 2, ANNEX.z0 - 0.1]} s={[W, H, 0.2]} c="#d9bf95" />
-      <TBox p={[CX, H / 2, ANNEX.z1 + 0.1]} s={[W, H, 0.2]} c="#d9bf95" />
+      <TBox p={[CX + GAP / 2, H / 2, ANNEX.z0 - 0.1]} s={[W - GAP, H, 0.2]} c="#d9bf95" />
+      <TBox p={[CX + GAP / 2, H / 2, ANNEX.z1 + 0.1]} s={[W - GAP, H, 0.2]} c="#d9bf95" />
       <TBox p={[CX, H + 0.05, CZ]} s={[W, 0.1, D]} c="#e8d6b4" />
     </group>
   );

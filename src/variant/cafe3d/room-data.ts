@@ -49,8 +49,11 @@ export const LOOK_BEATS: [number, number, number][] = [
   [-0.4, 1.6, -5.2],
   SEAT_LOOK,
 ];
-/** Where the folded menu lies on your table (you pick it up from here). */
-export const MENU_REST: [number, number, number] = [SEAT_TABLE[0] - 0.05, 0.772, SEAT_TABLE[1] - 0.18];
+/**
+ * Where the folded menu lies on your table (you pick it up from here): at your
+ * left hand, clear of the serving spot so an order never lands on it.
+ */
+export const MENU_REST: [number, number, number] = [SEAT_TABLE[0] - 0.2, 0.772, SEAT_TABLE[1] + 0.02];
 
 // Orders: the server comes in from the counter side (off frame to the right of
 // the seated view), stands beside your table and sets the order down here.
@@ -119,6 +122,22 @@ export const STATIONS: Record<CafeStationId, Station> = {
     ],
   },
 };
+/**
+ * Stations a step apart that you walk between directly, instead of going back
+ * to the seat first: the arcade and the jukebox stand along the same wall.
+ * Waypoints run from `a` to `b`.
+ */
+export const SHORTCUTS: { a: StationId; b: StationId; via: [number, number, number][]; seconds: number }[] = [
+  {
+    a: 'arcade',
+    b: 'jukebox',
+    via: [
+      [-1.5, 1.5, -0.6],
+      [-1.32, 1.46, -0.05],
+    ],
+    seconds: 2.2,
+  },
+];
 /**
  * The arcade cabinet against the left wall, and its screen (portrait, as on a
  * real maze-game cabinet). The game is played on the screen itself.

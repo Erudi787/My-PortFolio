@@ -36,6 +36,7 @@ import {
   PATH,
   PICKUP_SECONDS,
   SERVE_SPOT,
+  SHORTCUTS,
   START,
   STATIONS,
   type StationId,
@@ -107,8 +108,14 @@ const smooth = (x: number) => {
   return c * c * (3 - 2 * c);
 };
 
-/** The walk from one station to another, leg by leg: up toward the seat, then out to the destination. */
+/**
+ * The walk from one station to another, leg by leg: up toward the seat, then
+ * out to the destination. The seat is only a stop when it is where you are
+ * going: passing it, you walk on by standing (see the routes in Rig).
+ */
 function legs(stations: StationTable, a: StationId, b: StationId): StationId[] {
+  // Next door (the arcade and the jukebox): straight over, without sitting down between.
+  if (SHORTCUTS.some((s) => (s.a === a && s.b === b) || (s.a === b && s.b === a))) return [b];
   const up = (s: StationId) => {
     const out: StationId[] = [s];
     while (out[out.length - 1] !== 'seat') out.push(stations[out[out.length - 1]]?.from ?? 'seat');
@@ -117,7 +124,8 @@ function legs(stations: StationTable, a: StationId, b: StationId): StationId[] {
   const ua = up(a);
   const ub = up(b);
   const meet = ua.find((s) => ub.includes(s))!;
-  return [...ua.slice(1, ua.indexOf(meet) + 1), ...ub.slice(0, ub.indexOf(meet)).reverse()];
+  const path = [...ua.slice(1, ua.indexOf(meet) + 1), ...ub.slice(0, ub.indexOf(meet)).reverse()];
+  return path.filter((s, i) => s !== 'seat' || i === path.length - 1);
 }
 
 function Rig({
@@ -135,21 +143,65 @@ function Rig({
   onIndoors: (indoors: boolean) => void;
 }) {
   const { journey, door, fade } = refs;
-  const { camera } = useThree();
+  const { camera, gl } = useThree();
   // Window-level pointer: the overlays above the canvas would otherwise swallow it.
   const pointer = useRef({ x: 0, y: 0 }).current;
   useEffect(() => {
-    const move = (e: PointerEvent) => {
-      // Only a mouse looks around. A finger has no hover: the last tap (on a
-      // button at the edge of the screen) would stay put and leave the head
-      // turned away from the table.
-      if (e.pointerType !== 'mouse') return;
-      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
-      pointer.y = -((e.clientY / window.innerHeight) * 2 - 1);
+    // A mouse looks where it points. A finger has no hover (the last tap would
+    // leave the head turned), so on a touch screen you drag the view instead:
+    // it stays where you leave it, and a drag is never taken as a tap.
+    const drag = { id: -1, x: 0, y: 0, moved: 0 };
+    const canvas = gl.domElement;
+    // The drag is ours: without this the browser takes a sideways swipe as its
+    // own (back navigation, panning) and cancels the pointer mid-drag.
+    const touchAction = canvas.style.touchAction;
+    canvas.style.touchAction = 'none';
+    const down = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' || e.target !== canvas) return;
+      Object.assign(drag, { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 });
     };
+    const move = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse') {
+        pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+        pointer.y = -((e.clientY / window.innerHeight) * 2 - 1);
+        return;
+      }
+      if (e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x;
+      const dy = e.clientY - drag.y;
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      drag.moved += Math.abs(dx) + Math.abs(dy);
+      // Drag the room: finger right turns the head left. A full screen's width is about a quarter turn.
+      // Left stops with the window in view (past it is bare wall); right goes round to the counter and the rentals.
+      pointer.x = THREE.MathUtils.clamp(pointer.x - (dx / window.innerWidth) * 2.4, -0.5, 1);
+      pointer.y = THREE.MathUtils.clamp(pointer.y + (dy / window.innerHeight) * 1.6, -0.6, 0.6);
+    };
+    const up = (e: PointerEvent) => {
+      if (e.pointerId === drag.id) drag.id = -1;
+    };
+    // The click that ends a drag is not a tap on whatever is under the finger.
+    const click = (e: MouseEvent) => {
+      if (drag.moved > 12) {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+      drag.moved = 0;
+    };
+    window.addEventListener('pointerdown', down);
     window.addEventListener('pointermove', move);
-    return () => window.removeEventListener('pointermove', move);
-  }, [pointer]);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    window.addEventListener('click', click, true);
+    return () => {
+      canvas.style.touchAction = touchAction;
+      window.removeEventListener('pointerdown', down);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      window.removeEventListener('click', click, true);
+    };
+  }, [pointer, gl]);
   const walk = useMemo(() => new THREE.CatmullRomCurve3(PATH.map((p) => new THREE.Vector3(...p))), []);
   const gaze = useMemo(() => new THREE.CatmullRomCurve3(LOOK_BEATS.map((p) => new THREE.Vector3(...p))), []);
   const start = useMemo(() => new THREE.Vector3(...START), []);
@@ -166,6 +218,26 @@ function Rig({
       const pts = [stations[from]!.pos, ...st.via, st.pos].map((p) => new THREE.Vector3(...p));
       out.set(`${from}>${id}`, { curve: new THREE.CatmullRomCurve3(pts), seconds: st.seconds });
       out.set(`${id}>${from}`, { curve: new THREE.CatmullRomCurve3([...pts].reverse()), seconds: st.seconds });
+    }
+    // Past the seat without sitting down: from one station off the seat to
+    // another, out along the first's waypoints and in along the second's,
+    // leaving out the ones beside the chair.
+    const seat = stations.seat.pos;
+    const away = (p: [number, number, number]) => Math.hypot(p[0] - seat[0], p[2] - seat[2]) > 0.5;
+    const offSeat = (Object.keys(stations) as StationId[]).filter((id) => id !== 'seat' && !stations[id]!.from);
+    for (const a of offSeat) {
+      for (const b of offSeat) {
+        if (a === b) continue;
+        const sa = stations[a]!;
+        const sb = stations[b]!;
+        const pts = [sa.pos, ...[...sa.via].reverse().filter(away), ...sb.via.filter(away), sb.pos].map((p) => new THREE.Vector3(...p));
+        out.set(`${a}>${b}`, { curve: new THREE.CatmullRomCurve3(pts), seconds: (sa.seconds + sb.seconds) * 0.75 });
+      }
+    }
+    for (const sc of SHORTCUTS) {
+      const pts = [stations[sc.a]!.pos, ...sc.via, stations[sc.b]!.pos].map((p) => new THREE.Vector3(...p));
+      out.set(`${sc.a}>${sc.b}`, { curve: new THREE.CatmullRomCurve3(pts), seconds: sc.seconds });
+      out.set(`${sc.b}>${sc.a}`, { curve: new THREE.CatmullRomCurve3([...pts].reverse()), seconds: sc.seconds });
     }
     return out;
   }, [stations]);
@@ -570,8 +642,8 @@ export default function CafeScene3D({
     setMenuOpen(false);
     setReading(null);
   };
-  // The arcade and the jukebox: a short walk from the seat (back via the seat
-  // if you are standing at the other one).
+  // The arcade and the jukebox: a short walk from the seat, or straight along
+  // the wall from the other one.
   const goTo = (id: WalkId) => {
     if (walkUp.current) return;
     const j = journey.current;
@@ -579,7 +651,7 @@ export default function CafeScene3D({
     if (j.station === id) {
       if (id === 'arcade') setArcadeOpen(true);
       else setJukeboxOpen(true);
-    } else if (j.station !== 'seat') {
+    } else if (j.station !== 'seat' && legs(stations, j.station, id).includes('seat')) {
       queued.current = { kind: 'walk', id };
       walkTo('seat');
     } else {

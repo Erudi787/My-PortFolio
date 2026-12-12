@@ -3,17 +3,21 @@ import type { SceneState, Season, TimeOfDay, Weather } from '../scene/scene-type
 // Sky and light parameters for the 3D scenes, mirroring the 2D sky variables in
 // cafe.css so both renderings of a scene state read the same.
 const SKY: Record<TimeOfDay, Record<Season, [string, string]>> = {
+  // The sky is the sky's colour in every season: no pink spring, orange
+  // autumn or white winter. The season shows in the land and the tree.
   day: {
-    spring: ['#bfe3f5', '#f8dfe8'],
-    summer: ['#58bdf0', '#d9f2ff'],
-    autumn: ['#e8b57a', '#f7dcb4'],
-    winter: ['#b6cde0', '#e9eff4'],
+    spring: ['#5aa9e0', '#d3e9f6'],
+    summer: ['#5aa9e0', '#d3e9f6'],
+    autumn: ['#5aa9e0', '#d3e9f6'],
+    winter: ['#5aa9e0', '#d3e9f6'],
   },
+  // A night sky is the same deep blue whatever the season: no pink spring or
+  // brown autumn nights. (The weather still greys it.)
   night: {
-    spring: ['#1b1730', '#4b2f4f'],
-    summer: ['#091530', '#1f3560'],
-    autumn: ['#1c1324', '#4d2d2b'],
-    winter: ['#0a1325', '#28394f'],
+    spring: ['#0a1428', '#24365a'],
+    summer: ['#0a1428', '#24365a'],
+    autumn: ['#0a1428', '#24365a'],
+    winter: ['#0a1428', '#24365a'],
   },
 };
 

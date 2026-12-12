@@ -19,6 +19,8 @@ const DRIFT: Record<Season, { color: string; size: number; fall: number; sway: n
   winter: { color: '#ffffff', size: 0.1, fall: 0.6, sway: 0.3 },
 };
 const METEORS = 4;
+/** The land across the valley through the year: fresh green, deep green, ochre, bare winter brown. */
+const LAND: Record<Season, string> = { spring: '#6f9a5a', summer: '#4f7d45', autumn: '#9a8a4e', winter: '#857c70' };
 
 const lerpColor = (c: THREE.Color, hex: string, grey: number, dim: number, k: number) => {
   const target = new THREE.Color(hex).lerp(new THREE.Color('#8a929c'), grey).multiplyScalar(1 - dim);
@@ -186,16 +188,21 @@ export default function Outside() {
       bodyMat.current.color.set(sk.night ? '#fffdf2' : '#fff1c2');
       bodyMat.current.opacity += (sk.body - bodyMat.current.opacity) * k;
       const t = s.clock.elapsedTime;
-      bodyRef.current.position.set(sk.night ? -9 : 10, sk.night ? 14 : 12, -45);
+      // Both in the window from the table: the sun to the right, the moon a little left of it, clear of the tree.
+      bodyRef.current.position.set(sk.night ? 6 : 10, sk.night ? 15 : 12, -45);
       bodyRef.current.scale.setScalar(1 + Math.sin(t * 0.3) * 0.01);
     }
     if (starsRef.current) {
       const m = starsRef.current.material as THREE.PointsMaterial;
       m.opacity += ((sk.starry ? 0.9 : 0) - m.opacity) * k;
     }
+    // The hills are land, coloured by the season (as the tree is), and fade
+    // toward the sky with distance (the far ridge most): not shaded from the sky.
     hillMats.current.forEach((m, i) => {
       if (!m) return;
-      const c = new THREE.Color(sk.bottom).multiplyScalar(sk.night ? 0.25 - i * 0.05 : 0.72 - i * 0.14).lerp(new THREE.Color('#7d8790'), sk.grey * 0.5);
+      const c = new THREE.Color(LAND[state.season]).lerp(new THREE.Color(sk.bottom), [0.55, 0.35, 0.15][i] ?? 0.15);
+      if (sk.night) c.multiplyScalar(0.22 - i * 0.03);
+      c.lerp(new THREE.Color('#7d8790'), sk.grey * 0.5);
       m.color.lerp(c.multiplyScalar(1 - sk.dim), k);
     });
     cloudMats.current.forEach((m) => {

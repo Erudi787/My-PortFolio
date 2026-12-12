@@ -20,6 +20,32 @@ function useMats(shirt: string) {
   );
 }
 
+/**
+ * The barista's working shoulder (world), kept up to date each frame, and
+ * whether a reaching arm (pouring your order on the pass) has taken over from
+ * the animated one this frame. See Orders' ReachingArm.
+ */
+export const baristaReach = { shoulder: new THREE.Vector3(), busy: false };
+
+/**
+ * A waist apron: cloth wrapped round the front of a torso (a capsule of
+ * `radius`, facing +z), tied at `top` and hanging to mid-thigh.
+ */
+export function Apron({ top, radius, color, rotation = 0 }: { top: number; radius: number; color: string; rotation?: number }) {
+  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color, roughness: 0.9, side: THREE.DoubleSide }), [color]);
+  const H = 0.48;
+  return (
+    <group rotation={[0, rotation, 0]}>
+      <mesh position={[0, top - H / 2, 0]} material={mat}>
+        <cylinderGeometry args={[radius + 0.014, radius + 0.03, H, 20, 1, true, -1.15, 2.3]} />
+      </mesh>
+      <mesh position={[0, top, 0]} rotation={[Math.PI / 2, 0, 0]} material={mat}>
+        <torusGeometry args={[radius + 0.008, 0.012, 6, 28]} />
+      </mesh>
+    </group>
+  );
+}
+
 /** Standing behind the counter, facing -x, working at the machine. */
 export function Barista({ position, rotation = 0 }: { position: [number, number, number]; rotation?: number }) {
   const m = useMats('#e9e1d2');
@@ -28,7 +54,11 @@ export function Barista({ position, rotation = 0 }: { position: [number, number,
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     if (body.current) body.current.rotation.y = Math.sin(t * 0.35) * 0.25;
-    if (arm.current) arm.current.rotation.z = -0.9 + Math.sin(t * 1.4) * 0.15;
+    if (arm.current) {
+      arm.current.rotation.z = -0.9 + Math.sin(t * 1.4) * 0.15;
+      arm.current.getWorldPosition(baristaReach.shoulder);
+      arm.current.visible = !baristaReach.busy;
+    }
   });
   return (
     <group position={position} rotation={[0, rotation, 0]}>
@@ -37,10 +67,7 @@ export function Barista({ position, rotation = 0 }: { position: [number, number,
         <mesh position={[0, 1.2, 0]} material={m.shirt} castShadow>
           <capsuleGeometry args={[0.17, 0.45, 6, 14]} />
         </mesh>
-        <mesh position={[-0.12, 1.1, 0]} castShadow>
-          <boxGeometry args={[0.06, 0.55, 0.3]} />
-          <meshStandardMaterial color="#5a3a22" roughness={0.9} />
-        </mesh>
+        <Apron top={1.18} radius={0.17} color="#5a3a22" rotation={-Math.PI / 2} />
         <mesh position={[0, 1.66, 0]} material={m.skin} castShadow>
           <sphereGeometry args={[0.11, 20, 16]} />
         </mesh>

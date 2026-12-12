@@ -6,14 +6,10 @@ html {
   --sky-top: #bfe3f5;
   --sky-bottom: #f6dfe6;
 }
-html[data-time="day"][data-season="spring"] { --sky-top: #bfe3f5; --sky-bottom: #f8dfe8; }
-html[data-time="day"][data-season="summer"] { --sky-top: #58bdf0; --sky-bottom: #d9f2ff; }
-html[data-time="day"][data-season="autumn"] { --sky-top: #e8b57a; --sky-bottom: #f7dcb4; }
-html[data-time="day"][data-season="winter"] { --sky-top: #b6cde0; --sky-bottom: #e9eff4; }
-html[data-time="night"][data-season="spring"] { --sky-top: #1b1730; --sky-bottom: #4b2f4f; }
-html[data-time="night"][data-season="summer"] { --sky-top: #091530; --sky-bottom: #1f3560; }
-html[data-time="night"][data-season="autumn"] { --sky-top: #1c1324; --sky-bottom: #4d2d2b; }
-html[data-time="night"][data-season="winter"] { --sky-top: #0a1325; --sky-bottom: #28394f; }
+/* The sky is the same blue in every season (mirrors scene-core/three/sky.ts); the land carries the season. */
+html[data-time="day"] { --sky-top: #5aa9e0; --sky-bottom: #d3e9f6; }
+/* Night is the same deep blue in every season (mirrors scene-core/three/sky.ts). */
+html[data-time="night"] { --sky-top: #0a1428; --sky-bottom: #24365a; }
 
 .cafe-window {
   position: relative;
@@ -109,7 +105,12 @@ html[data-time="night"] .cafe-cloud { filter: blur(18px) brightness(0.45); }
 @keyframes cafe-drift { from { transform: translateX(0); } to { transform: translateX(140%); } }
 
 /* Hills and fog */
-.cafe-hills { inset: auto 0 0 0; height: 38%; width: 100%; fill: hsl(var(--secondary)); opacity: 0.9; }
+/* The land, by season (as the 3D hills): fresh and deep green, ochre, winter brown. */
+.cafe-hills { inset: auto 0 0 0; height: 38%; width: 100%; fill: #6f9a5a; opacity: 0.9; }
+html[data-season="summer"] .cafe-hills { fill: #4f7d45; }
+html[data-season="autumn"] .cafe-hills { fill: #9a8a4e; }
+html[data-season="winter"] .cafe-hills { fill: #857c70; }
+html[data-time="night"] .cafe-hills { filter: brightness(0.3) saturate(0.6); }
 .cafe-fog {
   background: linear-gradient(to top, rgb(235 240 245 / 0.85), rgb(235 240 245 / 0.2) 70%, transparent);
   opacity: 0;
