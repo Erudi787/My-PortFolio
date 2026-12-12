@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useMemo, useState } from 'react';
 import { ArrowLeft, Expand } from 'lucide-react';
 import Lightbox from 'yet-another-react-lightbox';
 import { shortTitle } from '@/scene-core/content/catalog';
@@ -38,12 +38,21 @@ export function Ornament() {
 export function ProjectDetail({ slug, onBack }: { slug: string; onBack: () => void }) {
   const [viewing, setViewing] = useState<number | null>(null);
   const p = projectsData.find((x) => x.slug === slug);
+  // Every picture of the project, for the full-size viewer: the main one, then
+  // the screens. Memoised, with the viewer's slides built once: it goes back
+  // to its starting picture whenever it is handed a new slides array.
+  const shots = useMemo(
+    () =>
+      p
+        ? [
+            ...(p.imageUrl ? [{ src: p.imageUrl, alt: `${shortTitle(p.title)}, main screen`, caption: undefined as string | undefined }] : []),
+            ...(p.carouselImages ?? []).filter((c) => c.src !== p.imageUrl),
+          ]
+        : [],
+    [p],
+  );
+  const slides = useMemo(() => shots.map((s) => ({ src: s.src, alt: s.alt, title: s.caption })), [shots]);
   if (!p) return null;
-  // Every picture of the project, for the full-size viewer: the main one, then the screens.
-  const shots = [
-    ...(p.imageUrl ? [{ src: p.imageUrl, alt: `${shortTitle(p.title)}, main screen`, caption: undefined as string | undefined }] : []),
-    ...(p.carouselImages ?? []).filter((c) => c.src !== p.imageUrl),
-  ];
   const view = (src: string) => setViewing(Math.max(0, shots.findIndex((s) => s.src === src)));
   const zoom = 'group relative block w-full cursor-zoom-in overflow-hidden rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2';
   const hint = (
@@ -142,7 +151,8 @@ export function ProjectDetail({ slug, onBack }: { slug: string; onBack: () => vo
           open
           close={() => setViewing(null)}
           index={viewing}
-          slides={shots.map((s) => ({ src: s.src, alt: s.alt, title: s.caption }))}
+          on={{ view: ({ index }) => setViewing(index) }}
+          slides={slides}
           styles={{ root: { zIndex: 120 } }}
         />
       )}

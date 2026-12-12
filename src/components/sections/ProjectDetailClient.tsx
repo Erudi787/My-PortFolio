@@ -3,7 +3,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
 import { FaGithub } from 'react-icons/fa';
 import Lightbox from 'yet-another-react-lightbox';
@@ -30,7 +30,16 @@ export default function ProjectDetailClient({ project, embedded = false }: Proje
 
   const title = shortTitle(project.title);
   const hasCarousel = !!project.carouselImages && project.carouselImages.length > 0;
-  const lightboxSlides = project.carouselImages?.map((img) => ({ src: img.src, alt: img.alt, title: img.caption })) ?? [];
+  // Stable across renders: the viewer goes back to its starting picture whenever it is handed a new slides array.
+  const lightboxSlides = useMemo(
+    () =>
+      hasCarousel
+        ? project.carouselImages!.map((img) => ({ src: img.src, alt: img.alt, title: img.caption }))
+        : project.imageUrl
+          ? [{ src: project.imageUrl, alt: title }]
+          : [],
+    [project, hasCarousel, title],
+  );
   const activeImage = hasCarousel ? project.carouselImages![activeIdx] : null;
 
   return (
@@ -182,8 +191,9 @@ export default function ProjectDetailClient({ project, embedded = false }: Proje
           <Lightbox
             open={lightboxOpen}
             close={() => setLightboxOpen(false)}
-            slides={hasCarousel ? lightboxSlides : project.imageUrl ? [{ src: project.imageUrl, alt: title }] : []}
+            slides={lightboxSlides}
             index={lightboxIndex}
+            on={{ view: ({ index }) => setLightboxIndex(index) }}
           />
         )}
 
