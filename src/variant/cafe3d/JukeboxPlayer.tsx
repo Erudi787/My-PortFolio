@@ -15,7 +15,22 @@ import playlist from './playlist.json';
 // https://developers.google.com/youtube/terms/required-minimum-functionality
 
 type Track = { id: string; title: string; artist: string };
-const TRACKS: Track[] = playlist.tracks;
+// The saved list plays first; the live one (/api/playlist, refreshed daily
+// from YouTube) replaces it for every later pick once it arrives.
+let TRACKS: Track[] = playlist.tracks;
+let liveRequested = false;
+function loadLiveTracks() {
+  if (liveRequested) return;
+  liveRequested = true;
+  fetch('/api/playlist')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data: { tracks?: Track[] } | null) => {
+      if (data?.tracks?.length) TRACKS = data.tracks;
+    })
+    .catch(() => {
+      // keep the saved list
+    });
+}
 
 // The few parts of the YouTube IFrame Player API used here.
 interface YTPlayer {
@@ -107,6 +122,7 @@ export function JukeboxPlayer({
   /** Something else is playing (a tape on the TV): the music drops under it. */
   ducked?: boolean;
 }) {
+  useEffect(loadLiveTracks, []);
   const host = useRef<HTMLDivElement>(null);
   const player = useRef<YTPlayer | null>(null);
   const recent = useRef<string[]>([]);
