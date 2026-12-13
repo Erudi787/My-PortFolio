@@ -1,24 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { neon } from '@neondatabase/serverless';
 import { Resend } from 'resend';
 
 // ============================================
 // CONFIGURATION
 // ============================================
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-// Supabase deprecated `service_role` JWTs in favour of `sb_secret_*` keys.
-// Server-only — never expose in client bundles.
-const supabaseSecretKey = process.env.SUPABASE_SECRET_KEY;
+// Neon Postgres over HTTP: one query per request suits a serverless route
+// (no pool to hold open between invocations). Server-only.
+const databaseUrl = process.env.DATABASE_URL;
 const resendApiKey = process.env.RESEND_API_KEY;
 const personalEmailRecipient = process.env.PERSONAL_EMAIL;
 const fromEmailAddress = process.env.CONTACT_FORM_SEND_FROM_EMAIL;
 
-if (!supabaseUrl || !supabaseSecretKey) {
-  console.error("Supabase URL or Secret Key is not defined. Check .env.local");
+if (!databaseUrl) {
+  console.error('DATABASE_URL is not defined. Check .env.local (pulled by `neon deploy`).');
 }
 
 const resend = resendApiKey ? new Resend(resendApiKey) : null;
-const supabaseAdmin = supabaseUrl && supabaseSecretKey ? createClient(supabaseUrl, supabaseSecretKey) : null;
+const sql = databaseUrl ? neon(databaseUrl) : null;
 
 // ============================================
 // SECURITY: Rate Limiting (In-Memory Store)
@@ -90,7 +89,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  if (!supabaseAdmin) {
+  if (!sql) {
     return NextResponse.json({ error: 'Server configuration issue.' }, { status: 500 });
   }
 
@@ -126,16 +125,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Please provide a message (at least 10 characters).' }, { status: 400 });
     }
 
-    const { data, error: dbError } = await supabaseAdmin
-      .from('contact_submissions') // Your table name
-      .insert([{ name, submitterEmail, subject: subject ?? null, message }]);
-
-    if (dbError) {
-      console.error('Supabase error inserting contact submission:', dbError);
-      return NextResponse.json({ error: 'Failed to save message.', details: dbError.message }, { status: 500 });
+    let saved: { id: string } | undefined;
+    try {
+      const rows = await sql`
+        INSERT INTO contact_submissions (name, "submitterEmail", subject, message)
+        VALUES (${name}, ${submitterEmail}, ${subject || null}, ${message})
+        RETURNING id
+      `;
+      saved = rows[0] as { id: string } | undefined;
+    } catch (dbError) {
+      // Details stay in the server log, not in the visitor's response.
+      console.error('Database error inserting contact submission:', dbError);
+      return NextResponse.json({ error: 'Failed to save message.' }, { status: 500 });
     }
-
-    // Optionally: Send an email notification to yourself here (e.g., using Supabase Edge Functions or a third-party service)
 
     if (canSendEmail && submissionData) {
       try {
@@ -177,7 +179,7 @@ export async function POST(req: NextRequest) {
       console.warn("API Contact - Email notification not sent: Resend client or email addresses misconfigured.");
     }
 
-    return NextResponse.json({ message: 'Message sent successfully!', data }, { status: 201 });
+    return NextResponse.json({ message: 'Message sent successfully!', id: saved?.id }, { status: 201 });
   } catch (err) {
     console.error('API contact route error:', err);
     // Check if the error is from JSON parsing
