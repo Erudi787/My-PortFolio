@@ -882,7 +882,7 @@ export const projectsData: Project[] = [
         solution: "Migrated the toolchain to Gradle 9.5 and AGP 9.3, pinned the NDK to the Flutter-provided version, and applied the Kotlin plugin and a matching JVM target to the one affected plugin from the root build file. Each step was verified by an actual release build, after one failed build quietly left the previous APK to be installed."
       },
     ],
-    // Source repository is private; a signed APK is published on its GitHub Releases page.
+    githubUrl: "https://github.com/Erudi787/kotoba",
   },
   {
     id: "12",
