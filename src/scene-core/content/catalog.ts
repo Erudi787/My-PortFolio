@@ -17,6 +17,7 @@ const CATEGORY_BY_SLUG: Record<string, CategoryId> = {
   'ai-pollo-mood-playlist': 'experiments',
   schemaflow: 'experiments',
   'kotoba-japanese-learning': 'experiments',
+  pixtag: 'experiments',
 };
 
 /** Title without its " — subtitle" tail, for cards and menu lines. */
