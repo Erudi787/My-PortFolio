@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { Shell } from "../variant";
+import { SITE_NAME, SITE_URL } from "../../lib/site";
+import { SiteJsonLd } from "./structured-data";
 import "slick-carousel/slick/slick.css";
 import "slick-carousel/slick/slick-theme.css";
 import "yet-another-react-lightbox/styles.css";
@@ -19,6 +21,8 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  applicationName: SITE_NAME,
   title: {
     default: "Elwison Denampo | Full-Stack Developer",
     template: "%s | Elwison Denampo",
@@ -46,7 +50,8 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_US",
-    siteName: "Elwison Denampo",
+    siteName: SITE_NAME,
+    url: "/",
     title: "Elwison Denampo | Full-Stack Developer",
     description: "Full-stack developer building production systems — NestJS, FastAPI, Next.js, Astro, AWS CDK, Postgres.",
   },
@@ -55,7 +60,7 @@ export const metadata: Metadata = {
     title: "Elwison Denampo | Full-Stack Developer",
     description: "Full-stack developer building production systems — NestJS, FastAPI, Next.js, Astro, AWS CDK, Postgres.",
   },
-  robots: { index: true, follow: true },
+  robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 } },
 };
 
 export default function RootLayout({
@@ -71,6 +76,7 @@ export default function RootLayout({
       <body
         className={`${inter.variable} ${jetbrainsMono.variable} font-sans bg-background text-foreground antialiased overflow-x-hidden`}
       >
+        <SiteJsonLd />
         <Shell modal={modal}>{children}</Shell>
       </body>
     </html>

@@ -68,6 +68,14 @@ interface Journey {
   skip: boolean;
   /** False until the room's models and textures have loaded; the walk waits for it. */
   ready: boolean;
+  /**
+   * Waiting on the doorstep for the visitor to choose to come in. Their click
+   * is also the gesture browsers want before they play sound, so the door
+   * chime and the jukebox are heard from the first step.
+   */
+  held: boolean;
+  /** The doorstep view has already faded up from black (no second fade when the walk starts). */
+  lit: boolean;
   /** One-shot beats, kept here so Replay can reset them. */
   chimed: boolean;
   arrived: boolean;
@@ -253,9 +261,14 @@ function Rig({
 
   useFrame((state, dt) => {
     const j = journey.current;
-    if (!j.ready) {
+    if (!j.ready || j.held) {
       camera.position.set(...START);
       camera.lookAt(doorLook);
+      if (j.ready && !j.lit && fade.current) {
+        j.lit = true;
+        fade.current.style.transition = 'opacity 0.9s ease';
+        fade.current.style.opacity = '0';
+      }
       return;
     }
     if (!j.done) {
@@ -365,7 +378,7 @@ function Rig({
     camera.lookAt(look);
 
     // Fade up from black.
-    if (!j.done && fade.current) fade.current.style.opacity = String(1 - smooth(j.t / 0.9));
+    if (!j.done && !j.lit && fade.current) fade.current.style.opacity = String(1 - smooth(j.t / 0.9));
 
     if (j.done && !j.arrived) {
       j.arrived = true;
@@ -375,6 +388,30 @@ function Rig({
     }
   });
   return null;
+}
+
+/**
+ * The doorstep: the room is loaded and the door is in front of you. Coming in
+ * is the visitor's choice, and that click lets the browser play the chime and
+ * the jukebox (sound cannot start before one).
+ */
+function Doorstep({ onEnter }: { onEnter: () => void }) {
+  return (
+    <div className="absolute inset-x-0 bottom-[12%] flex flex-col items-center px-6 text-center" style={{ animation: 'cafe-doorstep 0.9s ease both' }}>
+      <p className="font-serif text-4xl leading-tight text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)] sm:text-5xl">{catalog.about.name}</p>
+      <p className="mt-2 text-base text-white/85 drop-shadow-[0_1px_8px_rgba(0,0,0,0.6)]">{catalog.about.headline}</p>
+      <button
+        type="button"
+        autoFocus
+        onClick={onEnter}
+        className="mt-7 rounded-full bg-amber-50 px-7 py-3 font-serif text-lg text-stone-900 shadow-lg transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white active:scale-[0.98]"
+      >
+        Step inside
+      </button>
+      <SoundToggle className="mt-4 border-white/25 bg-black/30 text-sm text-white/85 backdrop-blur hover:border-white/60" />
+      <style>{'@keyframes cafe-doorstep{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}'}</style>
+    </div>
+  );
 }
 
 export default function CafeScene3D({
@@ -411,11 +448,16 @@ export default function CafeScene3D({
     setTv('off');
   };
   // ?t0=<seconds> starts the walk-in part-way (handy for reviewing a view mid-aisle).
+  const t0 = Number(new URLSearchParams(window.location.search).get('t0')) || 0;
   const journey = useRef<Journey>({
-    t: instant ? JOURNEY_SECONDS : Number(new URLSearchParams(window.location.search).get('t0')) || 0,
+    t: instant ? JOURNEY_SECONDS : t0,
     done: false,
     skip: false,
     ready: false,
+    // Coming back to a room already walked into this visit, or a review link
+    // that starts mid-walk: straight in, no doorstep.
+    held: !instant && !t0,
+    lit: false,
     chimed: false,
     arrived: false,
     station: 'seat',
@@ -487,10 +529,22 @@ export default function CafeScene3D({
   const [tier, setTier] = useState<Tier>('low');
   useEffect(() => setTier(detectTier()), []);
 
-  // Esc skips the walk-in.
+  // On the doorstep until the visitor steps inside.
+  const [held, setHeld] = useState(journey.current.held);
+  const enter = () => {
+    journey.current.held = false;
+    setHeld(false);
+  };
+
+  // Esc skips the walk-in (from the doorstep too: in and seated at once).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !journey.current.done) journey.current.skip = true;
+      if (e.key !== 'Escape' || journey.current.done) return;
+      if (journey.current.held) {
+        journey.current.held = false;
+        setHeld(false);
+      }
+      journey.current.skip = true;
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -721,7 +775,7 @@ export default function CafeScene3D({
       fade.current.style.transition = 'none';
       fade.current.style.opacity = '1';
     }
-    Object.assign(journey.current, { t: 0, done: false, skip: false, chimed: false, arrived: false, station: 'seat', move: null, dip: 0 });
+    Object.assign(journey.current, { t: 0, done: false, skip: false, held: false, lit: false, chimed: false, arrived: false, station: 'seat', move: null, dip: 0 });
   };
 
   const inRoom = arrived && !leaving;
@@ -741,7 +795,7 @@ export default function CafeScene3D({
   return createPortal(
     <div
       className="fixed inset-0 z-[60] bg-black"
-      data-cafe3d={arrived ? 'arrived' : loaded ? 'walking' : 'loading'}
+      data-cafe3d={arrived ? 'arrived' : !loaded ? 'loading' : held ? 'doorstep' : 'walking'}
       data-station={moving ? 'moving' : station}
       // Room the jukebox's now-playing bar takes along the bottom; the menu,
       // the pages and the arcade controls sit above it.
@@ -852,7 +906,7 @@ export default function CafeScene3D({
       {loaded && (
         <JukeboxPlayer
           open={jukeboxOpen && station === 'jukebox' && !moving}
-          autoStart={loaded && !leaving}
+          autoStart={loaded && !held && !leaving}
           indoors={indoors}
           onDock={setJukeDocked}
           hideBar={arcadeOpen || station === 'arcade'}
@@ -978,7 +1032,8 @@ export default function CafeScene3D({
         )}
       </header>
 
-      {!arrived && (
+      {loaded && held && <Doorstep onEnter={enter} />}
+      {!arrived && !held && (
         <button
           type="button"
           onClick={() => (journey.current.skip = true)}
@@ -993,7 +1048,7 @@ export default function CafeScene3D({
           onClick={leave}
           className="absolute left-4 top-4 rounded-full border border-border bg-background/70 px-4 py-2 text-sm backdrop-blur hover:border-primary"
         >
-          {exitLabel}
+          {held && loaded ? 'Skip to the site' : exitLabel}
         </button>
       )}
 

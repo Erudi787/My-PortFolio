@@ -2,6 +2,8 @@
 import { notFound } from 'next/navigation';
 import { ProjectPage } from '@/variant';
 import { projectsData, Project } from '../../../../../lib/data';
+import { pageMetadata } from '../../../../../lib/site';
+import { ProjectJsonLd } from '../../../structured-data';
 
 export async function generateStaticParams() {
   return projectsData.map((project) => ({ projectId: project.slug }));
@@ -15,15 +17,21 @@ export async function generateMetadata({ params }: { params: Promise<{ projectId
   const { projectId } = await params;
   const project = await getProject(projectId);
   if (!project) return { title: 'Project Not Found' };
-  return {
+  return pageMetadata({
     title: project.title.split(/\s[—–-]\s/)[0],
     description: project.shortDescription,
-  };
+    path: `/projects/${project.slug}`,
+  });
 }
 
 export default async function ProjectDetailPage({ params }: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await params;
   const project = await getProject(projectId);
   if (!project) notFound();
-  return <ProjectPage project={project} />;
+  return (
+    <>
+      <ProjectJsonLd project={project} />
+      <ProjectPage project={project} />
+    </>
+  );
 }
