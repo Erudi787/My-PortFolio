@@ -884,4 +884,69 @@ export const projectsData: Project[] = [
     ],
     // Source repository is private; a signed APK is published on its GitHub Releases page.
   },
+  {
+    id: "12",
+    slug: "pixtag",
+    year: "2026",
+    pullQuote: "Your folders stay as they are. pixtag adds the tags, the search and the slideshow on top, and keeps all of it on your own disk.",
+    title: "pixtag - Photo & Video Viewer with Tags",
+    shortDescription: "A Windows desktop app for local photo and video folders: tag and filter files, rename them in batches with undo, and play them from playlists. Built with Tauri 2, Rust and React.",
+    imageUrl: "/images/pixtag_grid.jpg",
+    carouselImages: [
+      { src: "/images/pixtag_grid.jpg", alt: "Folder view with tags", caption: "Folders as they are on disk, with playlists and the tags used in the open folder on the left. All pictures here are generated samples." },
+      { src: "/images/pixtag_filter.jpg", alt: "Filtering by tag", caption: "Tick tags to combine them with All or Any. Folder counts show where the matches are." },
+      { src: "/images/pixtag_rename.jpg", alt: "Batch rename with preview", caption: "Batch rename shows every new name first, and can be undone." },
+      { src: "/images/pixtag_viewer.jpg", alt: "Photo viewer with info panel", caption: "The viewer, with camera details, zoom and keyboard shortcuts for everything." },
+      { src: "/images/pixtag_queue.jpg", alt: "Playlist with queue", caption: "Playlists mix photos and videos, with loop, shuffle and a queue." },
+    ],
+    tags: ["Tauri", "Rust", "React", "TypeScript", "SQLite"],
+    longDescription: "pixtag is a desktop viewer for people who keep their photos and videos in ordinary folders. It indexes those folders without moving or copying anything, then adds what File Explorer lacks: tags on files and folders, filters that combine them, batch rename with a live preview and undo, and playlists that mix photos and videos. The video player has speed control, previews on the progress bar and a WebGL view that unwraps 180 and 360 degree VR videos into a normal picture. The backend is Rust with a local SQLite database, the interface is React in the system's own web view, and nothing leaves the computer: no account, no cloud, no tracking.",
+    myRole: "Solo Developer",
+    myRoles: [
+      "Product & UX Design",
+      "Rust Backend Developer",
+      "Frontend Developer",
+    ],
+    techStack: [
+      "Tauri 2", "Rust", "SQLite", "rusqlite", "rayon", "BLAKE3",
+      "React 19", "TypeScript", "Vite", "TanStack Virtual", "WebGL2",
+      "Windows Shell API", "NSIS", "GitHub Releases",
+    ],
+    backendFeatures: [
+      "Parallel folder scanner in Rust that hashes files, reads camera data and makes thumbnails, and caches them so that adding a folder again takes seconds.",
+      "Files are recognized by content, so tags and playlist places survive when a file is moved or renamed outside the app.",
+      "Crash-safe batch rename: the plan is saved before the first file changes, and an interrupted rename is finished or reverted at the next start.",
+      "Folder watching through system notifications instead of polling, with changes picked up a few seconds after they happen.",
+      "Custom protocol that serves files by library id, so the interface can only ever read files the user added, with byte ranges for seeking in videos.",
+      "HEIC photos decoded in the app, so pictures from iPhones open without buying or installing a Windows codec.",
+      "The library can be moved to another drive from inside the app: it is copied, checked for damage and missing rows, and only then switched over.",
+    ],
+    frontendFeatures: [
+      "Virtualized grid that only draws the rows on screen, tried with a library of about 11,000 files.",
+      "Tag filters with All and Any, and folder counts that update to show where matches are.",
+      "Tag editor with suggestions for one file or a whole selection, plus renaming and merging tags across the library.",
+      "Viewer with zoom, pan, full screen and complete keyboard control, and preloading so that stepping through photos feels instant.",
+      "Video player with speeds from 0.25x to 4x, adjustable seek steps, previews on the progress bar, and resume where you left off.",
+      "VR view written in WebGL2 that unwraps side-by-side and top-bottom 180 and 360 degree videos, and guesses the format from the picture.",
+    ],
+    challengesAndSolutions: [
+      {
+        challenge: "The video progress bar vanished whenever the mouse left the picture, but every screenshot taken from inside the page looked correct.",
+        solution: "The page was fine: Windows was showing the video on its own hardware layer, which painted black over the controls next to it. Capturing the real screen instead of the page proved it. A CSS filter that changes nothing makes the browser draw the video as part of the page, which fixed it."
+      },
+      {
+        challenge: "A batch rename can be interrupted halfway, and names can swap or collide, such as renaming 1.jpg to 2.jpg while 2.jpg becomes 1.jpg.",
+        solution: "Files go through temporary names in two passes, using a rename that refuses to replace an existing file. The plan is stored in the database first, so after a crash the next start completes or reverts it. The last rename in a folder can be undone, even after a restart."
+      },
+      {
+        challenge: "HEIC photos failed on the author's own PC. Windows reads them only with a separate HEVC codec, and the web view cannot show them at all.",
+        solution: "Compared pure Rust decoders by maintainer and licence, then checked the chosen one against libheif on real HEIC photos: no channel of any pixel differed by more than 1 out of 255. The app now decodes them itself, both for thumbnails and in the viewer."
+      },
+      {
+        challenge: "Moving the library to another drive risks losing the tags, the one thing that cannot be recreated from the photos.",
+        solution: "The app takes a consistent copy of the live database, runs an integrity check, compares row counts table by table, and only then changes the setting. The old folder is never deleted, and a failed copy cleans up after itself."
+      },
+    ],
+    githubUrl: "https://github.com/Erudi787/pixtag",
+  },
 ];
